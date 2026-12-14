@@ -8,6 +8,7 @@ import { getLibraryTypeBadge } from '/core/shotbox-logic.mjs';
 import { createConsoleDocUi } from './console-doc-ui.js';
 import { createConsoleShotbox } from './console-shotbox.js';
 import { createConsoleStudyUi } from './console-study-ui.js';
+import { createConsoleDskUi } from './console-dsk-ui.js';
 
 const hudRam = document.getElementById('hud-ram');
 const hudProcs = document.getElementById('hud-procs');
@@ -22,15 +23,6 @@ const aiInfoBox = document.getElementById('ai-info-box');
 const btnBlackout = document.getElementById('btn-blackout');
 const btnBlackbox = document.getElementById('btn-blackbox');
 const btnCut = document.getElementById('btn-cut');
-const btnDskClock = document.getElementById('btn-dsk-clock');
-const selClockPos = document.getElementById('sel-clock-pos');
-const btnDskCd = document.getElementById('btn-dsk-cd');
-const inpCdLabel = document.getElementById('inp-cd-label');
-const inpCdSec = document.getElementById('inp-cd-sec');
-const btnDskCard = document.getElementById('btn-dsk-card');
-const inpCardTitle = document.getElementById('inp-card-title');
-const inpCardSub = document.getElementById('inp-card-sub');
-const selCardTheme = document.getElementById('sel-card-theme');
 
 const pgmDskRefs = mountDskElements(document.getElementById('pgm-dsk-preview'));
 const pgmBlackoutTag = document.getElementById('pgm-blackout-tag');
@@ -76,6 +68,11 @@ const shotboxUi = createConsoleShotbox({
 createConsoleStudyUi({
   sendCmd,
   setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+});
+
+const dskUi = createConsoleDskUi({
+  getState: () => appState,
+  sendCmd
 });
 
 async function getSharedWgcStream(hwnd) {
@@ -226,13 +223,7 @@ async function renderAll(state) {
   btnBlackout.classList.toggle('is-on', Boolean(state.blackout));
   btnBlackout.textContent = state.blackout ? '🟥 解除黑屏' : '⬛ 黑屏救場';
   pgmBlackoutTag.hidden = !state.blackout;
-
-  btnDskClock.classList.toggle('btn-active-green', Boolean(state.dsk.clock.visible));
-  btnDskClock.textContent = state.dsk.clock.visible ? '撤下時間' : '開啟時間';
-  btnDskCd.classList.toggle('btn-active-green', Boolean(state.dsk.countdown.visible));
-  btnDskCd.textContent = state.dsk.countdown.visible ? '撤下倒數' : '啟動倒數';
-  btnDskCard.classList.toggle('btn-active-red', Boolean(state.dsk.card.visible));
-  btnDskCard.textContent = state.dsk.card.visible ? '撤下字卡' : '上字卡';
+  dskUi.render(state);
 
   if (aiInfoBox) {
     aiInfoBox.textContent =
@@ -290,24 +281,6 @@ for (const slot of ['pvw', 'pgm']) {
     sendCmd({ cmd: 'WEB_ZOOM', slot, zoomFactor: Number((cur + 0.15).toFixed(2)) });
   };
 }
-
-btnDskClock.onclick = () =>
-  sendCmd({ cmd: 'DSK_SET_CLOCK', visible: !appState?.dsk?.clock?.visible, position: selClockPos.value });
-btnDskCd.onclick = () =>
-  sendCmd({
-    cmd: 'DSK_SET_COUNTDOWN',
-    visible: !appState?.dsk?.countdown?.visible,
-    seconds: Number(inpCdSec.value) || 300,
-    label: inpCdLabel.value.trim() || '倒數計時'
-  });
-btnDskCard.onclick = () =>
-  sendCmd({
-    cmd: 'DSK_SET_CARD',
-    visible: !appState?.dsk?.card?.visible,
-    title: inpCardTitle.value,
-    subtitle: inpCardSub.value,
-    theme: selCardTheme.value
-  });
 
 document.getElementById('btn-add-ppt').onclick = async () => {
   const fp = await window.onestage.pickFile('ppt');

@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <title>OneStage — 壹舞台導播控場艙</title>
   <link rel="stylesheet" href="./stage.css" />
+  <link rel="stylesheet" href="./dsk-styles.css" />
   <link rel="stylesheet" href="./console.css" />
 </head>
 <body>
@@ -233,39 +234,53 @@
           </div>
 
           <div id="tab-dsk" class="dock-pane" hidden>
-            <div class="dsk-controls-grid">
-              <div class="dsk-box">
-                <div class="dsk-box-title">🕒 現在時間角標</div>
-                <div class="dsk-row">
-                  <select id="sel-clock-pos" class="input-ctl">
-                    <option value="top-right">右上角</option>
-                    <option value="top-left">左上角</option>
-                    <option value="bottom-right">右下角</option>
-                    <option value="bottom-left">左下角</option>
-                  </select>
-                  <button id="btn-dsk-clock" class="btn btn-sm" type="button">開啟時間</button>
+            <div class="dsk-controls-grid-v2">
+              <div class="dsk-box dsk-design-box">
+                <div class="study-head">
+                  <div class="mode-switch">
+                    <button id="btn-dsk-ch-clk" class="btn btn-xs" type="button">🕒 時鐘</button>
+                    <button id="btn-dsk-ch-tmr" class="btn btn-xs btn-dark" type="button">⏳ 倒數</button>
+                  </div>
+                  <div id="dsk-template-row" class="dsk-tpl-row"></div>
                 </div>
-              </div>
-              <div class="dsk-box">
-                <div class="dsk-box-title">⏳ 舞台倒數計時</div>
                 <div class="dsk-row">
-                  <input id="inp-cd-label" class="input-ctl" type="text" value="距離開講" placeholder="標籤" />
-                  <input id="inp-cd-sec" class="input-ctl input-num" type="number" min="5" max="7200" value="300" />
+                  <div id="dsk-fav-row" class="dsk-fav-row"></div>
+                  <button id="btn-dsk-save-fav" class="btn btn-xs" type="button" title="存入最愛格 1">💾</button>
+                  <select id="sel-dsk-layout" class="input-ctl dsk-mini-sel"></select>
+                  <select id="sel-dsk-font" class="input-ctl dsk-mini-sel"></select>
+                  <select id="sel-dsk-theme" class="input-ctl dsk-mini-sel"></select>
+                  <select id="sel-dsk-backdrop" class="input-ctl dsk-mini-sel"></select>
+                </div>
+                <div class="dsk-row">
+                  <input id="inp-cd-label" class="input-ctl" type="text" value="距離開講" placeholder="倒數標題" />
+                  <input id="inp-cd-sec" class="input-ctl input-num" type="number" min="5" max="7200" value="300" title="固定秒數" />
                   <span class="unit-txt">秒</span>
-                  <button id="btn-dsk-cd" class="btn btn-sm" type="button">啟動倒數</button>
+                  <input id="inp-cd-time" class="input-ctl input-time" type="text" placeholder="或時刻19:30" />
+                  <select id="sel-clock-pos" class="input-ctl dsk-pos-sel" title="角落">
+                    <option value="top-right">右上</option>
+                    <option value="top-left">左上</option>
+                    <option value="bottom-right">右下</option>
+                    <option value="bottom-left">左下</option>
+                  </select>
+                  <label class="dsk-chk"><input id="chk-cd-autohide" type="checkbox" /> 歸零撤</label>
+                  <button id="btn-dsk-clock" class="btn btn-xs" type="button">開時間</button>
+                  <button id="btn-dsk-cd" class="btn btn-xs" type="button">開倒數</button>
                 </div>
               </div>
-              <div class="dsk-box dsk-box-wide">
-                <div class="dsk-box-title">🏷️ 頂層標題字卡 (純 Web 疊加 · 跨 PPT 動畫零閃爍)</div>
+
+              <div class="dsk-box">
+                <div class="dsk-box-title">🏷️ 頂層標題字卡 (純 Web · 0 WPF)</div>
                 <div class="dsk-row">
                   <input id="inp-card-title" class="input-ctl" type="text" value="主講：廣海明月研討專題" placeholder="主標題" />
+                </div>
+                <div class="dsk-row">
                   <input id="inp-card-sub" class="input-ctl" type="text" value="請將手機調為靜音，感謝配合" placeholder="副標題" />
-                  <select id="sel-card-theme" class="input-ctl">
-                    <option value="bauhaus-dark">炭黑翡翠</option>
-                    <option value="broadcast-red">廣播亮紅</option>
-                    <option value="warm-gold">溫潤暖白</option>
-                  </select>
-                  <button id="btn-dsk-card" class="btn btn-sm btn-dark" type="button">上字卡</button>
+                </div>
+                <div class="dsk-row">
+                  <select id="sel-card-theme" class="input-ctl"></select>
+                  <select id="sel-card-font" class="input-ctl"></select>
+                  <label class="dsk-chk"><input id="chk-card-clearcut" type="checkbox" /> 隨CUT撤</label>
+                  <button id="btn-dsk-card" class="btn btn-xs btn-dark" type="button">上字卡</button>
                 </div>
               </div>
             </div>

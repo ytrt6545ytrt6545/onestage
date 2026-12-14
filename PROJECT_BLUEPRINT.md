@@ -42,8 +42,7 @@
 * `src/electron/` — **單一 Electron 雙視窗宿主**
   * `main.mjs` / `lamrim-query-service.mjs` / `preload.cjs`：主進程生命週期、雙視窗、WGC `sourceId` 綁定、Electron 內建隱藏查播視窗（**0 外部 Chrome**）與乾淨退場。
 * `public/` — **純狀態投影 View 層（Warm Bauhaus 極簡廣播艙）**
-  * `console.html` / `console.js` / `styles.css`：雙監視器（PVW 翡翠綠 ⇄ CUT ⇄ PGM 廣播紅）60fps 即時串流監看、流程與素材控制、DSK 疊加開關、即時記憶體儀表與一鍵黑盒子。
-  * `stage.html` / `stage.js`：唯一合成舞台畫布（PPT WGC `<video>` 層 ＋ 本地影音圖文層 ＋ 內嵌網頁層 ＋ 頂層純 Web DSK 時間／倒數／字卡層 ＋ `MediaRecorder` 60 秒環形黑盒子取樣）。
+  * `dsk-styles.css` / `shared-dsk.js` / `console-dsk-ui.js`：純 Web CSS + SVG 頂層 DSK 引擎（4 版式 `box` / `plaque` / `ring` / `hero`、8 一鍵版型、7 字型、4 主題、5 純 CSS 背景、4 格最愛持久化）。
 
 ---
 
@@ -66,4 +65,7 @@
   - [x] 建立 Electron 內建單一隱藏視窗 [lamrim-query-service.mjs](file:///d:/AI-made/projects/onestage/src/electron/lamrim-query-service.mjs) 取代外部 Chrome，支援頁行／原文／音檔三模式範圍查播，並於單一舞台 `<iframe>` 直接合成顯示。
   - [x] 移植萬用網址解析器（`merged-player` / `lamrim.xyz` / `YouTube`）與每張網頁卡片獨立 `WEB_ZOOM` 字級記憶，擴充 `AMRTF_ADD` / `WEB_PARSE_ADD` AI 指令及 `/api/amrtf/*`、`/api/lamrim/*` 端點。
   - [x] 真機閉環 `npm test` **20/20 全綠（Exit Code 0, 19.7s）**。
-- [ ] **Phase 1C（後續擴充）：移植 DSK 版型、字型與 4 格視覺主題收藏庫**
+- [x] **Phase 1C：DSK 8 版型、SVG 環形進度、全螢幕大倒數、7 字型與 4 格收藏庫（2026-12-14 已交付）**
+  - [x] 新增 0-DOM [overlay-design.mjs](file:///d:/AI-made/projects/onestage/src/core/overlay-design.mjs)、[dsk-favorites-store.mjs](file:///d:/AI-made/projects/onestage/src/core/dsk-favorites-store.mjs)、[dsk-command-handlers.mjs](file:///d:/AI-made/projects/onestage/src/core/dsk-command-handlers.mjs)。
+  - [x] 純 Web CSS (`cqw` 等比同源) + SVG 圓環引擎 [dsk-styles.css](file:///d:/AI-made/projects/onestage/public/dsk-styles.css) / [shared-dsk.js](file:///d:/AI-made/projects/onestage/public/shared-dsk.js)，支援 8 版型、4 版式、4 主題、7 字型 fallback、目標時刻跨午夜換算、歸零 3 秒自動撤下與 4 格收藏落地 (`data/dsk-favorites.json`)。
+  - [x] 真機閉環 `npm test` **24/24 全綠（Exit Code 0, 24.6s）**。

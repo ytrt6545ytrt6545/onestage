@@ -1,0 +1,158 @@
+/* OneStage (壹舞台) — 純 Web CSS + SVG 頂層疊加 (DSK) 版式、主題與美術背景 (0 WPF) */
+
+.dsk-layer {
+  container-type: inline-size;
+}
+
+/* 4 種主題色盤：dark-glass / warm-light / gold-classic / text-shadow / broadcast-red */
+.dsk-timed[data-theme="dark-glass"], .dsk-card[data-theme="dark-glass"], .dsk-card[data-theme="bauhaus-dark"] {
+  --dsk-bg: rgba(20, 22, 28, 0.88);
+  --dsk-border: rgba(255, 255, 255, 0.22);
+  --dsk-fg: #fafafa;
+  --dsk-sub: #d4d4d8;
+  --dsk-accent: #10b981;
+}
+
+.dsk-timed[data-theme="warm-light"], .dsk-card[data-theme="warm-light"], .dsk-card[data-theme="warm-gold"] {
+  --dsk-bg: rgba(244, 244, 240, 0.95);
+  --dsk-border: rgba(24, 24, 27, 0.2);
+  --dsk-fg: #18181b;
+  --dsk-sub: #52525b;
+  --dsk-accent: #d97706;
+}
+
+.dsk-timed[data-theme="gold-classic"], .dsk-card[data-theme="gold-classic"] {
+  --dsk-bg: rgba(22, 18, 12, 0.92);
+  --dsk-border: rgba(217, 179, 98, 0.78);
+  --dsk-fg: #fde68a;
+  --dsk-sub: #f5e7c6;
+  --dsk-accent: #f59e0b;
+}
+
+.dsk-timed[data-theme="text-shadow"], .dsk-card[data-theme="text-shadow"] {
+  --dsk-bg: transparent;
+  --dsk-border: transparent;
+  --dsk-fg: #ffffff;
+  --dsk-sub: #e4e4e7;
+  --dsk-accent: #fbbf24;
+  box-shadow: none !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.95);
+}
+
+.dsk-timed[data-theme="broadcast-red"], .dsk-card[data-theme="broadcast-red"] {
+  --dsk-bg: rgba(24, 24, 27, 0.92);
+  --dsk-border: rgba(225, 29, 72, 0.72);
+  --dsk-fg: #ffffff;
+  --dsk-sub: #fecdd3;
+  --dsk-accent: #e11d48;
+}
+
+.dsk-timed {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--dsk-bg);
+  border: 1.5px solid var(--dsk-border);
+  color: var(--dsk-fg);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.48);
+  transition: opacity 180ms ease;
+}
+.dsk-timed[hidden] { display: none !important; }
+
+/* 版式 1：小膠囊 (box) */
+.dsk-clock[data-layout="box"] { padding: 0.9cqw 1.8cqw; border-radius: 999px; gap: 0.8cqw; font-size: 2.1cqw; font-weight: 800; }
+.dsk-clock-dot { width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--dsk-accent); flex-shrink: 0; }
+.dsk-clock[data-layout="box"][data-pos="top-right"] { top: 3.5%; right: 3.2%; left: auto; bottom: auto; }
+.dsk-clock[data-layout="box"][data-pos="top-left"] { top: 3.5%; left: 3.2%; right: auto; bottom: auto; }
+.dsk-clock[data-layout="box"][data-pos="bottom-right"] { bottom: 4.5%; right: 3.2%; left: auto; top: auto; }
+.dsk-clock[data-layout="box"][data-pos="bottom-left"] { bottom: 4.5%; left: 3.2%; right: auto; top: auto; }
+
+.dsk-countdown[data-layout="box"] {
+  top: 3.5%; left: 3.2%; padding: 0.9cqw 1.8cqw; border-radius: 1.2cqw;
+  gap: 1.1cqw; font-size: 2.2cqw; font-weight: 800; border-color: var(--dsk-accent);
+}
+.dsk-countdown[data-layout="box"] .dsk-cd-label { font-size: 1.4cqw; color: var(--dsk-sub); font-weight: 700; }
+
+/* 版式 2：中央牌匾 (plaque) */
+.dsk-timed[data-layout="plaque"] {
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 44cqw; min-height: 20cqw; padding: 2.4cqw 3.2cqw;
+  border-radius: 1.8cqw; flex-direction: column; gap: 0.7cqw; text-align: center;
+}
+.dsk-timed[data-layout="plaque"] .dsk-heading { font-size: 2.2cqw; font-weight: 700; color: var(--dsk-sub); letter-spacing: 0.08em; }
+.dsk-timed[data-layout="plaque"] .dsk-main-val { font-size: 7.4cqw; font-weight: 900; line-height: 1.05; }
+.dsk-timed[data-layout="plaque"] .dsk-cd-label { font-size: 1.5cqw; color: var(--dsk-accent); font-weight: 700; }
+
+/* 版式 3：SVG 環形進度 (ring) */
+.dsk-timed[data-layout="ring"] {
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 26cqw; height: 26cqw; border-radius: 50%;
+  flex-direction: column; text-align: center; padding: 2cqw;
+}
+.dsk-ring-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; z-index: 1; display: block; }
+.dsk-ring-svg.is-hidden { display: none !important; }
+.dsk-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 7; }
+.dsk-ring-fg {
+  fill: none; stroke: #10b981; stroke: var(--dsk-accent); stroke-width: 7; stroke-linecap: round;
+  stroke-dasharray: 326.73; transition: stroke-dashoffset 220ms linear;
+}
+.dsk-timed[data-layout="ring"] .dsk-heading { font-size: 1.5cqw; color: var(--dsk-sub); font-weight: 700; z-index: 2; }
+.dsk-timed[data-layout="ring"] .dsk-main-val { font-size: 5.4cqw; font-weight: 900; line-height: 1.1; z-index: 2; }
+.dsk-timed[data-layout="ring"] .dsk-cd-label { font-size: 1.2cqw; color: var(--dsk-accent); z-index: 2; }
+
+/* 版式 4：全螢幕大倒數／大時鐘 (hero) */
+.dsk-timed[data-layout="hero"] {
+  inset: 0; border-radius: 0; border: none; flex-direction: column; gap: 1.6cqw; text-align: center; z-index: 20;
+}
+.dsk-timed[data-layout="hero"] .dsk-heading { font-size: 4.2cqw; font-weight: 800; color: var(--dsk-sub); letter-spacing: 0.14em; }
+.dsk-timed[data-layout="hero"] .dsk-main-val { font-size: 14.5cqw; font-weight: 900; line-height: 1; }
+.dsk-timed[data-layout="hero"] .dsk-cd-label { font-size: 2.2cqw; color: var(--dsk-accent); font-weight: 700; }
+
+/* 5 種純 CSS 藝術背景（免大圖檔，單畫布零負載） */
+.dsk-timed[data-backdrop="night"] {
+  background: radial-gradient(circle at 50% 35%, #1e3a8a 0%, #0f172a 55%, #020617 100%);
+  --dsk-fg: #f8fafc; --dsk-sub: #bfdbfe; --dsk-accent: #38bdf8;
+}
+.dsk-timed[data-backdrop="lotus"] {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(217, 119, 6, 0.22) 0%, rgba(217, 119, 6, 0.06) 36%, transparent 62%),
+    radial-gradient(circle at 50% 50%, #24190e 0%, #120d08 65%, #070503 100%);
+  box-shadow: inset 0 0 0 0.5cqw rgba(217, 179, 98, 0.45);
+  --dsk-fg: #fde68a; --dsk-sub: #f5deb3; --dsk-accent: #f59e0b;
+}
+.dsk-timed[data-backdrop="paper"] {
+  background: radial-gradient(circle at 50% 45%, #fbf8f1 0%, #efe7d6 75%, #e3d6bc 100%);
+  --dsk-fg: #292524; --dsk-sub: #78350f; --dsk-accent: #b45309;
+}
+.dsk-timed[data-backdrop="frame-gold"] {
+  background: linear-gradient(145deg, rgba(28, 21, 12, 0.96), rgba(14, 10, 6, 0.97));
+  border: 2.5px solid #d9b362;
+  box-shadow: inset 0 0 0 0.45cqw rgba(217, 179, 98, 0.3), 0 18px 44px rgba(0, 0, 0, 0.6);
+  --dsk-fg: #fde68a; --dsk-sub: #f3e2bc; --dsk-accent: #f59e0b;
+}
+.dsk-timed[data-backdrop="frame-paper"] {
+  background: linear-gradient(145deg, rgba(250, 246, 238, 0.98), rgba(240, 233, 218, 0.98));
+  border: 2.5px solid #b45309;
+  box-shadow: inset 0 0 0 0.45cqw rgba(180, 83, 9, 0.16), 0 16px 38px rgba(0, 0, 0, 0.4);
+  --dsk-fg: #1c1917; --dsk-sub: #57534e; --dsk-accent: #b91c1c;
+}
+
+.dsk-countdown[data-expired="1"] {
+  border-color: #ef4444 !important;
+  background: rgba(153, 27, 27, 0.94) !important;
+  color: #ffffff !important;
+}
+
+/* 標題字卡沿用主題變數 */
+.dsk-card {
+  position: absolute; left: 5%; right: 5%; bottom: 6%;
+  display: flex; align-items: stretch; border-radius: 1.1cqw; overflow: hidden;
+  background: var(--dsk-bg); border: 1.5px solid var(--dsk-border);
+  color: var(--dsk-fg); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55); z-index: 30;
+}
+.dsk-card-accent { width: 0.7cqw; min-width: 6px; background: var(--dsk-accent); flex-shrink: 0; }
+.dsk-card-body { padding: 1.2cqw 2cqw; font-size: 2.1cqw; }
+.dsk-card-title { font-weight: 800; line-height: 1.25; }
+.dsk-card-subtitle { margin-top: 0.3cqw; font-size: 0.72em; color: var(--dsk-sub); }

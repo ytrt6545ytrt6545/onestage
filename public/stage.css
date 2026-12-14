@@ -108,7 +108,7 @@ html, body {
   transform-origin: 0 0;
 }
 
-/* 頂層純 Web DSK 疊加系統 (Stage 與 Console 共用比例) */
+/* 頂層純 Web DSK 疊加系統 (具體樣式見 dsk-styles.css) */
 .dsk-layer {
   position: absolute;
   inset: 0;
@@ -116,117 +116,8 @@ html, body {
   pointer-events: none;
 }
 
-.dsk-clock {
-  position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6em;
-  padding: 0.45em 0.95em;
-  border-radius: 999px;
-  background: rgba(15, 15, 18, 0.86);
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  color: #fafafa;
-  font-size: clamp(14px, 2.2vw, 38px);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-}
-
-.dsk-clock[hidden], .dsk-countdown[hidden], .dsk-card[hidden] {
+.dsk-card[hidden], .dsk-timed[hidden] {
   display: none !important;
-}
-
-.dsk-clock[data-pos="top-right"] { top: 3.5%; right: 3.2%; }
-.dsk-clock[data-pos="top-left"] { top: 3.5%; left: 3.2%; }
-.dsk-clock[data-pos="bottom-right"] { bottom: 4.5%; right: 3.2%; }
-.dsk-clock[data-pos="bottom-left"] { bottom: 4.5%; left: 3.2%; }
-
-.dsk-clock-dot {
-  width: 0.45em;
-  height: 0.45em;
-  border-radius: 50%;
-  background: #10b981;
-}
-
-.dsk-countdown {
-  position: absolute;
-  top: 3.5%;
-  left: 3.2%;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.65em;
-  padding: 0.45em 1em;
-  border-radius: 14px;
-  background: rgba(24, 24, 27, 0.9);
-  border: 2px solid #f59e0b;
-  color: #fef3c7;
-  font-size: clamp(14px, 2.3vw, 40px);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-}
-
-.dsk-countdown[data-expired="1"] {
-  background: rgba(185, 28, 28, 0.94);
-  border-color: #fecaca;
-  color: #fff;
-}
-
-.dsk-cd-label {
-  font-size: 0.62em;
-  font-weight: 600;
-  opacity: 0.9;
-}
-
-.dsk-card {
-  position: absolute;
-  left: 5%;
-  right: 5%;
-  bottom: 6%;
-  display: flex;
-  align-items: stretch;
-  border-radius: 16px;
-  overflow: hidden;
-  background: rgba(20, 20, 23, 0.92);
-  border: 1.5px solid rgba(255, 255, 255, 0.18);
-  color: #f4f4f0;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-}
-
-.dsk-card-accent {
-  width: 10px;
-  background: #10b981;
-  flex-shrink: 0;
-}
-
-.dsk-card[data-theme="broadcast-red"] .dsk-card-accent {
-  background: #e11d48;
-}
-
-.dsk-card[data-theme="warm-gold"] {
-  background: rgba(244, 244, 240, 0.95);
-  color: #18181b;
-  border-color: rgba(24, 24, 27, 0.2);
-}
-
-.dsk-card[data-theme="warm-gold"] .dsk-card-accent {
-  background: #d97706;
-}
-
-.dsk-card-body {
-  padding: 0.8em 1.25em;
-  font-size: clamp(13px, 2.1vw, 36px);
-}
-
-.dsk-card-title {
-  font-weight: 800;
-  line-height: 1.25;
-}
-
-.dsk-card-subtitle {
-  margin-top: 0.22em;
-  font-size: 0.72em;
-  opacity: 0.82;
 }
 
 .stage-blackout {

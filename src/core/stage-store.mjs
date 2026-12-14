@@ -5,6 +5,7 @@
 
 import { validateCommand } from './command-schema.mjs';
 import { createDefaultShotboxConfig, normalizeShotboxConfig } from './shotbox-logic.mjs';
+import { normalizeFavorites } from './overlay-design.mjs';
 import { loadItemIntoSlot, handleExtendedCommand } from './stage-store-handlers.mjs';
 
 export function createEmptySlotState() {
@@ -34,7 +35,7 @@ export function createEmptySlotState() {
   };
 }
 
-export function createInitialState({ initialLibrary = [], initialShotbox = null } = {}) {
+export function createInitialState({ initialLibrary = [], initialShotbox = null, initialDskFavorites = null } = {}) {
   return {
     stateRev: 1,
     updatedAt: Date.now(),
@@ -43,6 +44,7 @@ export function createInitialState({ initialLibrary = [], initialShotbox = null 
     rundown: [],
     library: Array.isArray(initialLibrary) ? structuredClone(initialLibrary) : [],
     shotbox: initialShotbox ? normalizeShotboxConfig(initialShotbox) : createDefaultShotboxConfig(),
+    dskFavorites: normalizeFavorites(initialDskFavorites),
     bgAudio: {
       playing: false,
       libraryId: null,
@@ -52,20 +54,36 @@ export function createInitialState({ initialLibrary = [], initialShotbox = null 
     pvw: createEmptySlotState(),
     pgm: createEmptySlotState(),
     dsk: {
-      clock: { visible: false, position: 'top-right' },
+      clock: {
+        visible: false,
+        position: 'top-right',
+        layout: 'box',
+        theme: 'dark-glass',
+        fontId: 'round',
+        backdrop: '',
+        heading: ''
+      },
       countdown: {
         visible: false,
         startedAtMs: 0,
         endAtMs: 0,
         durationSec: 300,
+        targetTime: '',
         label: '倒數計時',
-        expiredText: '時間到'
+        expiredText: '時間到',
+        autoHideOnExpire: false,
+        layout: 'box',
+        theme: 'dark-glass',
+        fontId: 'sans',
+        backdrop: '',
+        heading: '距離開講'
       },
       card: {
         visible: false,
         title: '',
         subtitle: '',
-        theme: 'bauhaus-dark',
+        theme: 'dark-glass',
+        fontId: 'sans',
         clearOnCut: false
       }
     },
@@ -89,9 +107,10 @@ export function createStageStore({
   onLog,
   now = () => Date.now(),
   initialLibrary = [],
-  initialShotbox = null
+  initialShotbox = null,
+  initialDskFavorites = null
 } = {}) {
-  let state = createInitialState({ initialLibrary, initialShotbox });
+  let state = createInitialState({ initialLibrary, initialShotbox, initialDskFavorites });
   let cueCounter = 1;
   const listeners = new Set();
 
@@ -139,7 +158,8 @@ export function createStageStore({
         state,
         onEffect,
         createEmptySlotState,
-        allocatePptDeckKey
+        allocatePptDeckKey,
+        now
       });
 
       if (extOut.handled) {
@@ -276,35 +296,6 @@ export function createStageStore({
             if (target.type === 'web' && onEffect) {
               await onEffect({ type: 'WEB_ZOOM', slot: payload.slot, zoomFactor: clamped });
             }
-            break;
-          }
-
-          case 'DSK_SET_CLOCK': {
-            state.dsk.clock.visible = payload.visible;
-            if (payload.position) state.dsk.clock.position = payload.position;
-            break;
-          }
-
-          case 'DSK_SET_COUNTDOWN': {
-            state.dsk.countdown.visible = payload.visible;
-            if (payload.visible) {
-              const sec = typeof payload.seconds === 'number' ? Math.max(1, payload.seconds) : state.dsk.countdown.durationSec;
-              const cur = now();
-              state.dsk.countdown.durationSec = sec;
-              state.dsk.countdown.startedAtMs = cur;
-              state.dsk.countdown.endAtMs = cur + sec * 1000;
-            }
-            if (typeof payload.label === 'string') state.dsk.countdown.label = payload.label;
-            if (typeof payload.expiredText === 'string') state.dsk.countdown.expiredText = payload.expiredText;
-            break;
-          }
-
-          case 'DSK_SET_CARD': {
-            state.dsk.card.visible = payload.visible;
-            if (typeof payload.title === 'string') state.dsk.card.title = payload.title;
-            if (typeof payload.subtitle === 'string') state.dsk.card.subtitle = payload.subtitle;
-            if (typeof payload.theme === 'string') state.dsk.card.theme = payload.theme;
-            if (typeof payload.clearOnCut === 'boolean') state.dsk.card.clearOnCut = payload.clearOnCut;
             break;
           }
 

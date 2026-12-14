@@ -19,6 +19,7 @@ import {
   resolveShotboxPadAction
 } from './shotbox-logic.mjs';
 import { handleStudyCommand } from './study-command-handlers.mjs';
+import { handleDskCommand } from './dsk-command-handlers.mjs';
 
 function fail(code, error, state) {
   return { handled: true, error: { ok: false, code, error, stateRev: state.stateRev } };
@@ -111,7 +112,8 @@ export async function handleExtendedCommand({
   state,
   onEffect,
   createEmptySlotState,
-  allocatePptDeckKey
+  allocatePptDeckKey,
+  now = () => Date.now()
 }) {
   switch (cmd) {
     case 'DOC_STEP': {
@@ -371,6 +373,13 @@ export async function handleExtendedCommand({
     case 'AMRTF_ADD':
     case 'WEB_PARSE_ADD':
       return handleStudyCommand({ cmd, payload, state, onEffect, createEmptySlotState, allocatePptDeckKey, loadItemIntoSlot });
+
+    case 'DSK_SET_CLOCK':
+    case 'DSK_SET_COUNTDOWN':
+    case 'DSK_SET_CARD':
+    case 'DSK_APPLY_TEMPLATE':
+    case 'DSK_SAVE_FAVORITE':
+      return handleDskCommand({ cmd, payload, state, onEffect, now });
 
     default:
       return { handled: false };

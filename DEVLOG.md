@@ -1,5 +1,20 @@
 # OneStage (壹舞台) — 開發與踩坑日誌 (DEVLOG)
 
+## [v0.4.0] - 2026-12-14 (Phase 1C：DSK 8 版型 / SVG 環形 / 全螢幕大倒數 / 4 格收藏 · `npm test` 24/24 全綠 Exit Code 0)
+
+### 一、 核心成果與真機量化成績單
+- **純 Web + SVG 徹底取代雙套 WPF 重工**：
+  - 透過 CSS `container-type: inline-size` + `cqw` 單位，使單一舞台與主控台 PGM 預覽 100% 等比同源渲染 **4 版式 (`box` / `plaque` / `ring` / `hero`)、8 款一鍵版型、4 種主題、5 種純 CSS 美術背景與 7 種字型 fallback**。
+  - 完整支援 **4 格最愛收藏 (`data/dsk-favorites.json`)**、目標時刻跨午夜倒數、歸零 3 秒自動撤下 (`autoHideOnExpire`) 與隨 CUT 自動撤下 (`clearOnCut`)，並全面開放 `DSK_APPLY_TEMPLATE` 與 `DSK_SAVE_FAVORITE` AI 指令。
+- **全系統總覽**：階段 0～1C 共 10 大測試套件 **24/24 PASS（24.60s）**，雙槽 PPT WGC + PDF/Word + Web + 環形 DSK 全載下 Electron Private RAM 實測 **`473 MB`**（階段 1C 僅 **`280~283 MB`**，5 進程）。
+
+### 二、 Phase 1C 關鍵踩坑與破案紀錄
+1. **`SVGElement` 不支援 `.hidden` DOM Property 導致 SVG 圓環無法顯示**：
+   - **根因**：`<svg>` 屬 `SVGElement` 而非 `HTMLElement`，對 `<svg hidden>` 執行 `svg.hidden = false` 只會建立無效 JS 屬性而不會移除 HTML `hidden` 屬性，觸發 `[hidden] { display: none !important }` 持續隱藏。
+   - **解法**：於 [shared-dsk.js](file:///d:/AI-made/projects/onestage/public/shared-dsk.js) 與 [dsk-styles.css](file:///d:/AI-made/projects/onestage/public/dsk-styles.css) 改以 `.classList.toggle('is-hidden', ...)` 控制 SVG 顯隱，實測圓環弧度 100% 精準繪製。
+
+---
+
 ## [v0.3.0] - 2026-12-14 (Phase 1B：大慈恩 12 系列講次目錄 ＋ 零外部 Chrome 廣論查播 · `npm test` 20/20 全綠 Exit Code 0)
 
 ### 一、 核心成果與真機量化成績單

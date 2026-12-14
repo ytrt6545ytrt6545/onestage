@@ -12,6 +12,7 @@ import { app, BrowserWindow, ipcMain, screen, desktopCapturer, dialog, session }
 import { createStageStore } from '../core/stage-store.mjs';
 import { createBlackboxRing } from '../core/blackbox-ring.mjs';
 import { createLibraryStore } from '../core/library-store.mjs';
+import { createDskFavoritesStore } from '../core/dsk-favorites-store.mjs';
 import { AmrtfLessonRegistry } from '../core/amrtf-lesson-registry.mjs';
 import { createPptDriver } from '../native/ppt-driver.mjs';
 import { createWordDriver } from '../native/word-driver.mjs';
@@ -45,6 +46,7 @@ let isShuttingDown = false;
 const blackbox = createBlackboxRing();
 const pptDriver = createPptDriver({ stageWidth: 1280, stageHeight: 720 });
 const libraryStore = createLibraryStore({ dataDir: DATA_DIR });
+const dskFavStore = createDskFavoritesStore({ dataDir: DATA_DIR });
 const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
 const amrtfRegistry = new AmrtfLessonRegistry({
   storePath: path.join(DATA_DIR, 'series-latest.json'),
@@ -120,6 +122,7 @@ async function exportBlackboxToDisk(reason = '') {
 const store = createStageStore({
   initialLibrary: initialPersisted.items,
   initialShotbox: initialPersisted.shotbox,
+  initialDskFavorites: dskFavStore.load(),
   onLog: (entry) => blackbox.recordEvent(entry),
   onEffect: async (eff) => {
     switch (eff.type) {
@@ -140,6 +143,9 @@ const store = createStageStore({
         return libraryStore.removeItem(eff.libraryId);
       case 'SHOTBOX_PERSIST':
         libraryStore.saveShotbox(eff.shotbox);
+        return null;
+      case 'DSK_FAVORITES_PERSIST':
+        dskFavStore.save(eff.favorites);
         return null;
       case 'BLACKBOX_CAPTURE':
         return exportBlackboxToDisk(eff.reason);

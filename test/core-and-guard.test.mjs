@@ -38,6 +38,13 @@ import {
 import { AmrtfLessonRegistry } from '../src/core/amrtf-lesson-registry.mjs';
 import { classifyWebCueUrl, normalizePlayableUrl, parseWebCueInput } from '../src/core/web-cue-parser.mjs';
 import { validateLamrimQueryInput } from '../src/core/lamrim-courses.mjs';
+import {
+  OVERLAY_TEMPLATES,
+  headingFontId,
+  computeTargetTimeEndsAtMs,
+  ringFraction
+} from '../src/core/overlay-design.mjs';
+import { createDskFavoritesStore } from '../src/core/dsk-favorites-store.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -374,5 +381,57 @@ describe('📖 0-DOM 大慈恩 12 系列目錄驗證、廣論查播與網址解�
     st = store.getState();
     assert.equal(st.pvw.zoomFactor, 1.65);
     assert.equal(st.rundown[0].meta.zoomFactor, 1.65, '每張網頁卡片必須獨立記憶字級倍率');
+  });
+});
+
+describe('🎨 0-DOM DSK 8 版型、4 格最愛收藏與目標時刻測試', () => {
+  test('8 款版型、純數字字型中文 fallback、目標時刻跨午夜換算與 ringFraction', () => {
+    assert.equal(OVERLAY_TEMPLATES.length, 8);
+    assert.equal(headingFontId('digital'), 'sans', '電子七段數字字型標題應自動 fallback 黑體');
+    assert.equal(headingFontId('serif'), 'serif');
+    assert.equal(ringFraction(150000, 300000), 0.5);
+
+    const lateNight = new Date('2026-12-14T23:50:00').getTime();
+    const target = computeTargetTimeEndsAtMs('00:10', lateNight);
+    assert.ok(target > lateNight && target - lateNight <= 25 * 60 * 1000, '跨午夜應自動順延隔日且僅差 20 分鐘');
+  });
+
+  test('DSK_APPLY_TEMPLATE、DSK_SAVE_FAVORITE 持久化與目標時刻倒數狀態機', async () => {
+    const tmpFav = fs.mkdtempSync(path.join(os.tmpdir(), 'onestage-fav-'));
+    try {
+      const favStore = createDskFavoritesStore({ dataDir: tmpFav });
+      const store = createStageStore({
+        initialDskFavorites: favStore.load(),
+        onEffect: async (eff) => {
+          if (eff.type === 'DSK_FAVORITES_PERSIST') favStore.save(eff.favorites);
+          return null;
+        }
+      });
+
+      await store.dispatch({ cmd: 'DSK_APPLY_TEMPLATE', target: 'countdown', templateId: 'hero-lotus', visible: true });
+      let st = store.getState();
+      assert.equal(st.dsk.countdown.layout, 'hero');
+      assert.equal(st.dsk.countdown.backdrop, 'lotus');
+      assert.equal(st.dsk.countdown.theme, 'gold-classic');
+
+      await store.dispatch({
+        cmd: 'DSK_SET_COUNTDOWN',
+        visible: true,
+        targetTime: '23:59',
+        autoHideOnExpire: true,
+        layout: 'ring',
+        fontId: 'bebas'
+      });
+      st = store.getState();
+      assert.equal(st.dsk.countdown.layout, 'ring');
+      assert.equal(st.dsk.countdown.autoHideOnExpire, true);
+
+      await store.dispatch({ cmd: 'DSK_SAVE_FAVORITE', channel: 'tmr', slotIndex: 0, saveAsTemplateLabel: '環形莊嚴自訂' });
+      const reloaded = favStore.load();
+      assert.ok(reloaded.templates.some((t) => t.label === '環形莊嚴自訂'));
+      assert.ok(reloaded.channels.tmr.template[0].startsWith('my-'));
+    } finally {
+      fs.rmSync(tmpFav, { recursive: true, force: true });
+    }
   });
 });

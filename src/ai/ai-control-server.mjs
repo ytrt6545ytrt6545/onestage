@@ -39,7 +39,8 @@ const CORE_WHITELIST = new Set([
   'amrtf-series-catalog.mjs',
   'amrtf-lesson-logic.mjs',
   'web-cue-parser.mjs',
-  'lamrim-courses.mjs'
+  'lamrim-courses.mjs',
+  'overlay-design.mjs'
 ]);
 
 function sendJson(res, statusCode, data) {
