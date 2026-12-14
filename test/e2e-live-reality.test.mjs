@@ -252,7 +252,7 @@ describe('🌟 OneStage (壹舞台) Live Reality E2E 真機全路徑閉環驗收
           const vA = document.getElementById('ppt-deckA');
           const vB = document.getElementById('ppt-deckB');
           if (!vA || !vB) return null;
-          if (vA.videoWidth > 0 && vB.videoWidth > 0 && vA.readyState >= 2 && vB.readyState >= 2 && !vA.paused) {
+          if (vA.videoWidth >= 640 && vB.videoWidth >= 640 && vA.readyState >= 2 && vB.readyState >= 2 && !vA.paused) {
             return { aW: vA.videoWidth, aH: vA.videoHeight, bW: vB.videoWidth, bH: vB.videoHeight };
           }
           return null;

@@ -18,6 +18,9 @@ const MIME_MAP = {
   '.mov': 'video/quicktime',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.pdf': 'application/pdf',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -25,8 +28,11 @@ const MIME_MAP = {
   '.svg': 'image/svg+xml',
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8'
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8'
 };
+
+const CORE_WHITELIST = new Set(['doc-deck-logic.mjs', 'shotbox-logic.mjs']);
 
 function sendJson(res, statusCode, data) {
   const body = JSON.stringify(data);
@@ -110,9 +116,27 @@ function serveMedia206(req, res, filePath) {
   fs.createReadStream(filePath, { start, end }).pipe(res);
 }
 
+function serveStaticFile(res, baseDir, relPath) {
+  if (!baseDir) return false;
+  const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+  const resolvedBase = path.resolve(baseDir);
+  const full = path.resolve(resolvedBase, normalized);
+  if (!full.startsWith(resolvedBase + path.sep) && full !== resolvedBase) return false;
+  if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return false;
+  const ext = path.extname(full).toLowerCase();
+  res.writeHead(200, {
+    'Content-Type': MIME_MAP[ext] || 'application/octet-stream',
+    'Cache-Control': 'no-store'
+  });
+  fs.createReadStream(full).pipe(res);
+  return true;
+}
+
 export function createAiControlServer({
   store,
   publicDir,
+  coreDir,
+  pdfjsDir,
   captureScreenshot,
   exportBlackboxToDisk,
   onShutdown,
@@ -223,18 +247,17 @@ export function createAiControlServer({
         return;
       }
 
-      if (req.method === 'GET' && publicDir && url.pathname.startsWith('/ui/')) {
-        const rel = path.normalize(url.pathname.slice(4)).replace(/^(\.\.(\/|\\|$))+/, '');
-        const full = path.join(publicDir, rel);
-        if (full.startsWith(path.resolve(publicDir)) && fs.existsSync(full) && fs.statSync(full).isFile()) {
-          const ext = path.extname(full).toLowerCase();
-          res.writeHead(200, {
-            'Content-Type': MIME_MAP[ext] || 'application/octet-stream',
-            'Cache-Control': 'no-store'
-          });
-          fs.createReadStream(full).pipe(res);
-          return;
-        }
+      if (req.method === 'GET' && url.pathname.startsWith('/vendor/pdfjs/')) {
+        if (serveStaticFile(res, pdfjsDir, url.pathname.slice('/vendor/pdfjs/'.length))) return;
+      }
+
+      if (req.method === 'GET' && url.pathname.startsWith('/core/')) {
+        const name = url.pathname.slice('/core/'.length);
+        if (CORE_WHITELIST.has(name) && serveStaticFile(res, coreDir, name)) return;
+      }
+
+      if (req.method === 'GET' && url.pathname.startsWith('/ui/')) {
+        if (serveStaticFile(res, publicDir, url.pathname.slice(4))) return;
       }
 
       sendJson(res, 404, { ok: false, error: `Route not found: ${req.method} ${url.pathname}` });

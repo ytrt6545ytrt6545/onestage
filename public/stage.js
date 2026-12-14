@@ -6,6 +6,7 @@
  */
 
 import { mountDskElements, updateDskElements } from './shared-dsk.js';
+import { renderDocToCanvas, clearDocCanvas } from './doc-renderer.js';
 
 const layerIdle = document.getElementById('layer-idle');
 const pptVideos = {
@@ -17,6 +18,9 @@ const layerImage = document.getElementById('layer-image');
 const layerText = document.getElementById('layer-text');
 const textContent = document.getElementById('stage-text-content');
 const layerWeb = document.getElementById('layer-web');
+const layerDoc = document.getElementById('layer-doc');
+const stageDocCanvas = document.getElementById('stage-doc-canvas');
+const layerBgAudio = document.getElementById('layer-bg-audio');
 const layerBlackout = document.getElementById('layer-blackout');
 const dskRefs = mountDskElements(document.getElementById('dsk-root'));
 
@@ -27,6 +31,7 @@ let aiPort = 8892;
 let lastVideoSrc = '';
 let lastSeekSeq = -1;
 let lastWebUrl = '';
+let lastBgAudioSrc = '';
 
 layerWeb.addEventListener('load', () => {
   layerWeb.dataset.loaded = '1';
@@ -70,7 +75,7 @@ async function bindWgcStream(videoEl, hwnd) {
 }
 
 function setActiveLayer(activeEl, transitionMs = 180) {
-  const all = [layerIdle, pptVideos.deckA, pptVideos.deckB, layerVideo, layerImage, layerText, layerWeb];
+  const all = [layerIdle, pptVideos.deckA, pptVideos.deckB, layerVideo, layerImage, layerText, layerWeb, layerDoc];
   const dur = `${Math.max(0, transitionMs)}ms`;
   for (const el of all) {
     el.style.transitionDuration = dur;
@@ -158,8 +163,42 @@ async function applyState(state) {
     layerWeb.style.transformOrigin = '0 0';
     layerWeb.style.transform = `scale(${z})`;
     setActiveLayer(layerWeb, state.transitionMs);
+  } else if (pgm.type === 'pdf' || pgm.type === 'word') {
+    const pdfPath = pgm.docPdfPath || (pgm.type === 'pdf' ? pgm.source : '');
+    if (pdfPath) {
+      setActiveLayer(layerDoc, state.transitionMs);
+      renderDocToCanvas({
+        canvas: stageDocCanvas,
+        container: layerDoc,
+        slotState: pgm,
+        pdfUrl: mediaUrlFor(pdfPath),
+        onMetaDiscovered: (meta) => {
+          window.onestage?.dispatch?.({ cmd: 'DOC_SYNC_META', slot: 'pgm', ...meta });
+        }
+      }).catch((err) => console.warn('[Stage Doc] Render failed:', err));
+    }
   } else {
+    clearDocCanvas(stageDocCanvas);
     setActiveLayer(layerIdle, state.transitionMs);
+  }
+
+  // 2.5 背景純音訊獨立放音控制（不蓋掉舞台畫面）
+  const bg = state.bgAudio || { playing: false };
+  if (bg.playing && bg.source) {
+    const audioUrl = mediaUrlFor(bg.source);
+    if (lastBgAudioSrc !== audioUrl) {
+      lastBgAudioSrc = audioUrl;
+      layerBgAudio.src = audioUrl;
+      layerBgAudio.loop = true;
+    }
+    if (layerBgAudio.paused) {
+      layerBgAudio.play().catch(() => {});
+    }
+  } else {
+    if (!layerBgAudio.paused) {
+      layerBgAudio.pause();
+      layerBgAudio.currentTime = 0;
+    }
   }
 
   // 3. 更新頂層 DSK 疊加層（不重建 DOM，0 閃爍）

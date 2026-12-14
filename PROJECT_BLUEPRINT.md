@@ -25,13 +25,16 @@
 ## 二、 深模組目錄拓撲 (Deep Module Topology)
 
 * `src/core/` — **0-DOM 純邏輯核心層（100% 可於純 Node.js 無頭測試）**
-  * `command-schema.mjs`：全系統強型別指令定義、參數驗證與 AI 自描述說明書（Self-Describing Schema）。
-  * `stage-store.mjs`：單一不可變／可序列化 JSON 狀態樹（PVW / PGM 雙軌、CUT 互換、流程隊列、DSK 三軌疊加、記憶體遙測）與統一 `CommandBus`。
-  * `blackbox-ring.mjs`：0-DOM 5 分鐘事件環形佇列與 60 秒視訊分段（Chunk）淘汰狀態機 + 純 JS ZIP 封裝器。
+  * `command-schema.mjs`：全系統強型別指令定義（含文件分段縮放、永久素材庫、Shotbox 與背景音）、參數驗證與 AI 自描述說明書。
+  * `stage-store.mjs` / `stage-store-handlers.mjs`：單一可序列化 JSON 狀態樹（PVW / PGM 雙軌、CUT 互換、流程隊列、DSK 三軌、文件幾何、永久素材庫、Shotbox 與背景音）與統一 `CommandBus`。
+  * `doc-deck-logic.mjs`：0-DOM PDF / Word 三模式閱讀幾何（整頁 / 73.5% 滿寬兩段 15% 重疊 / 100% 滿版）與 Zoom to Cursor 防露黑邊夾持運算。
+  * `shotbox-logic.mjs` / `library-store.mjs`：0-DOM 6-Pad Shotbox 快捷盤（`Ctrl+1~6` / `Alt+1~6`）狀態機與跨場次隔離複製永久素材倉庫（`data/library/`）。
+  * `blackbox-ring.mjs`：0-DOM 5 分鐘事件環形佇列與 60 秒視訊分段淘汰狀態機 + 純 JS ZIP 封裝器。
 * `src/native/` — **Windows 原生 C-ABI 橋接層（零 PowerShell / 零子進程）**
   * `win32.mjs`：`koffi` 綁定 `user32.dll` / `advapi32.dll`（Per-Monitor DPI V2 `-4`、視窗無搶焦點停泊 `SetWindowPos`、登錄檔 `ShowPresenterView` 安全壓制與退場復原）。
-  * `com-dispatch.mjs`：`koffi` 綁定 `ole32.dll` / `oleaut32.dll` 原生 64-bit `IDispatch` / `VARIANT` 自動化橋接器。
-  * `ppt-driver.mjs`：原生 PowerPoint COM 雙槽位（Slot A / Slot B）熱待命、離屏／背景 `1920×1080` 放映視窗鎖定、頁內動畫步進（`Next` / `Previous` / `GotoSlide`）與乾淨回收引擎。
+  * `com-dispatch.mjs`：`koffi` 綁定 `ole32.dll` / `oleaut32.dll` 原生 64-bit `IDispatch` / `VARIANT` / `COM_MISSING` (`VT_ERROR`) 自動化橋接器。
+  * `ppt-driver.mjs`：原生 PowerPoint COM 雙槽位（Slot A / Slot B）熱待命、背景 `1280×720` 放映視窗鎖定、頁內動畫步進（`Next` / `Previous` / `GotoSlide`）與乾淨回收引擎。
+  * `word-driver.mjs`：原生 `Word.Application` COM 靜默轉 PDF 引擎（鎖定工作階段印表機不改系統預設、SHA-256 磁碟快取、密碼檔攔截）。
 * `src/ai/` — **AI 原生控制與觀測埠**
   * `ai-control-server.mjs`：本機 HTTP JSON-RPC & MCP Tool 相容伺服器（Port `8892`：`/api/ai/schema`、`/api/ai/state`、`/api/ai/dispatch`、`/api/ai/screenshot`、`/api/ai/blackbox` + HTTP 206 本地影音串流）。
 * `src/electron/` — **單一 Electron 雙視窗宿主**
@@ -52,5 +55,9 @@
   - [x] `< 1 MB` 實測記憶體級 60 秒視訊（`5s × 12 段`）＋ 5 分鐘事件環形黑盒子一鍵即時 Flush 打包 `.zip`。
   - [x] AI-Native 控制埠（Schema / State / Dispatch / Stage Screenshot）全雙工驗證。
   - [x] Live Reality E2E 全路徑來回閉環測試（`npm test` 10/10 全綠 Exit Code 0）＋ 真機記憶體水位成績單（實測獨佔 `376 ~ 451 MB`、5 進程）。
-- [ ] **Phase 1（後續擴充）：移植永久素材池、6 宮格快捷盤（`Ctrl+1~6`）與 PDF/Word 向量無損放大**
-- [ ] **Phase 2（後續擴充）：移植大慈恩講次清單驗證、廣論範圍查播器與 DSK 版型字型收藏庫**
+- [x] **Phase 1A：PDF / Word 雙軌向量播放 ＋ 永久素材庫 ＆ 6-Pad Shotbox（2026-12-14 已交付）**
+  - [x] 移植 0-DOM [doc-deck-logic.mjs](file:///d:/AI-made/projects/onestage/src/core/doc-deck-logic.mjs)，實現 `PDF.js` GPU 向量渲染（LRU=4、三模式 `fit-page` / `fit-width` 上下半頁 15% 重疊 / `fit-full`）、PVW/PGM 滾輪 Zoom-to-Cursor (`100%~400%`)、左鍵拖曳構圖、換頁自動歸零與 `CUT` 無損構圖推送。
+  - [x] 實作零 PowerShell `koffi` [word-driver.mjs](file:///d:/AI-made/projects/onestage/src/native/word-driver.mjs)（`COM_MISSING` 繞過離線印表機卡死 + SHA-256 PDF 快取 + 密碼檔攔截）。
+  - [x] 實作跨場次隔離複製永久素材庫（`data/library/`）、三色文件標籤（🟧PPT / 🟥PDF / 🟦WORD）、冪等入列與 6 宮格救場盤（`Ctrl+1~6` / `Alt+1~6`、不塞流程、純音訊背景純放音不蓋畫面）。
+  - [x] 真機閉環 `npm test` **16/16 全綠（Exit Code 0, 16.1s）**。
+- [ ] **Phase 1B（後續擴充）：移植大慈恩講次清單驗證、廣論範圍查播器與 DSK 版型字型收藏庫**

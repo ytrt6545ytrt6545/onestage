@@ -9,11 +9,25 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateCommand, getAiCapabilitySchema } from '../src/core/command-schema.mjs';
 import { createStageStore } from '../src/core/stage-store.mjs';
 import { createBlackboxRing } from '../src/core/blackbox-ring.mjs';
+import { createLibraryStore } from '../src/core/library-store.mjs';
+import {
+  computeDocPageLayout,
+  clampDocZoomPan,
+  computeZoomToCursor,
+  formatDocSegmentBadge
+} from '../src/core/doc-deck-logic.mjs';
+import {
+  SHOTBOX_VISUAL_PAD_ORDER,
+  resolvePadShortcutFromKeyEvent,
+  resolveShotboxPadAction,
+  computeShotboxPadStatus
+} from '../src/core/shotbox-logic.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -145,5 +159,140 @@ describe('🩺 < 5MB 環形黑盒子淘汰與 ZIP 封裝測試', () => {
     });
     assert.equal(fileCount, 10); // report + state + events + png + 6 webm
     assert.equal(zipBuffer.readUInt32LE(0), 0x04034b50, '必須為合法的 PK\\x03\\x04 ZIP 標頭');
+  });
+});
+
+describe('📄 0-DOM 文件分段縮放與 6-Pad Shotbox 單元測試', () => {
+  test('直式 A4 自動滿寬上下兩段含 15% 重疊、Zoom to Cursor 防露黑邊夾持', () => {
+    const layout = computeDocPageLayout({ pageWidth: 595, pageHeight: 842, viewMode: 'fit-width' });
+    assert.equal(layout.viewMode, 'fit-width');
+    assert.equal(layout.segmentCount, 2);
+    assert.equal(layout.clickCount, 1);
+    assert.equal(formatDocSegmentBadge({ viewMode: 'fit-width', clickCount: 1, clickIndex: 0 }), '上半頁 (1/2)');
+    assert.equal(formatDocSegmentBadge({ viewMode: 'fit-width', clickCount: 1, clickIndex: 1 }), '下半頁 (2/2)');
+
+    const fullLayout = computeDocPageLayout({ pageWidth: 595, pageHeight: 842, viewMode: 'fit-full' });
+    assert.ok(fullLayout.segmentCount >= 2);
+
+    const z1 = clampDocZoomPan({ pageWidth: 595, pageHeight: 842, viewMode: 'fit-width', zoom: 1.0, panX: 500, panY: 500 });
+    assert.equal(z1.panX, 0);
+    assert.equal(z1.panY, 0);
+
+    const z2 = computeZoomToCursor({
+      stateSlot: { pageWidth: 595, pageHeight: 842, viewMode: 'fit-width', clickIndex: 0, zoom: 1.0, panX: 0, panY: 0 },
+      targetZoom: 2.5,
+      cursorNormX: 0.3,
+      cursorNormY: 0.3
+    });
+    assert.equal(z2.zoom, 2.5);
+    assert.ok(z2.left <= 0 && z2.left + z2.width >= 1920, '放大超過畫布寬度時不得露黑邊');
+  });
+
+  test('DOC_STEP 跨頁自動復位 100%，且 DECK_CUT 完整保留 PVW 文件縮放構圖', async () => {
+    const store = createStageStore();
+    await store.dispatch({ cmd: 'RUNDOWN_ADD', id: 'doc-1', type: 'pdf', title: '講義', source: 'demo.pdf' });
+    await store.dispatch({ cmd: 'DECK_LOAD_SLOT', slot: 'pvw', cueId: 'doc-1' });
+    await store.dispatch({ cmd: 'DOC_SYNC_META', slot: 'pvw', pageCount: 3, pageWidth: 595, pageHeight: 842 });
+
+    let st = store.getState();
+    assert.equal(st.pvw.viewMode, 'fit-width', '直式 A4 必須智慧預設為滿寬模式');
+    assert.equal(st.pvw.clickCount, 1);
+
+    await store.dispatch({ cmd: 'DOC_STEP', slot: 'pvw', dir: 'next' });
+    assert.equal(store.getState().pvw.clickIndex, 1, '首次下一動停留在第 1 頁下半段');
+
+    await store.dispatch({ cmd: 'DOC_ZOOM', slot: 'pvw', zoom: 2.2, cursorNormX: 0.25, cursorNormY: 0.25 });
+    const zoomedPan = store.getState().pvw.panX;
+    assert.equal(store.getState().pvw.zoom, 2.2);
+
+    // 測 DECK_CUT 將 PVW 構圖無損推上 PGM
+    await store.dispatch({ cmd: 'DECK_CUT', transitionMs: 0 });
+    st = store.getState();
+    assert.equal(st.pgm.cueId, 'doc-1');
+    assert.equal(st.pgm.zoom, 2.2);
+    assert.equal(st.pgm.panX, zoomedPan);
+    assert.equal(st.pgm.clickIndex, 1);
+
+    // 測跨頁自動復位 100%
+    await store.dispatch({ cmd: 'DOC_STEP', slot: 'pgm', dir: 'next' });
+    st = store.getState();
+    assert.equal(st.pgm.slideIndex, 2);
+    assert.equal(st.pgm.clickIndex, 0);
+    assert.equal(st.pgm.zoom, 1);
+    assert.equal(st.pgm.panX, 0);
+  });
+
+  test('永久素材庫隔離複製持久化、冪等入列與 6-Pad Shotbox 純音檔不蓋畫面', async () => {
+    assert.deepEqual(SHOTBOX_VISUAL_PAD_ORDER, [4, 5, 6, 1, 2, 3]);
+    assert.equal(resolvePadShortcutFromKeyEvent({ ctrlKey: true, code: 'Digit1' }), 1);
+    assert.equal(resolvePadShortcutFromKeyEvent({ altKey: true, code: 'Numpad6' }), 6);
+
+    const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'onestage-lib-'));
+    try {
+      const sampleImg = path.join(tmpData, 'source-card.png');
+      const sampleAud = path.join(tmpData, 'source-bgm.wav');
+      fs.writeFileSync(sampleImg, Buffer.from([1, 2, 3, 4]));
+      fs.writeFileSync(sampleAud, Buffer.from([5, 6, 7, 8]));
+
+      const libStore = createLibraryStore({ dataDir: tmpData });
+      const store = createStageStore({
+        onEffect: async (eff) => {
+          if (eff.type === 'LIBRARY_PERSIST_ADD') return libStore.addItem(eff.item);
+          if (eff.type === 'LIBRARY_PERSIST_REMOVE') return libStore.removeItem(eff.libraryId);
+          if (eff.type === 'SHOTBOX_PERSIST') {
+            libStore.saveShotbox(eff.shotbox);
+            return null;
+          }
+          return null;
+        }
+      });
+
+      await store.dispatch({ cmd: 'LIBRARY_ADD', id: 'img-1', type: 'image', title: '休息圖卡', source: sampleImg });
+      await store.dispatch({ cmd: 'LIBRARY_ADD', id: 'aud-1', type: 'audio', title: '佛號純音樂', source: sampleAud });
+      await store.dispatch({ cmd: 'SHOTBOX_ASSIGN', padId: 1, libraryId: 'img-1' });
+      await store.dispatch({ cmd: 'SHOTBOX_ASSIGN', padId: 2, libraryId: 'aud-1' });
+      await store.dispatch({ cmd: 'SHOTBOX_MODE', triggerMode: 'pgm' });
+
+      // 刪除原始檔也不影響隔離複製的永久素材
+      fs.unlinkSync(sampleImg);
+      const reloaded = createLibraryStore({ dataDir: tmpData }).loadAll();
+      assert.equal(reloaded.items.length, 2);
+      assert.equal(reloaded.shotbox.pads[1].libraryId, 'img-1');
+
+      // Shotbox 觸發 Pad 1 (img-1) -> 直上 PGM 但不塞 rundown
+      await store.dispatch({ cmd: 'SHOTBOX_TRIGGER', padId: 1 });
+      assert.equal(store.getState().rundown.length, 0);
+      assert.equal(store.getState().pgm.libraryId, 'img-1');
+
+      // Shotbox 觸發 Pad 2 (aud-1) -> 開啟背景純放音且不蓋掉 PGM 圖卡
+      await store.dispatch({ cmd: 'SHOTBOX_TRIGGER', padId: 2 });
+      let st = store.getState();
+      assert.equal(st.bgAudio.playing, true);
+      assert.equal(st.pgm.libraryId, 'img-1');
+      assert.equal(computeShotboxPadStatus({ item: st.library[1], state: st }), 'bg-audio-on');
+
+      // 再觸發一次 Pad 2 -> 停止背景放音
+      const act = resolveShotboxPadAction({
+        padId: 2,
+        shotboxConfig: st.shotbox,
+        libraryItems: st.library,
+        bgAudio: st.bgAudio
+      });
+      assert.equal(act.action, 'PURE_AUDIO_TOGGLE');
+      assert.equal(act.isStopping, true);
+      await store.dispatch({ cmd: 'SHOTBOX_TRIGGER', padId: 2 });
+      assert.equal(store.getState().bgAudio.playing, false);
+
+      // LIBRARY_LOAD 冪等推入流程隊列（連續觸發兩次不重複）
+      await store.dispatch({ cmd: 'LIBRARY_LOAD', libraryId: 'img-1', slot: 'pvw' });
+      await store.dispatch({ cmd: 'LIBRARY_LOAD', libraryId: 'img-1', slot: 'pgm' });
+      assert.equal(store.getState().rundown.length, 1);
+
+      // 移除素材自動清理失效 Shotbox 綁定
+      await store.dispatch({ cmd: 'LIBRARY_REMOVE', libraryId: 'img-1' });
+      assert.equal(store.getState().shotbox.pads[1], null);
+    } finally {
+      fs.rmSync(tmpData, { recursive: true, force: true });
+    }
   });
 });

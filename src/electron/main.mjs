@@ -11,13 +11,18 @@ import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, ipcMain, screen, desktopCapturer, dialog, session } from 'electron';
 import { createStageStore } from '../core/stage-store.mjs';
 import { createBlackboxRing } from '../core/blackbox-ring.mjs';
+import { createLibraryStore } from '../core/library-store.mjs';
 import { createPptDriver } from '../native/ppt-driver.mjs';
+import { createWordDriver } from '../native/word-driver.mjs';
 import { createAiControlServer } from '../ai/ai-control-server.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
+const CORE_DIR = path.join(PROJECT_ROOT, 'src', 'core');
+const PDFJS_DIR = path.join(PROJECT_ROOT, 'node_modules', 'pdfjs-dist', 'build');
+const DATA_DIR = process.env.ONESTAGE_DATA_DIR || path.join(PROJECT_ROOT, 'data');
 const LOGS_DIR = process.env.ONESTAGE_LOGS_DIR || path.join(PROJECT_ROOT, 'logs');
 const AI_PORT = process.env.ONESTAGE_AI_PORT !== undefined ? Number(process.env.ONESTAGE_AI_PORT) : 8892;
 
@@ -37,6 +42,9 @@ let isShuttingDown = false;
 
 const blackbox = createBlackboxRing();
 const pptDriver = createPptDriver({ stageWidth: 1280, stageHeight: 720 });
+const libraryStore = createLibraryStore({ dataDir: DATA_DIR });
+const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
+const initialPersisted = libraryStore.loadAll();
 
 let capturerQueue = Promise.resolve();
 
@@ -101,6 +109,8 @@ async function exportBlackboxToDisk(reason = '') {
 }
 
 const store = createStageStore({
+  initialLibrary: initialPersisted.items,
+  initialShotbox: initialPersisted.shotbox,
   onLog: (entry) => blackbox.recordEvent(entry),
   onEffect: async (eff) => {
     switch (eff.type) {
@@ -109,15 +119,21 @@ const store = createStageStore({
         const mediaSourceId = await resolveWindowMediaSourceId(info.hwnd);
         return { ...info, mediaSourceId };
       }
-      case 'PPT_STEP': {
+      case 'PPT_STEP':
         return pptDriver.step(eff.deckKey, eff.dir);
-      }
-      case 'PPT_GOTO': {
+      case 'PPT_GOTO':
         return pptDriver.gotoSlide(eff.deckKey, eff.slide);
-      }
-      case 'BLACKBOX_CAPTURE': {
+      case 'DOC_PREPARE':
+        return wordDriver.prepareDoc(eff.docType, eff.filePath);
+      case 'LIBRARY_PERSIST_ADD':
+        return libraryStore.addItem(eff.item);
+      case 'LIBRARY_PERSIST_REMOVE':
+        return libraryStore.removeItem(eff.libraryId);
+      case 'SHOTBOX_PERSIST':
+        libraryStore.saveShotbox(eff.shotbox);
+        return null;
+      case 'BLACKBOX_CAPTURE':
         return exportBlackboxToDisk(eff.reason);
-      }
       default:
         return null;
     }
@@ -272,16 +288,21 @@ ipcMain.handle('onestage:dispatch', async (_event, command) => {
 
 ipcMain.handle('onestage:pick-file', async (_event, kind) => {
   if (!consoleWin) return null;
-  const filters =
-    kind === 'ppt'
-      ? [{ name: 'PowerPoint 簡報', extensions: ['pptx', 'pptm', 'ppt', 'ppsx'] }]
-      : [{ name: '影音與圖片素材', extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg', 'webp'] }];
+  const filterMap = {
+    ppt: [{ name: 'PowerPoint 簡報', extensions: ['pptx', 'pptm', 'ppt', 'ppsx'] }],
+    doc: [{ name: 'PDF / Word 文件', extensions: ['pdf', 'docx', 'doc'] }],
+    audio: [{ name: '背景音訊', extensions: ['mp3', 'wav', 'm4a', 'ogg'] }],
+    media: [{ name: '影音與圖片素材', extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg', 'webp'] }],
+    library: [{
+      name: '支援的所有素材',
+      extensions: ['pptx', 'pptm', 'ppt', 'ppsx', 'pdf', 'docx', 'doc', 'mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg', 'webp', 'mp3', 'wav', 'm4a', 'ogg']
+    }]
+  };
   const res = await dialog.showOpenDialog(consoleWin, {
     properties: ['openFile'],
-    filters
+    filters: filterMap[kind] || filterMap.media
   });
-  if (res.canceled || res.filePaths.length === 0) return null;
-  return res.filePaths[0];
+  return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0];
 });
 
 ipcMain.on('onestage:blackbox-segment', (_event, buf, meta) => {
@@ -312,6 +333,8 @@ app.whenReady().then(async () => {
   aiServer = createAiControlServer({
     store,
     publicDir: PUBLIC_DIR,
+    coreDir: CORE_DIR,
+    pdfjsDir: PDFJS_DIR,
     captureScreenshot: captureWindowPng,
     exportBlackboxToDisk,
     onShutdown: gracefulShutdown,

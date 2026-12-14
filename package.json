@@ -22,7 +22,8 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "koffi": "^3.5.0"
+    "koffi": "^3.5.0",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "electron": "^45.7.0"

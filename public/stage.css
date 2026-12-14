@@ -96,6 +96,18 @@ html, body {
   pointer-events: auto;
 }
 
+.stage-doc {
+  background: #000;
+  overflow: hidden;
+}
+
+.stage-doc-canvas {
+  position: absolute;
+  display: block;
+  background: #fff;
+  transform-origin: 0 0;
+}
+
 /* 頂層純 Web DSK 疊加系統 (Stage 與 Console 共用比例) */
 .dsk-layer {
   position: absolute;

@@ -2,6 +2,7 @@ node_modules/
 dist/
 out/
 logs/
+data/
 scratch/
 assets/slides/*
 assets/docs/*

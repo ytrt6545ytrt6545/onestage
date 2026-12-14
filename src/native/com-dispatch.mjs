@@ -88,10 +88,14 @@ const VT_R4 = 4;
 const VT_R8 = 5;
 const VT_BSTR = 8;
 const VT_DISPATCH = 9;
+const VT_ERROR = 10;
 const VT_BOOL = 11;
 const VT_I8 = 20;
 const VT_UI4 = 19;
 const VARIANT_SIZE = 24;
+const DISP_E_PARAMNOTFOUND = -2147352572; // 0x80020004
+
+export const COM_MISSING = Symbol('COM_MISSING');
 
 let comInitialized = false;
 
@@ -118,6 +122,11 @@ function decodeBstr(bstrPtr) {
 }
 
 function writeVariant(buf, offset, val) {
+  if (val === COM_MISSING) {
+    buf.writeUInt16LE(VT_ERROR, offset);
+    buf.writeInt32LE(DISP_E_PARAMNOTFOUND, offset + 8);
+    return null;
+  }
   if (val === undefined || val === null) {
     buf.writeUInt16LE(VT_EMPTY, offset);
     return null;

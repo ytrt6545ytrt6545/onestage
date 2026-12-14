@@ -3,8 +3,9 @@
  * 遵循「人類按鈕與 AI 控制同源」原則：所有狀態變更必須經由本 Schema 驗證。
  */
 
-export const CUE_TYPES = Object.freeze(['ppt', 'video', 'image', 'web', 'text']);
+export const CUE_TYPES = Object.freeze(['ppt', 'pdf', 'word', 'video', 'image', 'web', 'text', 'audio']);
 export const SLOTS = Object.freeze(['pvw', 'pgm']);
+export const DOC_VIEW_MODES = Object.freeze(['fit-page', 'fit-width', 'fit-full']);
 
 export const COMMAND_SPECS = Object.freeze({
   RUNDOWN_ADD: {
@@ -112,6 +113,96 @@ export const COMMAND_SPECS = Object.freeze({
     params: {
       reason: { type: 'string', required: false, desc: '選填問題備註' }
     }
+  },
+  DOC_STEP: {
+    description: '推進或倒退指定槽位的 PDF / Word 文件（滿寬模式下先上下分段，超界自動換頁並復位 100%）',
+    params: {
+      slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位 (pvw 或 pgm)' },
+      dir: { type: 'string', required: true, enum: ['next', 'prev'], desc: 'next 下一段/頁 / prev 上一段/頁' }
+    }
+  },
+  DOC_GOTO: {
+    description: '將指定槽位的 PDF / Word 文件直接跳至第 N 頁與分段（自動復位 100%）',
+    params: {
+      slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位' },
+      page: { type: 'number', required: true, desc: '1-based 頁碼' },
+      segment: { type: 'number', required: false, desc: '0-based 分段編號（選填）' }
+    }
+  },
+  DOC_VIEW_MODE: {
+    description: '切換指定槽位文件的顯示模式（整頁 fit-page / 滿寬分段 fit-width / 全滿版 fit-full）',
+    params: {
+      slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位' },
+      viewMode: { type: 'string', required: true, enum: DOC_VIEW_MODES, desc: '閱讀模式' }
+    }
+  },
+  DOC_ZOOM: {
+    description: '控制指定槽位 PDF / Word 之無損向量局部放大（1.0~4.0x，支援指哪放大哪與重置）',
+    params: {
+      slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位' },
+      zoom: { type: 'number', required: false, desc: '目標倍率（1.0 ~ 4.0）' },
+      cursorNormX: { type: 'number', required: false, desc: '游標 X 比例（0 ~ 1）' },
+      cursorNormY: { type: 'number', required: false, desc: '游標 Y 比例（0 ~ 1）' },
+      panX: { type: 'number', required: false, desc: '直接指定水平偏移像素' },
+      panY: { type: 'number', required: false, desc: '直接指定垂直偏移像素' },
+      reset: { type: 'boolean', required: false, desc: 'true 重置回 100%' }
+    }
+  },
+  DOC_SYNC_META: {
+    description: '回報 PDF 載入後偵測到的總頁數與首頁尺寸（自動套用智慧預設模式）',
+    params: {
+      slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位' },
+      pageCount: { type: 'number', required: true, desc: 'PDF 總頁數' },
+      pageWidth: { type: 'number', required: true, desc: '當前頁原始寬度' },
+      pageHeight: { type: 'number', required: true, desc: '當前頁原始高度' }
+    }
+  },
+  LIBRARY_ADD: {
+    description: '將素材（含檔案／網址／字卡）永久匯入並隔離保存至跨場次素材庫',
+    params: {
+      id: { type: 'string', required: false, desc: '選填自訂 ID' },
+      type: { type: 'string', required: true, enum: CUE_TYPES, desc: '素材類型' },
+      title: { type: 'string', required: true, desc: '顯示名稱' },
+      source: { type: 'string', required: true, desc: '檔案路徑、網址或文字內容' },
+      meta: { type: 'object', required: false, desc: '附加設定' }
+    }
+  },
+  LIBRARY_REMOVE: {
+    description: '從永久素材庫刪除素材並自動清理失效的 Shotbox 綁定',
+    params: {
+      libraryId: { type: 'string', required: true, desc: '素材庫項目 ID' }
+    }
+  },
+  LIBRARY_LOAD: {
+    description: '從永久素材庫觸發載入（主畫面素材冪等加入今日流程；純音訊直切背景純放音不蓋畫面）',
+    params: {
+      libraryId: { type: 'string', required: true, desc: '素材庫項目 ID' },
+      slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位 (pvw 或 pgm)' }
+    }
+  },
+  SHOTBOX_ASSIGN: {
+    description: '將永久素材綁定至 6 宮格快捷盤（傳空字串 libraryId 可清除綁定）',
+    params: {
+      padId: { type: 'number', required: true, enum: [1, 2, 3, 4, 5, 6], desc: '按鍵編號 1~6' },
+      libraryId: { type: 'string', required: true, desc: '素材庫項目 ID（空字串代表清除）' },
+      customLabel: { type: 'string', required: false, desc: '自訂按鍵短名（最多 40 字）' }
+    }
+  },
+  SHOTBOX_MODE: {
+    description: '切換 6-Pad Shotbox 觸發目標模式（送 PVW 或 直上 PGM）',
+    params: {
+      triggerMode: { type: 'string', required: true, enum: SLOTS, desc: 'pvw 或 pgm' }
+    }
+  },
+  SHOTBOX_TRIGGER: {
+    description: '觸發 6-Pad Shotbox 指定按鍵（不塞流程隊列；純音檔直接切換背景純放音）',
+    params: {
+      padId: { type: 'number', required: true, enum: [1, 2, 3, 4, 5, 6], desc: '按鍵編號 1~6' }
+    }
+  },
+  BG_AUDIO_STOP: {
+    description: '立即停止當前背景純音訊播放（不影響舞台畫面）',
+    params: {}
   }
 });
 

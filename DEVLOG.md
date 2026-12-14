@@ -1,5 +1,23 @@
 # OneStage (壹舞台) — 開發與踩坑日誌 (DEVLOG)
 
+## [v0.2.0] - 2026-12-14 (Phase 1A：PDF / Word 向量播放 ＋ 永久素材庫 ＆ 6-Pad Shotbox · `npm test` 16/16 全綠 Exit Code 0)
+
+### 一、 核心成果與真機量化成績單
+- **Phase 1A 功能完整移植（100% 零 PowerShell / 每檔 `< 400` 行 / 0-DOM 核心）**：
+  - **PDF / Word 雙軌向量放大**：透過 `PDF.js` GPU `<canvas>`（`LRU = 4`）統一渲染 `.pdf` 與 `.docx/.doc`，完整支援智慧預設模式（直式 A4 自動 `73.5% fit-width` 切上下兩段含 15% 重疊）、`fit-full` 全滿版、雙監視器滾輪 Zoom to Cursor (`100% ~ 400%`) ＋ 左鍵拖曳構圖 ＋ 換頁自動歸 100% ＋ `CUT` 無損推台。
+  - **永久素材庫 & 6-Pad Shotbox**：跨場次獨立隔離複製（`data/library/`）、三色文件徽章（🟧PPT / 🟥PDF / 🟦WORD）、分類篩選與搜尋、冪等入列；6 宮格（上列 `Ctrl+4~6` / 底列 `Ctrl+1~3`）不塞流程、支援 `[送 PVW | 直上 PGM]` 與「純音訊點擊純播背景音樂不蓋舞台、再按即停」鐵律。
+- **真機實測水位**：雙槽 PPT + PDF/Word 向量畫布 + 內嵌網頁 + DSK + 黑盒子全套執行下，Electron 獨佔記憶體 (Private) **`475 MB`**（5 進程），全套 16 項單元＋雙真機 E2E 耗時僅 **`16.08s`**。
+
+### 二、 Phase 1A 關鍵踩坑與破案紀錄
+1. **Windows 預設印表機為離線網路印表機 (`Apeos 2560`) 導致 `koffi` `Word.Application` 轉 PDF 卡死逾時**：
+   - **根因**：直接傳入空字串 `''` 呼叫 `WordBasic.FilePrintSetup` 時參數型別不符會被忽略，導致 Word 在 `ExportAsFixedFormat` 時嘗試聯繫離線預設印表機（報錯 `0x800706be` 或無限等待）。
+   - **解法**：於 [com-dispatch.mjs](file:///d:/AI-made/projects/onestage/src/native/com-dispatch.mjs) 實作 `COM_MISSING`（`VT_ERROR = 10`, `DISP_E_PARAMNOTFOUND = 0x80020004`），在 [word-driver.mjs](file:///d:/AI-made/projects/onestage/src/native/word-driver.mjs) 呼叫 `WordBasic.FilePrintSetup('Microsoft Print to PDF', COM_MISSING, COM_MISSING, 1)`，實測轉檔從逾時降為 **`1.78 秒`** 且不改動系統預設印表機。
+2. **文件切換非同步渲染期，舊畫面標記未清空導致 E2E 截圖抓錯幀**：
+   - **根因**：從 PDF 換成 Word PDF 時，`<canvas>` 仍殘留前一份 PDF 的 `dataset.rendered = '1'` 與非白像素，使得快照檢查在 `PDF.js` 完成新檔渲染前就提前放行。
+   - **解法**：於 [doc-renderer.js](file:///d:/AI-made/projects/onestage/public/doc-renderer.js) 偵測 `pdfUrl` 變更時立即清除 `dataset.rendered` 與 `dataset.pdfUrl`，完成真實 `drawImage` 後才重新標記。
+
+---
+
 ## [v0.1.0] - 2026-12-14 (Phase 0：第一性原則核心底座交付 · `npm test` 10/10 全綠 Exit Code 0)
 
 ### 一、 核心成果與真機量化成績單

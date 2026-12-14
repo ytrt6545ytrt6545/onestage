@@ -31,6 +31,14 @@
     <!-- 內嵌網頁圖層（大慈恩手抄稿／廣論時時聽，零額外進程 <iframe> ＋ 主進程 Header 解鎖 ＋ 受 DSK 頂層覆蓋） -->
     <iframe id="layer-web" class="stage-layer stage-webview" title="內嵌網頁舞台"></iframe>
 
+    <!-- PDF / Word GPU 向量文件畫布圖層 -->
+    <div id="layer-doc" class="stage-layer stage-doc">
+      <canvas id="stage-doc-canvas" class="stage-doc-canvas"></canvas>
+    </div>
+
+    <!-- 背景純音訊播放軌（絕對不蓋掉舞台畫面） -->
+    <audio id="layer-bg-audio" preload="none"></audio>
+
     <!-- 純 Web 頂層疊加層 (DSK Overlay, z-index: 900 — 廢除 WPF 重工！) -->
     <div id="dsk-root" class="dsk-layer"></div>
 
