@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <title>OneStage — 唯一合成舞台</title>
+  <link rel="stylesheet" href="./stage.css" />
+</head>
+<body>
+  <div id="stage-root" class="stage-canvas">
+    <!-- 空槽主視覺待機底層 -->
+    <div id="layer-idle" class="stage-layer stage-idle active">
+      <div class="idle-emblem">ONESTAGE</div>
+      <div class="idle-sub">壹舞台 · 單一合成純淨畫布待命中</div>
+    </div>
+
+    <!-- 雙槽原生 PowerPoint WGC 60fps 視訊圖層（常駐零搬移，CUT 直接光學疊化） -->
+    <video id="ppt-deckA" class="stage-layer stage-ppt" autoplay muted playsinline></video>
+    <video id="ppt-deckB" class="stage-layer stage-ppt" autoplay muted playsinline></video>
+
+    <!-- 本地影片圖層（嚴守 preload="none" 防 OOM 鐵律） -->
+    <video id="layer-video" class="stage-layer stage-media" preload="none" playsinline></video>
+
+    <!-- 本地圖片圖層 -->
+    <img id="layer-image" class="stage-layer stage-media" alt="" />
+
+    <!-- 文字速投卡圖層 -->
+    <div id="layer-text" class="stage-layer stage-text-card">
+      <div id="stage-text-content" class="stage-text-body"></div>
+    </div>
+
+    <!-- 內嵌網頁圖層（大慈恩手抄稿／廣論時時聽，零額外進程 <iframe> ＋ 主進程 Header 解鎖 ＋ 受 DSK 頂層覆蓋） -->
+    <iframe id="layer-web" class="stage-layer stage-webview" title="內嵌網頁舞台"></iframe>
+
+    <!-- 純 Web 頂層疊加層 (DSK Overlay, z-index: 900 — 廢除 WPF 重工！) -->
+    <div id="dsk-root" class="dsk-layer"></div>
+
+    <!-- 緊急黑屏遮罩 (z-index: 1000) -->
+    <div id="layer-blackout" class="stage-blackout" hidden></div>
+  </div>
+
+  <script type="module" src="./stage.js"></script>
+</body>
+</html>

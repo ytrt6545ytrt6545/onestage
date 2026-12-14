@@ -1,0 +1,258 @@
+/**
+ * OneStage (壹舞台) — 唯一合成舞台畫布驅動器
+ * - WGC 60fps 視訊流綁定雙槽 PowerPoint (deckA / deckB)
+ * - HTTP 206 本地影音、圖片、文字速投與內嵌 <webview> 無縫疊化切換
+ * - 頂層純 Web DSK 零閃爍更新 + 60 秒 (< 5MB) MediaRecorder 環形黑盒子自動餵入
+ */
+
+import { mountDskElements, updateDskElements } from './shared-dsk.js';
+
+const layerIdle = document.getElementById('layer-idle');
+const pptVideos = {
+  deckA: document.getElementById('ppt-deckA'),
+  deckB: document.getElementById('ppt-deckB')
+};
+const layerVideo = document.getElementById('layer-video');
+const layerImage = document.getElementById('layer-image');
+const layerText = document.getElementById('layer-text');
+const textContent = document.getElementById('stage-text-content');
+const layerWeb = document.getElementById('layer-web');
+const layerBlackout = document.getElementById('layer-blackout');
+const dskRefs = mountDskElements(document.getElementById('dsk-root'));
+
+const boundHwnds = { deckA: 0, deckB: 0 };
+const bindingPromises = { deckA: null, deckB: null };
+let currentState = null;
+let aiPort = 8892;
+let lastVideoSrc = '';
+let lastSeekSeq = -1;
+let lastWebUrl = '';
+
+layerWeb.addEventListener('load', () => {
+  layerWeb.dataset.loaded = '1';
+});
+
+async function bindWgcStream(videoEl, hwnd) {
+  for (let retry = 0; retry < 4; retry++) {
+    try {
+      const mediaSourceId = await window.onestage.acquireWindowStreamId(hwnd);
+      if (!mediaSourceId) {
+        await new Promise((r) => setTimeout(r, 120));
+        continue;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          mandatory: {
+            chromeMediaSource: 'desktop',
+            chromeMediaSourceId: mediaSourceId,
+            minWidth: 1280,
+            maxWidth: 1920,
+            minHeight: 720,
+            maxHeight: 1080,
+            maxFrameRate: 60
+          }
+        }
+      });
+      const old = videoEl.srcObject;
+      videoEl.srcObject = stream;
+      await videoEl.play().catch(() => {});
+      if (old && typeof old.getTracks === 'function') {
+        old.getTracks().forEach((t) => t.stop());
+      }
+      return true;
+    } catch (err) {
+      console.warn('[Stage WGC] Retry bind desktop stream:', hwnd, retry, err);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+  return false;
+}
+
+function setActiveLayer(activeEl, transitionMs = 180) {
+  const all = [layerIdle, pptVideos.deckA, pptVideos.deckB, layerVideo, layerImage, layerText, layerWeb];
+  const dur = `${Math.max(0, transitionMs)}ms`;
+  for (const el of all) {
+    el.style.transitionDuration = dur;
+    if (el === activeEl) {
+      el.classList.add('active');
+    } else {
+      el.classList.remove('active');
+    }
+  }
+}
+
+function mediaUrlFor(filePath) {
+  if (!filePath) return '';
+  if (/^https?:\/\//i.test(filePath)) return filePath;
+  return `http://127.0.0.1:${aiPort}/media?path=${encodeURIComponent(filePath)}`;
+}
+
+async function applyState(state) {
+  currentState = state;
+  layerBlackout.hidden = !state.blackout;
+
+  // 1. 確保雙槽 PowerPoint WGC 視訊流隨 hwnd 就緒即排隊申請專屬權杖並自癒綁定
+  for (const key of ['deckA', 'deckB']) {
+    const hwnd = state.pptDecks?.[key]?.hwnd || 0;
+    const streamActive = Boolean(pptVideos[key].srcObject && pptVideos[key].srcObject.active);
+    if (hwnd && (boundHwnds[key] !== hwnd || !streamActive) && !bindingPromises[key]) {
+      bindingPromises[key] = bindWgcStream(pptVideos[key], hwnd)
+        .then((ok) => {
+          if (ok) boundHwnds[key] = hwnd;
+        })
+        .finally(() => {
+          bindingPromises[key] = null;
+        });
+      await bindingPromises[key];
+    }
+  }
+
+  // 2. 切換舞台主節目圖層 (PGM)
+  const pgm = state.pgm || { type: 'idle' };
+  if (pgm.type !== 'video' && !layerVideo.paused) {
+    layerVideo.pause();
+  }
+
+  if (pgm.type === 'ppt' && pgm.pptDeckKey && pptVideos[pgm.pptDeckKey]) {
+    setActiveLayer(pptVideos[pgm.pptDeckKey], state.transitionMs);
+  } else if (pgm.type === 'video') {
+    const url = mediaUrlFor(pgm.source);
+    if (lastVideoSrc !== url) {
+      lastVideoSrc = url;
+      layerVideo.src = url;
+    }
+    if (pgm.seekSeq !== lastSeekSeq && typeof pgm.seekTime === 'number' && pgm.seekSeq > 0) {
+      lastSeekSeq = pgm.seekSeq;
+      try {
+        layerVideo.currentTime = pgm.seekTime;
+      } catch {}
+    }
+    if (pgm.playing) {
+      await layerVideo.play().catch(() => {
+        layerVideo.muted = true;
+        return layerVideo.play().catch(() => {});
+      });
+    } else {
+      layerVideo.pause();
+    }
+    setActiveLayer(layerVideo, state.transitionMs);
+  } else if (pgm.type === 'image') {
+    const url = mediaUrlFor(pgm.source);
+    if (layerImage.src !== url) layerImage.src = url;
+    setActiveLayer(layerImage, state.transitionMs);
+  } else if (pgm.type === 'text') {
+    if (textContent.textContent !== pgm.source) {
+      textContent.textContent = pgm.source;
+    }
+    setActiveLayer(layerText, state.transitionMs);
+  } else if (pgm.type === 'web') {
+    if (pgm.source && lastWebUrl !== pgm.source) {
+      lastWebUrl = pgm.source;
+      layerWeb.dataset.loaded = '0';
+      layerWeb.src = pgm.source;
+    }
+    const z = pgm.zoomFactor || 1;
+    layerWeb.style.width = `${100 / z}%`;
+    layerWeb.style.height = `${100 / z}%`;
+    layerWeb.style.transformOrigin = '0 0';
+    layerWeb.style.transform = `scale(${z})`;
+    setActiveLayer(layerWeb, state.transitionMs);
+  } else {
+    setActiveLayer(layerIdle, state.transitionMs);
+  }
+
+  // 3. 更新頂層 DSK 疊加層（不重建 DOM，0 閃爍）
+  updateDskElements(dskRefs, state.dsk);
+}
+
+// 每 250ms 推進一次時鐘與倒數秒數文字
+setInterval(() => {
+  if (currentState?.dsk) {
+    updateDskElements(dskRefs, currentState.dsk, Date.now());
+  }
+}, 250);
+
+/**
+ * 啟動 60 秒環形黑盒子低功耗畫面錄製 (2 fps, 180 kbps, 5 秒 × 12 段 = 60 秒進主進程記憶體環，抓問題時即時 Flush 最後一秒)
+ */
+async function startBlackboxRingRecorder(stageHwnd) {
+  if (!stageHwnd) return;
+  try {
+    const stageMediaSourceId = await window.onestage.acquireWindowStreamId(stageHwnd);
+    if (!stageMediaSourceId) return;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        mandatory: {
+          chromeMediaSource: 'desktop',
+          chromeMediaSourceId: stageMediaSourceId,
+          maxWidth: 854,
+          maxHeight: 480,
+          maxFrameRate: 2
+        }
+      }
+    });
+
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
+      ? 'video/webm;codecs=vp8'
+      : 'video/webm';
+
+    let activeRecorder = null;
+    let activeTimer = null;
+
+    function recordNextSegment() {
+      if (!stream.active) return;
+      const chunks = [];
+      const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 180_000 });
+      activeRecorder = rec;
+      const t0 = Date.now();
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      rec.onstop = async () => {
+        if (activeTimer) {
+          clearTimeout(activeTimer);
+          activeTimer = null;
+        }
+        if (chunks.length > 0) {
+          const blob = new Blob(chunks, { type: mimeType });
+          const ab = await blob.arrayBuffer();
+          window.onestage?.pushBlackboxSegment(ab, { durationMs: Date.now() - t0, mimeType });
+        }
+        if (stream.active) {
+          recordNextSegment();
+        }
+      };
+      rec.start();
+      activeTimer = setTimeout(() => {
+        if (rec.state === 'recording') rec.stop();
+      }, 5_000);
+    }
+
+    window.onestage?.onFlushBlackbox?.(() => {
+      if (activeRecorder && activeRecorder.state === 'recording') {
+        activeRecorder.stop();
+      }
+    });
+
+    recordNextSegment();
+  } catch (err) {
+    console.warn('[Blackbox Recorder] Skipped:', err);
+  }
+}
+
+async function boot() {
+  if (!window.onestage) return;
+  const init = await window.onestage.getBootContext();
+  if (init?.aiPort) aiPort = init.aiPort;
+  if (init?.state) await applyState(init.state);
+  if (init?.stageHwnd) {
+    startBlackboxRingRecorder(init.stageHwnd);
+  }
+  window.onestage.onStateChange((nextState) => {
+    applyState(nextState);
+  });
+}
+
+boot();

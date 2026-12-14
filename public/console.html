@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <title>OneStage — 壹舞台導播控場艙</title>
+  <link rel="stylesheet" href="./stage.css" />
+  <link rel="stylesheet" href="./console.css" />
+</head>
+<body>
+  <div class="cockpit-shell">
+    <!-- 頂部狀態與救場列 (零呼吸燈干擾，純靜態高對比粗體) -->
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="brand-mark">ONESTAGE</span>
+        <span class="brand-name">壹舞台</span>
+        <span class="arch-pill">單一合成舞台 · 0 PowerShell</span>
+      </div>
+
+      <div class="telemetry-bar">
+        <div class="metric-chip" title="Electron 共用核心常駐記憶體與進程數">
+          <span class="metric-label">記憶體</span>
+          <strong id="hud-ram">-- MB</strong>
+          <span id="hud-procs" class="metric-sub">(0 進程)</span>
+        </div>
+        <div class="metric-chip" title="最近 60 秒舞台錄影記憶體環形緩衝大小">
+          <span class="metric-label">環形黑盒子</span>
+          <strong id="hud-bb">0.0 MB</strong>
+          <span id="hud-bb-chunks" class="metric-sub">(0/12 段)</span>
+        </div>
+        <div class="metric-chip" title="AI / MCP 原生控制與自描述埠">
+          <span class="metric-label">AI 控制埠</span>
+          <strong id="hud-ai-port">:8892</strong>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-blackbox" class="btn btn-outline" type="button">🩺 抓問題 (60s 打包)</button>
+        <button id="btn-blackout" class="btn btn-blackout" type="button">⬛ 黑屏救場</button>
+      </div>
+    </header>
+
+    <!-- 主工作區：左欄今日流程 ⇄ 右側雙監視器與頂層疊加塢 -->
+    <main class="workspace-grid">
+      <aside class="card rundown-panel">
+        <div class="panel-head">
+          <h2>今日流程隊列</h2>
+          <span id="rundown-count" class="count-badge">0</span>
+        </div>
+        <div class="add-toolbar">
+          <button id="btn-add-ppt" class="btn btn-sm" type="button">＋ 簡報 PPT</button>
+          <button id="btn-add-media" class="btn btn-sm" type="button">＋ 影音／圖片</button>
+          <button id="btn-add-web" class="btn btn-sm" type="button">＋ 廣論／網頁</button>
+          <button id="btn-add-text" class="btn btn-sm" type="button">＋ 速投字卡</button>
+        </div>
+        <div id="rundown-list" class="rundown-list"></div>
+      </aside>
+
+      <section class="director-bay">
+        <!-- 雙監視器列：左綠 PVW ⇄ 中 CUT ⇄ 右紅 PGM -->
+        <div class="monitors-row">
+          <!-- 左側 PVW 預監 -->
+          <div class="card monitor-card monitor-pvw">
+            <div class="monitor-header">
+              <span class="tally-pill tally-pvw">PVW 預監</span>
+              <span id="pvw-title" class="monitor-title">空槽待命</span>
+              <span id="pvw-progress" class="monitor-meta"></span>
+            </div>
+            <div id="pvw-screen" class="monitor-viewport">
+              <div id="pvw-placeholder" class="mon-placeholder">PVW 待命</div>
+              <video id="pvw-video" class="mon-media" autoplay muted playsinline hidden></video>
+              <img id="pvw-img" class="mon-media" alt="" hidden />
+              <div id="pvw-text" class="mon-text" hidden></div>
+              <div id="pvw-web-badge" class="mon-web-badge" hidden></div>
+            </div>
+            <div class="transport-bar">
+              <button id="btn-pvw-prev" class="btn btn-sm" type="button">◀ 上一動</button>
+              <button id="btn-pvw-next" class="btn btn-sm" type="button">下一動 ▶</button>
+              <button id="btn-pvw-play" class="btn btn-sm" type="button">⏯ 播放/暫停</button>
+              <button id="btn-pvw-zoom-out" class="btn btn-sm" type="button">A−</button>
+              <button id="btn-pvw-zoom-in" class="btn btn-sm" type="button">A＋</button>
+            </div>
+          </div>
+
+          <!-- 中央立體炭黑 CUT 鍵 -->
+          <div class="cut-column">
+            <button id="btn-cut" class="btn-cut" type="button">
+              <span class="cut-title">CUT</span>
+              <span class="cut-sub">無縫切換</span>
+            </button>
+          </div>
+
+          <!-- 右側 PGM 現場播出 (含 100% 同源 DSK 頂層預覽) -->
+          <div class="card monitor-card monitor-pgm">
+            <div class="monitor-header">
+              <span class="tally-pill tally-pgm">PGM 現場播出</span>
+              <span id="pgm-title" class="monitor-title">空槽待命</span>
+              <span id="pgm-progress" class="monitor-meta"></span>
+            </div>
+            <div id="pgm-screen" class="monitor-viewport">
+              <div id="pgm-placeholder" class="mon-placeholder">PGM 舞台待命</div>
+              <video id="pgm-video" class="mon-media" autoplay muted playsinline hidden></video>
+              <img id="pgm-img" class="mon-media" alt="" hidden />
+              <div id="pgm-text" class="mon-text" hidden></div>
+              <div id="pgm-web-badge" class="mon-web-badge" hidden></div>
+              <div id="pgm-dsk-preview" class="dsk-layer mon-dsk-scale"></div>
+              <div id="pgm-blackout-tag" class="mon-blackout-tag" hidden>⬛ 黑屏遮罩啟用中</div>
+            </div>
+            <div class="transport-bar">
+              <button id="btn-pgm-prev" class="btn btn-sm btn-dark" type="button">◀ 上一動</button>
+              <button id="btn-pgm-next" class="btn btn-sm btn-dark" type="button">下一動 ▶</button>
+              <button id="btn-pgm-play" class="btn btn-sm" type="button">⏯ 播放/暫停</button>
+              <button id="btn-pgm-zoom-out" class="btn btn-sm" type="button">A−</button>
+              <button id="btn-pgm-zoom-in" class="btn btn-sm" type="button">A＋</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 下方頂層疊加 (DSK) 控制塢與即時回饋列 -->
+        <div class="card dsk-dock">
+          <div class="dsk-controls-grid">
+            <div class="dsk-box">
+              <div class="dsk-box-title">🕒 現在時間角標</div>
+              <div class="dsk-row">
+                <select id="sel-clock-pos" class="input-ctl">
+                  <option value="top-right">右上角</option>
+                  <option value="top-left">左上角</option>
+                  <option value="bottom-right">右下角</option>
+                  <option value="bottom-left">左下角</option>
+                </select>
+                <button id="btn-dsk-clock" class="btn btn-sm" type="button">開啟時間</button>
+              </div>
+            </div>
+
+            <div class="dsk-box">
+              <div class="dsk-box-title">⏳ 舞台倒數計時</div>
+              <div class="dsk-row">
+                <input id="inp-cd-label" class="input-ctl" type="text" value="距離開講" placeholder="標籤" />
+                <input id="inp-cd-sec" class="input-ctl input-num" type="number" min="5" max="7200" value="300" />
+                <span class="unit-txt">秒</span>
+                <button id="btn-dsk-cd" class="btn btn-sm" type="button">啟動倒數</button>
+              </div>
+            </div>
+
+            <div class="dsk-box dsk-box-wide">
+              <div class="dsk-box-title">🏷️ 頂層標題字卡 (純 Web 疊加 · 跨 PPT 動畫零閃爍)</div>
+              <div class="dsk-row">
+                <input id="inp-card-title" class="input-ctl" type="text" value="主講：廣海明月研討專題" placeholder="主標題" />
+                <input id="inp-card-sub" class="input-ctl" type="text" value="請將手機調為靜音，感謝配合" placeholder="副標題" />
+                <select id="sel-card-theme" class="input-ctl">
+                  <option value="bauhaus-dark">炭黑翡翠</option>
+                  <option value="broadcast-red">廣播亮紅</option>
+                  <option value="warm-gold">溫潤暖白</option>
+                </select>
+                <button id="btn-dsk-card" class="btn btn-sm btn-dark" type="button">上字卡</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="status-banner" class="status-banner">
+            系統就緒 · 所有按鈕與 AI 控制埠共用單一狀態樹 (StateRev #1)
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 輕量輸入對話框（新增網頁／速投字卡用） -->
+  <dialog id="quick-modal" class="quick-modal">
+    <form id="modal-form" method="dialog">
+      <h3 id="modal-heading">新增素材</h3>
+      <label class="modal-field">
+        <span>卡片標題</span>
+        <input id="modal-title" class="input-ctl" type="text" required />
+      </label>
+      <label class="modal-field">
+        <span id="modal-src-label">網址或內容</span>
+        <textarea id="modal-source" class="input-ctl" rows="3" required></textarea>
+      </label>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn btn-sm" type="button">取消</button>
+        <button class="btn btn-sm btn-dark" type="submit">加入流程</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="./console.js"></script>
+</body>
+</html>
