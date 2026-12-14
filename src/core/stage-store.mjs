@@ -265,8 +265,15 @@ export function createStageStore({
 
           case 'WEB_ZOOM': {
             const clamped = Math.max(0.5, Math.min(3.0, payload.zoomFactor));
-            state[payload.slot].zoomFactor = clamped;
-            if (state[payload.slot].type === 'web' && onEffect) {
+            const target = state[payload.slot];
+            target.zoomFactor = clamped;
+            if (target.cueId) {
+              const cue = state.rundown.find((c) => c.id === target.cueId);
+              if (cue) {
+                cue.meta = { ...(cue.meta || {}), zoomFactor: clamped };
+              }
+            }
+            if (target.type === 'web' && onEffect) {
               await onEffect({ type: 'WEB_ZOOM', slot: payload.slot, zoomFactor: clamped });
             }
             break;

@@ -151,11 +151,12 @@
           </div>
         </div>
 
-        <!-- 底部三頁籤控制塢（永久素材庫 ｜ DSK 疊加 ｜ AI 狀態） -->
+        <!-- 底部四頁籤控制塢（永久素材庫 ｜ 手抄稿/廣論 ｜ DSK 疊加 ｜ AI 狀態） -->
         <div class="card bottom-dock">
           <div class="dock-tabs-bar">
             <div class="dock-tabs">
               <button class="btn btn-sm dock-tab-btn btn-dark" type="button" data-tab="library">📚 永久素材庫</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="study">📖 手抄稿 / 廣論</button>
               <button class="btn btn-sm dock-tab-btn" type="button" data-tab="dsk">🎨 DSK 字卡與時鐘</button>
               <button class="btn btn-sm dock-tab-btn" type="button" data-tab="ai">🤖 AI 控制狀態</button>
             </div>
@@ -169,6 +170,66 @@
               <button id="btn-lib-import" class="btn btn-sm btn-dark" type="button">＋ 匯入永久素材</button>
             </div>
             <div id="library-grid" class="library-grid"></div>
+          </div>
+
+          <div id="tab-study" class="dock-pane" hidden>
+            <div class="study-grid">
+              <div class="study-col">
+                <div class="study-head">
+                  <span class="dsk-box-title">📖 大慈恩 12 系列手抄稿</span>
+                  <button id="btn-amrtf-refresh" class="btn btn-xs" type="button" title="向官網更新最新講次">↻ 更新</button>
+                  <button id="btn-amrtf-browse" class="btn btn-xs" type="button">📋 目錄</button>
+                </div>
+                <div class="study-row">
+                  <select id="sel-amrtf-series" class="input-ctl"></select>
+                  <input id="inp-amrtf-lesson" class="input-ctl study-lesson-inp" type="text" placeholder="如 0566 / 12A" />
+                </div>
+                <div class="study-row">
+                  <button id="btn-amrtf-add" class="btn btn-xs" type="button">＋ 入列</button>
+                  <button id="btn-amrtf-pvw" class="btn btn-xs btn-active-green" type="button">送預監 PVW</button>
+                  <button id="btn-amrtf-pgm" class="btn btn-xs btn-dark" type="button">直上 PGM</button>
+                  <button id="btn-amrtf-lib" class="btn btn-xs" type="button" title="存至永久素材庫">⭐ 存素材庫</button>
+                </div>
+                <div id="amrtf-hint" class="study-hint">載入系列最新記錄...</div>
+              </div>
+
+              <div class="study-col">
+                <div class="study-head">
+                  <span class="dsk-box-title">🔍 廣論範圍查播 / 智慧網址</span>
+                  <div class="mode-switch">
+                    <button class="btn btn-xs lamrim-mode-btn btn-dark" type="button" data-lmode="page">頁行</button>
+                    <button class="btn btn-xs lamrim-mode-btn" type="button" data-lmode="text">原文</button>
+                    <button class="btn btn-xs lamrim-mode-btn" type="button" data-lmode="audio">音檔</button>
+                    <button class="btn btn-xs lamrim-mode-btn" type="button" data-lmode="paste">貼網址</button>
+                  </div>
+                </div>
+                <div class="study-row">
+                  <select id="sel-lamrim-course" class="input-ctl"></select>
+                  <button id="btn-lamrim-query-pvw" class="btn btn-xs btn-dark" type="button">🔍 查播→PVW</button>
+                  <button id="btn-lamrim-query-add" class="btn btn-xs" type="button">入列</button>
+                </div>
+                <div class="study-row">
+                  <div id="lamrim-pane-page" class="study-inline">
+                    <span class="unit-txt">起頁</span><input id="inp-lp1" class="input-ctl input-mini" type="number" min="1" value="20" />
+                    <span class="unit-txt">行</span><input id="inp-ll1" class="input-ctl input-mini" type="text" value="1" />
+                    <span class="unit-txt">～ 迄頁</span><input id="inp-lp2" class="input-ctl input-mini" type="number" min="1" value="20" />
+                    <span class="unit-txt">行</span><input id="inp-ll2" class="input-ctl input-mini" type="text" value="7" />
+                  </div>
+                  <div id="lamrim-pane-text" class="study-inline" hidden>
+                    <input id="inp-ltext-s" class="input-ctl" type="text" placeholder="起始原文 (≥2字)" />
+                    <input id="inp-ltext-e" class="input-ctl" type="text" placeholder="結束原文" />
+                  </div>
+                  <div id="lamrim-pane-audio" class="study-inline" hidden>
+                    <input id="inp-laudio-from" class="input-ctl" type="text" placeholder="音檔編號 (如 12A / 0566)" />
+                  </div>
+                  <div id="lamrim-pane-paste" class="study-inline" hidden>
+                    <input id="inp-web-paste" class="input-ctl" type="text" placeholder="貼 lamrimlink / lamrim.xyz / YouTube 網址" />
+                    <button id="btn-web-parse-pvw" class="btn btn-xs btn-dark" type="button">解析→PVW</button>
+                  </div>
+                </div>
+                <div id="lamrim-hint" class="study-hint">支援頁行查播，查完自動入列並進 PVW</div>
+              </div>
+            </div>
           </div>
 
           <div id="tab-dsk" class="dock-pane" hidden>
@@ -228,6 +289,15 @@
         <button class="btn btn-sm btn-dark" type="submit">加入流程</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="amrtf-catalog-dialog" class="quick-modal cat-dialog">
+    <div class="study-head">
+      <h3 id="amrtf-catalog-heading">大慈恩講次目錄</h3>
+      <button id="btn-amrtf-cat-close" class="btn btn-xs" type="button">關閉</button>
+    </div>
+    <input id="inp-amrtf-cat-search" class="input-ctl" type="search" placeholder="搜尋講次編號、標題或卷冊..." style="margin-top:8px;width:100%" />
+    <div id="amrtf-catalog-list" class="cat-list"></div>
   </dialog>
 
   <script type="module" src="./console.js"></script>

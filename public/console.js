@@ -7,6 +7,7 @@ import { mountDskElements, updateDskElements } from './shared-dsk.js';
 import { getLibraryTypeBadge } from '/core/shotbox-logic.mjs';
 import { createConsoleDocUi } from './console-doc-ui.js';
 import { createConsoleShotbox } from './console-shotbox.js';
+import { createConsoleStudyUi } from './console-study-ui.js';
 
 const hudRam = document.getElementById('hud-ram');
 const hudProcs = document.getElementById('hud-procs');
@@ -70,6 +71,11 @@ const docUi = createConsoleDocUi({
 const shotboxUi = createConsoleShotbox({
   getState: () => appState,
   sendCmd
+});
+
+createConsoleStudyUi({
+  sendCmd,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
 });
 
 async function getSharedWgcStream(hwnd) {
@@ -248,7 +254,7 @@ document.querySelectorAll('.dock-tab-btn').forEach((btn) => {
   btn.onclick = () => {
     const tab = btn.dataset.tab;
     document.querySelectorAll('.dock-tab-btn').forEach((b) => b.classList.toggle('btn-dark', b === btn));
-    ['library', 'dsk', 'ai'].forEach((name) => {
+    ['library', 'study', 'dsk', 'ai'].forEach((name) => {
       const pane = document.getElementById(`tab-${name}`);
       if (pane) pane.hidden = name !== tab;
     });

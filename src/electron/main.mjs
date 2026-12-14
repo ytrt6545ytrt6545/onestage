@@ -12,8 +12,10 @@ import { app, BrowserWindow, ipcMain, screen, desktopCapturer, dialog, session }
 import { createStageStore } from '../core/stage-store.mjs';
 import { createBlackboxRing } from '../core/blackbox-ring.mjs';
 import { createLibraryStore } from '../core/library-store.mjs';
+import { AmrtfLessonRegistry } from '../core/amrtf-lesson-registry.mjs';
 import { createPptDriver } from '../native/ppt-driver.mjs';
 import { createWordDriver } from '../native/word-driver.mjs';
+import { createLamrimQueryService } from './lamrim-query-service.mjs';
 import { createAiControlServer } from '../ai/ai-control-server.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -44,6 +46,13 @@ const blackbox = createBlackboxRing();
 const pptDriver = createPptDriver({ stageWidth: 1280, stageHeight: 720 });
 const libraryStore = createLibraryStore({ dataDir: DATA_DIR });
 const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
+const amrtfRegistry = new AmrtfLessonRegistry({
+  storePath: path.join(DATA_DIR, 'series-latest.json'),
+  catalogUrlResolver: process.env.ONESTAGE_AMRTF_CATALOG_BASE
+    ? (s) => `${process.env.ONESTAGE_AMRTF_CATALOG_BASE.replace(/\/+$/, '')}/${s.id}.html`
+    : null
+});
+const lamrimQueryService = createLamrimQueryService();
 const initialPersisted = libraryStore.loadAll();
 
 let capturerQueue = Promise.resolve();
@@ -253,9 +262,8 @@ async function gracefulShutdown() {
   }
   stageWin = null;
   consoleWin = null;
-  try {
-    pptDriver.shutdown();
-  } catch {}
+  try { pptDriver.shutdown(); } catch {}
+  try { lamrimQueryService.stop(); } catch {}
   if (aiServer) {
     await aiServer.close().catch(() => {});
     aiServer = null;
@@ -335,6 +343,8 @@ app.whenReady().then(async () => {
     publicDir: PUBLIC_DIR,
     coreDir: CORE_DIR,
     pdfjsDir: PDFJS_DIR,
+    amrtfRegistry,
+    lamrimQueryService,
     captureScreenshot: captureWindowPng,
     exportBlackboxToDisk,
     onShutdown: gracefulShutdown,
@@ -343,6 +353,9 @@ app.whenReady().then(async () => {
   const bound = await aiServer.listen();
   actualAiPort = bound.port;
   blackbox.recordEvent({ level: 'info', event: 'BOOT_READY', aiPort: actualAiPort });
+  if (process.env.ONESTAGE_SKIP_BG_REFRESH !== '1') {
+    amrtfRegistry.refreshAllStale().catch(() => {});
+  }
 
   createWindows();
   refreshMemoryTelemetry();

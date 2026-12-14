@@ -18,6 +18,7 @@ import {
   pruneDeletedLibraryFromShotbox,
   resolveShotboxPadAction
 } from './shotbox-logic.mjs';
+import { handleStudyCommand } from './study-command-handlers.mjs';
 
 function fail(code, error, state) {
   return { handled: true, error: { ok: false, code, error, stateRev: state.stateRev } };
@@ -366,6 +367,10 @@ export async function handleExtendedCommand({
       state.bgAudio = { playing: false, libraryId: null, title: '', source: '' };
       return { handled: true, result: { playing: false } };
     }
+
+    case 'AMRTF_ADD':
+    case 'WEB_PARSE_ADD':
+      return handleStudyCommand({ cmd, payload, state, onEffect, createEmptySlotState, allocatePptDeckKey, loadItemIntoSlot });
 
     default:
       return { handled: false };

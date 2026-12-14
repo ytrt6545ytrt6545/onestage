@@ -28,6 +28,16 @@ import {
   resolveShotboxPadAction,
   computeShotboxPadStatus
 } from '../src/core/shotbox-logic.mjs';
+import { convertAbTrackToSerial, buildAmrtfLessonCue, parseAmrtfUrl } from '../src/core/amrtf-series-catalog.mjs';
+import {
+  parseCatalogHtml,
+  validateLessonInput,
+  groupLessonsByVolume,
+  searchLessons
+} from '../src/core/amrtf-lesson-logic.mjs';
+import { AmrtfLessonRegistry } from '../src/core/amrtf-lesson-registry.mjs';
+import { classifyWebCueUrl, normalizePlayableUrl, parseWebCueInput } from '../src/core/web-cue-parser.mjs';
+import { validateLamrimQueryInput } from '../src/core/lamrim-courses.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -294,5 +304,75 @@ describe('📄 0-DOM 文件分段縮放與 6-Pad Shotbox 單元測試', () => {
     } finally {
       fs.rmSync(tmpData, { recursive: true, force: true });
     }
+  });
+});
+
+describe('📖 0-DOM 大慈恩 12 系列目錄驗證、廣論查播與網址解析測試', () => {
+  test('A/B 面流水號換算、官網網址反解、目錄 HTML 解析與超界紅燈 / 離線黃燈驗證', async () => {
+    assert.equal(convertAbTrackToSerial('12A').serial, '023');
+    assert.equal(convertAbTrackToSerial('12B').serial, '024');
+    assert.equal(convertAbTrackToSerial('0').serial, '000');
+
+    const built = buildAmrtfLessonCue({ seriesId: 'ggl', lessonInput: '566' });
+    assert.equal(built.ok, true);
+    assert.equal(built.cue.url, 'https://www.amrtf.org/zh-hant/clear-moonlight-great-ocean-0566/');
+    assert.equal(parseAmrtfUrl(built.cue.url).series.id, 'ggl');
+
+    const mockHtml =
+      '<button class="book-title">第 2 冊</button>' +
+      '<div class="chapter-title">業果章</div>' +
+      '<a class="a_volume" href="/zh-hant/clear-moonlight-great-ocean-0574/"><div class="volume-item-title">574 勤修善行</div></a>' +
+      '<a class="a_volume" href="/zh-hant/clear-moonlight-great-ocean-0575/"><div class="volume-item-title">575 憶念師恩最新</div></a>';
+    const parsed = parseCatalogHtml(mockHtml, { slugPrefix: 'clear-moonlight-great-ocean-' });
+    assert.equal(parsed.latestN, 575);
+    assert.equal(parsed.lessons[1].title, '憶念師恩');
+    assert.equal(groupLessonsByVolume(parsed.lessons)[0].name, '第 2 冊');
+    assert.equal(searchLessons({ padDigits: 4 }, parsed.lessons, '憶念').length, 1);
+
+    const gglSeries = { id: 'ggl', mode: 'numeric', padDigits: 4 };
+    assert.equal(validateLessonInput(gglSeries, '600', { latestN: 575, fresh: true }).allowSend, false);
+    assert.equal(validateLessonInput(gglSeries, '600', { latestN: 575, fresh: false }).allowSend, true);
+
+    const tmpReg = fs.mkdtempSync(path.join(os.tmpdir(), 'onestage-reg-'));
+    try {
+      const storePath = path.join(tmpReg, 'series-latest.json');
+      const reg = new AmrtfLessonRegistry({
+        storePath,
+        fetchImpl: async () => ({ ok: true, text: async () => mockHtml })
+      });
+      const info = await reg.refresh('ggl', { force: true, withLessons: true });
+      assert.equal(info.fresh, true);
+      assert.equal(info.latestN, 575);
+      const regReloaded = new AmrtfLessonRegistry({ storePath });
+      assert.equal(regReloaded.getInfo('ggl').latestN, 575);
+    } finally {
+      fs.rmSync(tmpReg, { recursive: true, force: true });
+    }
+  });
+
+  test('廣論頁行上限驗證、lamrimlink / YouTube 解析與 StageStore AMRTF_ADD / WEB_ZOOM 字級記憶', async () => {
+    assert.equal(validateLamrimQueryInput({ course: 'nv1991', tab: 'page', p1: 300, l1: 1 }).ok, false);
+    assert.equal(validateLamrimQueryInput({ course: 'ggl', tab: 'page', p1: 10, l1: 1 }).ok, false);
+    assert.equal(validateLamrimQueryInput({ course: 'gl1', tab: 'page', p1: 20, l1: 1, p2: 20, l2: 7 }).ok, true);
+
+    const parsedBatch = parseWebCueInput(
+      '第一段共學\nhttps://lamrimlink.com/merged-player#gl1/12A,747~12B,0,240\nhttps://youtu.be/dQw4w9WgXcQ?t=45s'
+    );
+    assert.equal(parsedBatch.length, 2);
+    assert.equal(parsedBatch[0].meta.rangeLabel, '12A 12:27 → 12B 04:00');
+    assert.ok(normalizePlayableUrl('https://youtu.be/dQw4w9WgXcQ?t=1m5s').includes('youtube-nocookie.com/embed/dQw4w9WgXcQ?start=65'));
+    assert.equal(classifyWebCueUrl('https://lamrimlink.com/merged-player#gl1/12A,747').sourceType, 'merged-player');
+
+    const store = createStageStore();
+    await store.dispatch({ cmd: 'AMRTF_ADD', seriesId: 'ggl', lessonInput: '566', slot: 'pvw' });
+    let st = store.getState();
+    assert.equal(st.rundown.length, 1);
+    assert.equal(st.pvw.type, 'web');
+    assert.ok(st.pvw.source.includes('0566'));
+
+    await store.dispatch({ cmd: 'WEB_ZOOM', slot: 'pvw', zoomFactor: 1.65 });
+    st = store.getState();
+    assert.equal(st.pvw.zoomFactor, 1.65);
+    assert.equal(st.rundown[0].meta.zoomFactor, 1.65, '每張網頁卡片必須獨立記憶字級倍率');
   });
 });

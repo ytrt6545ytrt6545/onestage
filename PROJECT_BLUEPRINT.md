@@ -25,10 +25,12 @@
 ## 二、 深模組目錄拓撲 (Deep Module Topology)
 
 * `src/core/` — **0-DOM 純邏輯核心層（100% 可於純 Node.js 無頭測試）**
-  * `command-schema.mjs`：全系統強型別指令定義（含文件分段縮放、永久素材庫、Shotbox 與背景音）、參數驗證與 AI 自描述說明書。
-  * `stage-store.mjs` / `stage-store-handlers.mjs`：單一可序列化 JSON 狀態樹（PVW / PGM 雙軌、CUT 互換、流程隊列、DSK 三軌、文件幾何、永久素材庫、Shotbox 與背景音）與統一 `CommandBus`。
+  * `command-schema.mjs`：全系統強型別指令定義（含文件分段縮放、永久素材庫、Shotbox、大慈恩與廣論指令）、參數驗證與 AI 自描述說明書。
+  * `stage-store.mjs` / `stage-store-handlers.mjs` / `study-command-handlers.mjs`：單一可序列化 JSON 狀態樹（PVW / PGM 雙軌、CUT 互換、流程隊列、DSK 三軌、文件幾何、永久素材庫、Shotbox、背景音、網頁獨立字級記憶）與統一 `CommandBus`。
   * `doc-deck-logic.mjs`：0-DOM PDF / Word 三模式閱讀幾何（整頁 / 73.5% 滿寬兩段 15% 重疊 / 100% 滿版）與 Zoom to Cursor 防露黑邊夾持運算。
   * `shotbox-logic.mjs` / `library-store.mjs`：0-DOM 6-Pad Shotbox 快捷盤（`Ctrl+1~6` / `Alt+1~6`）狀態機與跨場次隔離複製永久素材倉庫（`data/library/`）。
+  * `amrtf-series-catalog.mjs` / `amrtf-lesson-logic.mjs` / `amrtf-lesson-registry.mjs`：大慈恩 12 大開示系列規則表、目錄 HTML 解析、最新講次紅黃綠三態防呆與 6 小時 TTL 快取持久化（`data/series-latest.json`）。
+  * `web-cue-parser.mjs` / `lamrim-courses.mjs`：`lamrimlink.com/merged-player` / `lamrim.xyz` / `YouTube` 智慧解析與 7 大廣論／備覽課程頁數上限防呆。
   * `blackbox-ring.mjs`：0-DOM 5 分鐘事件環形佇列與 60 秒視訊分段淘汰狀態機 + 純 JS ZIP 封裝器。
 * `src/native/` — **Windows 原生 C-ABI 橋接層（零 PowerShell / 零子進程）**
   * `win32.mjs`：`koffi` 綁定 `user32.dll` / `advapi32.dll`（Per-Monitor DPI V2 `-4`、視窗無搶焦點停泊 `SetWindowPos`、登錄檔 `ShowPresenterView` 安全壓制與退場復原）。
@@ -36,10 +38,9 @@
   * `ppt-driver.mjs`：原生 PowerPoint COM 雙槽位（Slot A / Slot B）熱待命、背景 `1280×720` 放映視窗鎖定、頁內動畫步進（`Next` / `Previous` / `GotoSlide`）與乾淨回收引擎。
   * `word-driver.mjs`：原生 `Word.Application` COM 靜默轉 PDF 引擎（鎖定工作階段印表機不改系統預設、SHA-256 磁碟快取、密碼檔攔截）。
 * `src/ai/` — **AI 原生控制與觀測埠**
-  * `ai-control-server.mjs`：本機 HTTP JSON-RPC & MCP Tool 相容伺服器（Port `8892`：`/api/ai/schema`、`/api/ai/state`、`/api/ai/dispatch`、`/api/ai/screenshot`、`/api/ai/blackbox` + HTTP 206 本地影音串流）。
+  * `ai-control-server.mjs` / `study-routes.mjs`：本機 HTTP JSON-RPC & MCP Tool 相容伺服器（Port `8892`：`/api/ai/*`、`/api/amrtf/*`、`/api/lamrim/*`、`/api/web/parse` + `/vendor/pdfjs/*` + `/core/*` + HTTP 206 本地影音串流）。
 * `src/electron/` — **單一 Electron 雙視窗宿主**
-  * `main.mjs`：主進程生命週期、雙視窗（Operator Console + Single Composited Stage）、WGC 視窗 `sourceId` 綁定、內嵌網頁視圖控制與乾淨退場。
-  * `preload.mjs`：安全 `contextBridge` IPC 通道。
+  * `main.mjs` / `lamrim-query-service.mjs` / `preload.cjs`：主進程生命週期、雙視窗、WGC `sourceId` 綁定、Electron 內建隱藏查播視窗（**0 外部 Chrome**）與乾淨退場。
 * `public/` — **純狀態投影 View 層（Warm Bauhaus 極簡廣播艙）**
   * `console.html` / `console.js` / `styles.css`：雙監視器（PVW 翡翠綠 ⇄ CUT ⇄ PGM 廣播紅）60fps 即時串流監看、流程與素材控制、DSK 疊加開關、即時記憶體儀表與一鍵黑盒子。
   * `stage.html` / `stage.js`：唯一合成舞台畫布（PPT WGC `<video>` 層 ＋ 本地影音圖文層 ＋ 內嵌網頁層 ＋ 頂層純 Web DSK 時間／倒數／字卡層 ＋ `MediaRecorder` 60 秒環形黑盒子取樣）。
@@ -60,4 +61,9 @@
   - [x] 實作零 PowerShell `koffi` [word-driver.mjs](file:///d:/AI-made/projects/onestage/src/native/word-driver.mjs)（`COM_MISSING` 繞過離線印表機卡死 + SHA-256 PDF 快取 + 密碼檔攔截）。
   - [x] 實作跨場次隔離複製永久素材庫（`data/library/`）、三色文件標籤（🟧PPT / 🟥PDF / 🟦WORD）、冪等入列與 6 宮格救場盤（`Ctrl+1~6` / `Alt+1~6`、不塞流程、純音訊背景純放音不蓋畫面）。
   - [x] 真機閉環 `npm test` **16/16 全綠（Exit Code 0, 16.1s）**。
-- [ ] **Phase 1B（後續擴充）：移植大慈恩講次清單驗證、廣論範圍查播器與 DSK 版型字型收藏庫**
+- [x] **Phase 1B：大慈恩 12 系列目錄驗證、廣論範圍查播與智慧網址解析（2026-12-14 已交付）**
+  - [x] 完整移植大慈恩 12 大系列規則、A/B 面換算、官網目錄 HTML 解析與 6 小時 TTL 最新講次驗證（紅燈擋超界／黃燈警示離線）。
+  - [x] 建立 Electron 內建單一隱藏視窗 [lamrim-query-service.mjs](file:///d:/AI-made/projects/onestage/src/electron/lamrim-query-service.mjs) 取代外部 Chrome，支援頁行／原文／音檔三模式範圍查播，並於單一舞台 `<iframe>` 直接合成顯示。
+  - [x] 移植萬用網址解析器（`merged-player` / `lamrim.xyz` / `YouTube`）與每張網頁卡片獨立 `WEB_ZOOM` 字級記憶，擴充 `AMRTF_ADD` / `WEB_PARSE_ADD` AI 指令及 `/api/amrtf/*`、`/api/lamrim/*` 端點。
+  - [x] 真機閉環 `npm test` **20/20 全綠（Exit Code 0, 19.7s）**。
+- [ ] **Phase 1C（後續擴充）：移植 DSK 版型、字型與 4 格視覺主題收藏庫**

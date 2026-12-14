@@ -1,5 +1,19 @@
 # OneStage (壹舞台) — 開發與踩坑日誌 (DEVLOG)
 
+## [v0.3.0] - 2026-12-14 (Phase 1B：大慈恩 12 系列講次目錄 ＋ 零外部 Chrome 廣論查播 · `npm test` 20/20 全綠 Exit Code 0)
+
+### 一、 核心成果與真機量化成績單
+- **消滅 4 顆外部 Chrome，全程 6 進程極致省記憶體**：
+  - 大慈恩 12 大開示系列、目錄瀏覽與最新講次紅／黃／綠三態防呆完整移植，並新增 `AMRTF_ADD`、`WEB_PARSE_ADD` AI 指令及 `/api/amrtf/*`、`/api/lamrim/*` API。
+  - 廣論範圍查播器改由 Electron 單一內建隱藏 `BrowserWindow` 驅動，**0 外部 `chrome.exe` 子進程**，舞台直跑單畫布 `<iframe>` 並保留各卡片獨立 `WEB_ZOOM` 字級記憶。
+  - Console 底部新增「📖 手抄稿 / 廣論」頁籤（四列清爽雙欄，零水平/垂直溢位），真機 20 項全套單元＋三階段 E2E 閉環僅 **`19.75s`**、Electron 獨佔記憶體實測 **`487 MB`**（階段 1B 空載 **`292 MB`**）。
+
+### 二、 Phase 1B 關鍵修正與 UI 打磨
+1. **HTTP 子路由回應簽名一致性**：修復 [study-routes.mjs](file:///d:/AI-made/projects/onestage/src/ai/study-routes.mjs) 漏傳 `res` 至 `sendJson(res, code, data)` 導致 `/api/amrtf/*` 與 `/api/lamrim/*` 回傳 500 的問題。
+2. **截圖視覺驗收即時修正排版裁切**：親眼檢視 `e2e-console-phase1b-study.png` 發現頁行模式 4 欄輸入＋按鈕擠在單列造成右側按鈕被遮擋、左側紅字提示過短；立即重整為四列對齊排版並重跑確認視覺無裁切。
+
+---
+
 ## [v0.2.0] - 2026-12-14 (Phase 1A：PDF / Word 向量播放 ＋ 永久素材庫 ＆ 6-Pad Shotbox · `npm test` 16/16 全綠 Exit Code 0)
 
 ### 一、 核心成果與真機量化成績單

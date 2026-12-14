@@ -9,6 +9,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getAiCapabilitySchema } from '../core/command-schema.mjs';
+import { handleStudyRoute } from './study-routes.mjs';
 
 const MAX_CHUNK_BYTES = 2 * 1024 * 1024; // 2MB HTTP 206 防 OOM 硬鎖
 
@@ -32,7 +33,14 @@ const MIME_MAP = {
   '.mjs': 'text/javascript; charset=utf-8'
 };
 
-const CORE_WHITELIST = new Set(['doc-deck-logic.mjs', 'shotbox-logic.mjs']);
+const CORE_WHITELIST = new Set([
+  'doc-deck-logic.mjs',
+  'shotbox-logic.mjs',
+  'amrtf-series-catalog.mjs',
+  'amrtf-lesson-logic.mjs',
+  'web-cue-parser.mjs',
+  'lamrim-courses.mjs'
+]);
 
 function sendJson(res, statusCode, data) {
   const body = JSON.stringify(data);
@@ -137,6 +145,8 @@ export function createAiControlServer({
   publicDir,
   coreDir,
   pdfjsDir,
+  amrtfRegistry,
+  lamrimQueryService,
   captureScreenshot,
   exportBlackboxToDisk,
   onShutdown,
@@ -238,6 +248,10 @@ export function createAiControlServer({
         setTimeout(() => {
           onShutdown?.();
         }, 30);
+        return;
+      }
+
+      if (await handleStudyRoute({ req, res, url, readJsonBody, sendJson, amrtfRegistry, lamrimQueryService })) {
         return;
       }
 

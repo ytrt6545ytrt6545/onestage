@@ -203,6 +203,24 @@ export const COMMAND_SPECS = Object.freeze({
   BG_AUDIO_STOP: {
     description: '立即停止當前背景純音訊播放（不影響舞台畫面）',
     params: {}
+  },
+  AMRTF_ADD: {
+    description: '依大慈恩 12 大系列規則建構手抄稿/開示網頁卡片，加入今日流程並可選載入 PVW/PGM 或存永久素材庫',
+    params: {
+      seriesId: { type: 'string', required: false, desc: '系列 ID（ggl, sam, vip, gl-nanputuo 等，未填預設 ggl）' },
+      lessonInput: { type: 'string', required: false, desc: '講次編號或代號（如 0566、12A、0）' },
+      rawUrl: { type: 'string', required: false, desc: '選填直接貼入之 amrtf.org 網址' },
+      slot: { type: 'string', required: false, enum: ['none', 'pvw', 'pgm'], desc: '是否順手載入 PVW 或 PGM' },
+      saveToLibrary: { type: 'boolean', required: false, desc: 'true 同時保存至永久素材庫' }
+    }
+  },
+  WEB_PARSE_ADD: {
+    description: '智慧解析廣論範圍播放器 (lamrimlink / lamrim.xyz) 或 YouTube 連結（支援多行標題配對），加入今日流程',
+    params: {
+      rawText: { type: 'string', required: true, desc: '網址或含標題的多行文字' },
+      slot: { type: 'string', required: false, enum: ['none', 'pvw', 'pgm'], desc: '是否將首筆載入 PVW 或 PGM' },
+      saveToLibrary: { type: 'boolean', required: false, desc: 'true 同時保存至永久素材庫' }
+    }
   }
 });
 
