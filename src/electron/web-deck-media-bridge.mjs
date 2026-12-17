@@ -9,14 +9,18 @@ import {
   isAmrtfUrl,
   isLamrimUrl,
   isYoutubeEmbedUrl,
-  buildAmrtfApplyScript,
   buildYoutubePureInjectScript,
-  buildAmrtfIntervalScript,
   buildWebMediaControlScript,
   buildWebTelemetryScript,
   buildLamrimTextSizeScript,
   buildPvwWarmGuardScript
 } from './study-scripts-builder.mjs';
+import {
+  AMRTF_SINGLETON_CHECK_SCRIPT,
+  buildAmrtfBootstrapScript,
+  buildAmrtfApplyCall,
+  buildAmrtfIntervalCall
+} from '../cartridges/amrtf/amrtf-runtime-entry.mjs';
 
 export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore }) {
   const deckMetaCache = new Map(); // deckKey -> { amrtfPrefs, webTextPrefs }
@@ -30,6 +34,18 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
     } catch {
       return null;
     }
+  }
+
+  // 常駐單例：頁面內尚無 window.__OS_AMRTF__ 才注入一次 bootstrap（每次導航僅一次），其後只送小型 JSON 呼叫
+  async function ensureAmrtfSingleton(deckKey, prefs) {
+    if ((await execOnDeck(deckKey, AMRTF_SINGLETON_CHECK_SCRIPT)) === true) return true;
+    const res = await execOnDeck(deckKey, buildAmrtfBootstrapScript(prefs));
+    return Boolean(res && res.ok);
+  }
+
+  async function callAmrtfApply(deckKey, prefs) {
+    if (!(await ensureAmrtfSingleton(deckKey, prefs))) return null;
+    return execOnDeck(deckKey, buildAmrtfApplyCall(prefs));
   }
 
   async function injectYoutubePureFrames(deckKey) {
@@ -56,7 +72,7 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
     const onPgm = isDeckOnPgm(deckKey);
     if (isAmrtfUrl(entry.url)) {
       const prefs = cached.amrtfPrefs || store.getState().studyPrefs?.amrtfDefaultStyle;
-      await execOnDeck(deckKey, buildAmrtfApplyScript(prefs));
+      await callAmrtfApply(deckKey, prefs);
       await injectYoutubePureFrames(deckKey);
     } else if (isLamrimUrl(entry.url)) {
       const wPrefs = cached.webTextPrefs || { textSize: 'large', textStep: 0 };
@@ -183,7 +199,7 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
     if (eff.type === 'AMRTF_APPLY_PREFS') {
       const prev = deckMetaCache.get(eff.deckKey) || {};
       deckMetaCache.set(eff.deckKey, { ...prev, amrtfPrefs: eff.prefs });
-      const res = await execOnDeck(eff.deckKey, buildAmrtfApplyScript(eff.prefs));
+      const res = await callAmrtfApply(eff.deckKey, eff.prefs);
       await injectYoutubePureFrames(eff.deckKey);
       return res;
     }
@@ -193,7 +209,9 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
       return execOnDeck(eff.deckKey, buildLamrimTextSizeScript(eff.webTextPrefs));
     }
     if (eff.type === 'AMRTF_INTERVAL_APPLY') {
-      return execOnDeck(eff.deckKey, buildAmrtfIntervalScript(eff));
+      const prefs = deckMetaCache.get(eff.deckKey)?.amrtfPrefs || store.getState().studyPrefs?.amrtfDefaultStyle;
+      if (!(await ensureAmrtfSingleton(eff.deckKey, prefs))) return null;
+      return execOnDeck(eff.deckKey, buildAmrtfIntervalCall(eff));
     }
     if (eff.type === 'STUDY_PREFS_PERSIST') {
       libraryStore?.saveStudyPrefs?.(eff.studyPrefs);

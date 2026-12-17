@@ -10,7 +10,7 @@
 | 工單 ID | 狀態 | 驗收類別 | 標題與核心目標 | 前置依賴 | 預估步數 |
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | **`T-01`** | `[x] 已完成` | 架構地基 | **中樞 5 檔領域切片（Domain Slice）註冊制解壓（壓回 `< 250` 行）** | 無 | 已落鎖 |
-| **`T-02`** | `[ ] 待執行` | 類別 A | **卡匣 1A：大慈恩 12 系列常駐單例卡匣化（支援 `3.0` 字級）＋ 真機閉環驗收** | `T-01` | 12~16 步 |
+| **`T-02`** | `[x] 已完成` | 類別 A | **卡匣 1A：大慈恩 12 系列常駐單例卡匣化（支援 `3.0` 字級）＋ 真機閉環驗收** | `T-01` | 12~16 步 |
 | **`T-03`** | `[ ] 待執行` | 類別 A | **卡匣 1B：廣論查播／智慧網址／YouTube 純淨卡匣收斂 ＋ 真機閉環驗收** | `T-01` | 10~14 步 |
 | **`T-04`** | `[ ] 待執行` | 類別 B | **卡匣 2：字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植** | `T-01` | 10~15 步 |
 | **`T-05`** | `[ ] 待執行` | 類別 B | **卡匣 3：DSK 自訂背景圖／字型資產管理（`overlay-user-assets`）1:1 移植** | `T-01` | 10~15 步 |
@@ -38,7 +38,15 @@
 ---
 
 ### 🎫 `T-02`：卡匣 1A — 大慈恩 12 系列常駐單例卡匣化 ＋ 真機閉環驗收
-- **狀態**：`[ ] 待執行`
+- **狀態**：`[x] 已完成（2026-12-18）`
+- **成果與新增模組**：
+  1. 刪除 `src/electron/amrtf-scripts-builder.mjs`（大字串重複注入）；新增 `src/cartridges/amrtf/amrtf-clean-style.mjs`、`amrtf-scroll-lrc.mjs`、`amrtf-interval.mjs`、`amrtf-runtime-entry.mjs`（皆 `< 220` 行）。
+  2. `web-deck-media-bridge.mjs` 新增 `ensureAmrtfSingleton` / `callAmrtfApply`：`window.__OS_AMRTF__` 每次頁面導航僅初始化一次，後續調字級 / 色票 / 區間皆為單行 JSON 呼叫；`study-scripts-builder.mjs` 改走單例方法。
+  3. 新增 `test/amrtf-cartridge.test.mjs`（vm 假 DOM，6 項：色票、`3.0` 鉗制、10 次 apply 單例不重綁、循環跳回、急煞、`freezeScroll`／250ms 哨兵）。
+- **驗收證據（類別 A 真機）**：
+  - `test/e2e-amrtf-live.test.mjs`：真實 amrtf.org 《廣海明月》0570(PGM)/0573(PVW) 全閉環通過——三色票 `getComputedStyle` Δ≠0、字級 `3.0` ＋ 連續 10 次調整 `inits=1 / audioBinds=1`、零水平溢位、A-B 循環起播、暫停→續播秒數差分、跨訖點跳回／取消循環後精準急煞、`DECK_CUT` 後舊 PGM 槽暫停不偷跑秒。
+  - 舞台截圖 `test/artifacts/e2e-t02-amrtf-3x-interval.png` 已 `read_file` 親眼檢視：暖色票、3.0 大字級、`.lrc-highlight` 高亮、無橫向溢位。
+  - `core-and-guard` ＋ `amrtf-cartridge` 21/21 綠。全量 `npm test` 另有 2 項既存失敗（`e2e-live-reality` 鐵律 A、`e2e-phase1b` #2，皆等待舊 `#layer-web` iframe）；以 `git stash` 回到 T-02 前基準重跑，**同樣失敗，與本工單無關**，留待後續單獨處理。
 - **前置依賴**：`T-01`
 - **權威規格書**：**必讀 `docs/migration/specs/study-amrtf-lamrim-parity.md`（第一～三節）**
 - **舊專案原碼對照行號**：

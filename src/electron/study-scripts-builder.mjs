@@ -4,9 +4,8 @@
  */
 
 import { clampWebTextPrefs, isAmrtfUrl, isLamrimUrl } from '../core/study-prefs-logic.mjs';
-import { buildAmrtfApplyScript, buildAmrtfIntervalScript } from './amrtf-scripts-builder.mjs';
 
-export { isAmrtfUrl, isLamrimUrl, buildAmrtfApplyScript, buildAmrtfIntervalScript };
+export { isAmrtfUrl, isLamrimUrl };
 
 export function isYoutubeEmbedUrl(url) {
   return /^https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/embed\//i.test(String(url || ''));
@@ -104,9 +103,9 @@ export function buildWebMediaControlScript({ action = 'toggle', time = 0, rate =
           yt.seekTo(target, true);
           if (!playing) {
             yt.pauseVideo();
-            if (typeof window.__amrtfFreezeScroll === 'function') window.__amrtfFreezeScroll();
+            window.__OS_AMRTF__?.freezeScroll();
             setTimeout(() => { try { yt.pauseVideo(); } catch {} }, 220);
-          } else if (isAmrtf && !window.__amrtfShowVideoFrame && typeof window.startAutoScroll === 'function') {
+          } else if (isAmrtf && !window.__OS_AMRTF__?.showVideoFrame() && typeof window.startAutoScroll === 'function') {
             try { window.startAutoScroll(target, true); } catch {}
           }
         } else if (action === 'setRate' && typeof yt.setPlaybackRate === 'function') {
@@ -161,7 +160,7 @@ export function buildWebMediaControlScript({ action = 'toggle', time = 0, rate =
         if (window.mejs?.players) {
           for (const k of Object.keys(window.mejs.players)) { try { window.mejs.players[k].pause(); } catch {} }
         }
-        if (typeof window.__amrtfFreezeScroll === 'function') window.__amrtfFreezeScroll();
+        window.__OS_AMRTF__?.freezeScroll();
       } else if ((action === 'seek' || action === 'seekRelative') && primary) {
         const dur = Number.isFinite(primary.duration) ? primary.duration : 0;
         const cur = Number.isFinite(primary.currentTime) ? primary.currentTime : 0;
@@ -169,10 +168,10 @@ export function buildWebMediaControlScript({ action = 'toggle', time = 0, rate =
         const target = Math.max(0, dur > 0 ? Math.min(dur, rawNext) : rawNext);
         primary.currentTime = target;
         if (isAmrtf) {
-          if (isPlaying && !window.__amrtfShowVideoFrame && typeof window.startAutoScroll === 'function') {
+          if (isPlaying && !window.__OS_AMRTF__?.showVideoFrame() && typeof window.startAutoScroll === 'function') {
             try { window.startAutoScroll(target, true); } catch {}
-          } else if (typeof window.__amrtfFreezeScroll === 'function') {
-            window.__amrtfFreezeScroll();
+          } else if (window.__OS_AMRTF__) {
+            window.__OS_AMRTF__.freezeScroll();
           }
         }
       } else if (action === 'setRate' && primary) {
@@ -213,8 +212,8 @@ export function buildWebTelemetryScript() {
   return `(() => {
     try {
       const getMarkers = (dur) => {
-        if (typeof window.__amrtfGetParagraphMarkers === 'function') {
-          return window.__amrtfGetParagraphMarkers(dur);
+        if (window.__OS_AMRTF__) {
+          return window.__OS_AMRTF__.getMarkers(dur);
         }
         const fmt = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
         const out = [{ time: 0, label: '00:00 (起點)' }];
@@ -236,7 +235,7 @@ export function buildWebTelemetryScript() {
         return out.length > 1 ? out : [];
       };
 
-      const interval = window.__osInterval || { active: false, startSec: 0, endSec: 0 };
+      const interval = (window.__OS_AMRTF__ ? window.__OS_AMRTF__.getInterval() : null) || { active: false, startSec: 0, endSec: 0 };
       const yt = window.player && typeof window.player.getCurrentTime === 'function' ? window.player : null;
       if (yt) {
         const st = typeof yt.getPlayerState === 'function' ? yt.getPlayerState() : -1;

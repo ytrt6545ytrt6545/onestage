@@ -518,7 +518,10 @@ describe('📄 0-DOM 文件分段縮放與 6-Pad Shotbox 單元測試', () => {
 
       const sessSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'session-policies.mjs'), 'utf8');
       const scriptSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'study-scripts-builder.mjs'), 'utf8');
-      const amrtfSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'amrtf-scripts-builder.mjs'), 'utf8');
+      assert.equal(fs.existsSync(path.join(ROOT, 'src', 'electron', 'amrtf-scripts-builder.mjs')), false, 'T-02：舊整包字串注入模式必須已廢除');
+      const amrtfSrc = ['amrtf-clean-style', 'amrtf-interval', 'amrtf-scroll-lrc']
+        .map((n) => fs.readFileSync(path.join(ROOT, 'src', 'cartridges', 'amrtf', `${n}.mjs`), 'utf8'))
+        .join('\n');
       const controlsSrc = fs.readFileSync(path.join(ROOT, 'public', 'console-study-controls.js'), 'utf8');
       assert.match(sessSrc, /recaptcha/);
       assert.match(scriptSrc, /stage-deck-yt-pure-style/);
