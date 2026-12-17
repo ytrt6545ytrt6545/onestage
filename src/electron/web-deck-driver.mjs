@@ -99,13 +99,20 @@ export function createWebDeckDriver({ BrowserWindow, stageWidth = 1280, stageHei
       const isHashOnlySwitch = Boolean(entry.url && prevBase === nextBase && targetUrl.includes('#'));
       entry.url = targetUrl;
       if (isHashOnlySwitch) {
-        const waitReload = waitDomReady(entry.win.webContents, 2200);
+        const wc = entry.win.webContents;
+        const inPage = new Promise((r) => {
+          const t = setTimeout(r, 500);
+          wc.once('did-navigate-in-page', () => { clearTimeout(t); r(); });
+        });
         entry.win.loadURL(targetUrl).catch(() => {});
-        try { entry.win.webContents.reload(); } catch {}
+        await inPage;
+        const waitReload = waitDomReady(wc, 2200);
+        try { wc.reload(); } catch {}
         await waitReload;
       } else {
         const waitReady = waitDomReady(entry.win.webContents, 2200);
-        entry.win.loadURL(targetUrl).catch(() => {});
+        const opts = /youtube(-nocookie)?\.com\/embed\//.test(targetUrl) ? { httpReferrer: 'https://www.amrtf.org/' } : undefined;
+        entry.win.loadURL(targetUrl, opts).catch(() => {});
         await waitReady;
       }
     }

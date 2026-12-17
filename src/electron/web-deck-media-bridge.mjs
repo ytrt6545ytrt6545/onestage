@@ -5,16 +5,17 @@
  * - 450ms 遙測輪詢回寫 StageStore、PVW 防偷跑護欄、以及任何切離 PGM 時防背景漏音
  */
 
+import { isAmrtfUrl, isLamrimUrl } from '../core/study-prefs-logic.mjs';
 import {
-  isAmrtfUrl,
-  isLamrimUrl,
   isYoutubeEmbedUrl,
   buildYoutubePureInjectScript,
-  buildWebMediaControlScript,
-  buildWebTelemetryScript,
-  buildLamrimTextSizeScript,
-  buildPvwWarmGuardScript
-} from './study-scripts-builder.mjs';
+  LAMRIM_SINGLETON_CHECK_SCRIPT,
+  LAMRIM_TELEMETRY_CALL,
+  buildLamrimBootstrapScript,
+  buildLamrimControlCall,
+  buildLamrimTextSizeCall,
+  buildLamrimWarmGuardCall
+} from '../cartridges/lamrim/lamrim-runtime-entry.mjs';
 import {
   AMRTF_SINGLETON_CHECK_SCRIPT,
   buildAmrtfBootstrapScript,
@@ -48,6 +49,18 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
     return execOnDeck(deckKey, buildAmrtfApplyCall(prefs));
   }
 
+  // 廣論／通用網頁常駐單例：每次導航僅注入一次 bootstrap，其後皆為單行 JSON 呼叫
+  async function ensureLamrimSingleton(deckKey) {
+    if ((await execOnDeck(deckKey, LAMRIM_SINGLETON_CHECK_SCRIPT)) === true) return true;
+    const res = await execOnDeck(deckKey, buildLamrimBootstrapScript());
+    return Boolean(res && res.ok);
+  }
+
+  async function callLamrim(deckKey, callScript) {
+    if (!(await ensureLamrimSingleton(deckKey))) return null;
+    return execOnDeck(deckKey, callScript);
+  }
+
   async function injectYoutubePureFrames(deckKey) {
     const entry = webDeckDriver?.getDeckEntry?.(deckKey);
     if (!entry || !entry.win || entry.win.isDestroyed()) return;
@@ -76,9 +89,9 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
       await injectYoutubePureFrames(deckKey);
     } else if (isLamrimUrl(entry.url)) {
       const wPrefs = cached.webTextPrefs || { textSize: 'large', textStep: 0 };
-      await execOnDeck(deckKey, buildLamrimTextSizeScript(wPrefs));
+      await callLamrim(deckKey, buildLamrimTextSizeCall(wPrefs));
     }
-    await execOnDeck(deckKey, buildPvwWarmGuardScript(!onPgm));
+    await callLamrim(deckKey, buildLamrimWarmGuardCall(!onPgm));
   }
 
   function bindDeckAutoInject(deckKey) {
@@ -102,8 +115,7 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
     if (!entry) return null;
     const amrtf = isAmrtfUrl(entry.url);
     if (amrtf) await injectYoutubePureFrames(deckKey);
-    const script = buildWebMediaControlScript({ action, time, rate, isAmrtf: amrtf });
-    return execOnDeck(deckKey, script);
+    return callLamrim(deckKey, buildLamrimControlCall({ action, time, rate, isAmrtf: amrtf }));
   }
 
   async function syncActiveAudioGuard() {
@@ -114,7 +126,7 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
       webDeckDriver?.setMuted?.(k, !isLive);
       const entry = webDeckDriver?.getDeckEntry?.(k);
       if (entry && !isLive) {
-        await execOnDeck(k, buildPvwWarmGuardScript(true));
+        await callLamrim(k, buildLamrimWarmGuardCall(true));
         await controlMedia(k, { action: 'pause' });
       }
     }
@@ -134,7 +146,7 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
     const pgmWeb = pgm?.type === 'web' ? pgm.webDeckKey : null;
     await syncActiveAudioGuard();
     if (pgmWeb) {
-      await execOnDeck(pgmWeb, buildPvwWarmGuardScript(false));
+      await callLamrim(pgmWeb, buildLamrimWarmGuardCall(false));
       if (store.getState().studyPrefs?.webAutoPlayOnCut) {
         await controlMedia(pgmWeb, { action: 'play' });
       }
@@ -148,10 +160,9 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
     if (st.pgm?.type === 'web' && st.pgm.webDeckKey) activeKeys.add(st.pgm.webDeckKey);
     if (activeKeys.size === 0) return;
 
-    const script = buildWebTelemetryScript();
     for (const key of activeKeys) {
-      const tel = await execOnDeck(key, script);
-      if (!tel) continue;
+      const tel = await callLamrim(key, LAMRIM_TELEMETRY_CALL);
+      if (!tel || tel.error) continue;
       const prev = st.webDecks?.[key] || {};
       const changed =
         prev.isPlaying !== tel.isPlaying ||
@@ -206,7 +217,7 @@ export function createWebDeckMediaBridge({ webDeckDriver, store, libraryStore })
     if (eff.type === 'WEB_APPLY_TEXT_SIZE') {
       const prev = deckMetaCache.get(eff.deckKey) || {};
       deckMetaCache.set(eff.deckKey, { ...prev, webTextPrefs: eff.webTextPrefs });
-      return execOnDeck(eff.deckKey, buildLamrimTextSizeScript(eff.webTextPrefs));
+      return callLamrim(eff.deckKey, buildLamrimTextSizeCall(eff.webTextPrefs));
     }
     if (eff.type === 'AMRTF_INTERVAL_APPLY') {
       const prefs = deckMetaCache.get(eff.deckKey)?.amrtfPrefs || store.getState().studyPrefs?.amrtfDefaultStyle;

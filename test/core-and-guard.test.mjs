@@ -517,7 +517,10 @@ describe('📄 0-DOM 文件分段縮放與 6-Pad Shotbox 單元測試', () => {
       assert.equal((await checkerOffline.checkUrl('https://www.amrtf.org/zh-hant/clear-moonlight-great-ocean-0566/')).status, 'unknown');
 
       const sessSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'session-policies.mjs'), 'utf8');
-      const scriptSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'study-scripts-builder.mjs'), 'utf8');
+      assert.equal(fs.existsSync(path.join(ROOT, 'src', 'electron', 'study-scripts-builder.mjs')), false, 'T-03：舊 study-scripts-builder 必須已收斂至 src/cartridges/lamrim/');
+      const scriptSrc = ['lamrim-youtube-pure', 'lamrim-media', 'lamrim-text-size']
+        .map((n) => fs.readFileSync(path.join(ROOT, 'src', 'cartridges', 'lamrim', `${n}.mjs`), 'utf8'))
+        .join('\n');
       assert.equal(fs.existsSync(path.join(ROOT, 'src', 'electron', 'amrtf-scripts-builder.mjs')), false, 'T-02：舊整包字串注入模式必須已廢除');
       const amrtfSrc = ['amrtf-clean-style', 'amrtf-interval', 'amrtf-scroll-lrc']
         .map((n) => fs.readFileSync(path.join(ROOT, 'src', 'cartridges', 'amrtf', `${n}.mjs`), 'utf8'))

@@ -11,7 +11,7 @@
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | **`T-01`** | `[x] 已完成` | 架構地基 | **中樞 5 檔領域切片（Domain Slice）註冊制解壓（壓回 `< 250` 行）** | 無 | 已落鎖 |
 | **`T-02`** | `[x] 已完成` | 類別 A | **卡匣 1A：大慈恩 12 系列常駐單例卡匣化（支援 `3.0` 字級）＋ 真機閉環驗收** | `T-01` | 12~16 步 |
-| **`T-03`** | `[ ] 待執行` | 類別 A | **卡匣 1B：廣論查播／智慧網址／YouTube 純淨卡匣收斂 ＋ 真機閉環驗收** | `T-01` | 10~14 步 |
+| **`T-03`** | `[x] 已完成` | 類別 A | **卡匣 1B：廣論查播／智慧網址／YouTube 純淨卡匣收斂 ＋ 真機閉環驗收** | `T-01` | 10~14 步 |
 | **`T-04`** | `[ ] 待執行` | 類別 B | **卡匣 2：字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植** | `T-01` | 10~15 步 |
 | **`T-05`** | `[ ] 待執行` | 類別 B | **卡匣 3：DSK 自訂背景圖／字型資產管理（`overlay-user-assets`）1:1 移植** | `T-01` | 10~15 步 |
 | **`T-06`** | `[ ] 待執行` | 類別 C | **卡匣 4：虛擬螢幕與顯示拓撲管理（`virtual-display`）零腳本原生移植** | `T-01` | 12~16 步 |
@@ -62,7 +62,15 @@
 ---
 
 ### 🎫 `T-03`：卡匣 1B — 廣論查播／智慧網址／YouTube 純淨卡匣收斂 ＋ 真機驗收
-- **狀態**：`[ ] 待執行`
+- **狀態**：`[x] 已完成（2026-12-18）`
+- **成果與新增模組**：
+  1. 刪除 `src/electron/study-scripts-builder.mjs`；新增 `src/cartridges/lamrim/`：`lamrim-youtube-pure.mjs`、`lamrim-text-size.mjs`、`lamrim-media.mjs`（Warm Guard／播控／遙測）、`lamrim-runtime-entry.mjs`，常駐單例 `window.__OS_LAMRIM__`（每次導航僅初始化一次）。
+  2. `web-deck-media-bridge.mjs` 改走 `ensureLamrimSingleton` / `callLamrim`。
+  3. **L-03 修正**：`web-deck-driver.mjs` 同頁 `#hash` 換段，原本 `loadURL` 後立刻 `reload()` 會重載舊網址；改為等 `did-navigate-in-page` 後再重載（真機證實）。
+  4. **YouTube 修正**：Electron 頂層載入 embed 無 Referer 會被 YouTube 拒絕（`embedder.identity.missing.referrer` / `denied`）；對 embed 網址帶 `httpReferrer: https://www.amrtf.org/` 後 `isPlayable=true`。純淨模式隱藏控制列後以 `#movie_player` 原生 API 播控。
+  5. 新增 `test/lamrim-cartridge.test.mjs`（vm 8 項）與 `test/e2e-lamrim-live.test.mjs`（真機 4 項）。
+- **驗收證據（類別 A 真機）**：`e2e-lamrim-live` 4/4 通過——`gl1` 頁行／原文／音檔三模式查播（`ggl` 頁查詢正確拒絕）、`WEB_TEXT_SIZE` 連發 10 次 `inits=1`、`warmBinds<=1`、零溢位、同頁 hash 重載、YouTube 純淨（`.ytp-chrome-*` 皆 `display:none`）、PVW 不偷播、CUT 自播後舊槽暫停。截圖 `e2e-t03-lamrim-text-size.png`、`e2e-t03-youtube-pure-cut.png` 已親眼檢視（影片播放中且無控制列）。
+- **全量 `npm test` 說明**：既存 2 項失敗（`e2e-live-reality` 鐵律 A、`e2e-phase1b` #2，等待舊 `#layer-web`）仍在；`e2e-amrtf-live` 在全量並行負載下曾逾時，單獨執行 PASS（疑為網路／負載抖動）。
 - **前置依賴**：`T-01`
 - **權威規格書**：**必讀 `docs/migration/specs/study-amrtf-lamrim-parity.md`（第四節 `L-01 ~ L-06`）**
 - **舊專案原碼對照行號**：
