@@ -28,6 +28,8 @@ const fnSetWindowPos = user32.func(
   'bool __stdcall SetWindowPos(intptr_t hWnd, intptr_t hWndInsertAfter, int32 X, int32 Y, int32 cx, int32 cy, uint32 uFlags)'
 );
 const fnGetWindowRect = user32.func('bool __stdcall GetWindowRect(intptr_t hWnd, _Out_ WIN_RECT *lpRect)');
+const fnGetClientRect = user32.func('bool __stdcall GetClientRect(intptr_t hWnd, _Out_ WIN_RECT *lpRect)');
+const fnPostMessageW = user32.func('bool __stdcall PostMessageW(intptr_t hWnd, uint32 Msg, uintptr_t wParam, intptr_t lParam)');
 const fnGetForegroundWindow = user32.func('intptr_t __stdcall GetForegroundWindow()');
 const fnSetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(intptr_t hWnd)');
 const fnFindWindowExW = user32.func(
@@ -35,6 +37,8 @@ const fnFindWindowExW = user32.func(
 );
 const fnGetWindowTextW = user32.func('int32 __stdcall GetWindowTextW(intptr_t hWnd, _Out_ uint16 *lpString, int32 nMaxCount)');
 const fnWindowFromPoint = user32.func('intptr_t __stdcall WindowFromPoint(WIN_POINT Point)');
+const fnChildWindowFromPointEx = user32.func('intptr_t __stdcall ChildWindowFromPointEx(intptr_t hwnd, WIN_POINT pt, uint32 flags)');
+const fnInvalidateRect = user32.func('bool __stdcall InvalidateRect(intptr_t hWnd, void *lpRect, bool bErase)');
 const fnGetAncestor = user32.func('intptr_t __stdcall GetAncestor(intptr_t hwnd, uint32 gaFlags)');
 const fnGetDC = user32.func('intptr_t __stdcall GetDC(intptr_t hWnd)');
 const fnReleaseDC = user32.func('int32 __stdcall ReleaseDC(intptr_t hWnd, intptr_t hDC)');
@@ -130,6 +134,50 @@ export function pulseWindowForAnimation(pptHwnd) {
 
 export function getForegroundWindow() {
   return Number(fnGetForegroundWindow() || 0);
+}
+
+/**
+ * 依歸一化比例座標 (0~1, 0~1) 對背景視窗發送原生左鍵點擊，支援簡報長寬比黑邊換算與子視窗穿透
+ */
+export function clickWindowAtNormalized(hwnd, normX, normY, slideW = 16, slideH = 9) {
+  const h = Number(hwnd);
+  if (!isWindow(h)) return false;
+  const rect = {};
+  if (!fnGetClientRect(h, rect)) return false;
+  const w = Math.max(1, rect.right - rect.left);
+  const ht = Math.max(1, rect.bottom - rect.top);
+  const nx = Math.max(0, Math.min(1, Number(normX) || 0));
+  const ny = Math.max(0, Math.min(1, Number(normY) || 0));
+
+  const winAspect = w / ht;
+  const slideAspect = slideH > 0 && slideW > 0 ? slideW / slideH : 16 / 9;
+  let renderW = w;
+  let renderH = ht;
+  let offX = 0;
+  let offY = 0;
+  if (slideAspect > winAspect) {
+    renderH = w / slideAspect;
+    offY = (ht - renderH) / 2;
+  } else if (slideAspect < winAspect) {
+    renderW = ht * slideAspect;
+    offX = (w - renderW) / 2;
+  }
+
+  const cx = Math.min(w - 1, Math.max(0, Math.round(offX + nx * renderW)));
+  const cy = Math.min(ht - 1, Math.max(0, Math.round(offY + ny * renderH)));
+  const child = Number(fnChildWindowFromPointEx(h, { x: cx, y: cy }, 0) || 0);
+  const target = child && isWindow(child) ? child : h;
+  const lParam = ((cy & 0xffff) << 16) | (cx & 0xffff);
+  fnPostMessageW(target, 0x0200, 0, lParam); // WM_MOUSEMOVE
+  fnPostMessageW(target, 0x0201, 1, lParam); // WM_LBUTTONDOWN (MK_LBUTTON = 1)
+  fnPostMessageW(target, 0x0202, 0, lParam); // WM_LBUTTONUP
+  return true;
+}
+
+export function invalidateWindow(hwnd) {
+  const h = Number(hwnd);
+  if (!isWindow(h)) return false;
+  return Boolean(fnInvalidateRect(h, null, false));
 }
 
 export function setForegroundWindow(hwnd) {

@@ -69,3 +69,27 @@
   - [x] 新增 0-DOM [overlay-design.mjs](file:///d:/AI-made/projects/onestage/src/core/overlay-design.mjs)、[dsk-favorites-store.mjs](file:///d:/AI-made/projects/onestage/src/core/dsk-favorites-store.mjs)、[dsk-command-handlers.mjs](file:///d:/AI-made/projects/onestage/src/core/dsk-command-handlers.mjs)。
   - [x] 純 Web CSS (`cqw` 等比同源) + SVG 圓環引擎 [dsk-styles.css](file:///d:/AI-made/projects/onestage/public/dsk-styles.css) / [shared-dsk.js](file:///d:/AI-made/projects/onestage/public/shared-dsk.js)，支援 8 版型、4 版式、4 主題、7 字型 fallback、目標時刻跨午夜換算、歸零 3 秒自動撤下與 4 格收藏落地 (`data/dsk-favorites.json`)。
   - [x] 真機閉環 `npm test` **24/24 全綠（Exit Code 0, 24.6s）**。
+- [x] **常用 6 格拖拉改造、三處不動原檔名改名與操作艙體驗優化（2026-12-17 已交付）**
+  - [x] 原「6 宮格救場盤」改名為「常用」，移除「綁 Pad」下拉選單；流程卡片與素材卡片皆可直接滑鼠拖入覆蓋，保留右鍵與 `×` 移除，並隱藏格內 `Ctrl+1~6` 文字。
+  - [x] 新增 `RUNDOWN_RENAME`、`LIBRARY_RENAME`、`SHOTBOX_RENAME` 三處 `✏️` 改名功能，僅改顯示名稱並持久化，100% 不動電腦硬碟原始檔名。
+  - [x] 操作視窗明確 `resizable: true`（下限放寬至 `760×500`）、字級以原 `90%` 為新 `100%` 基準，並新增開檔中狀態列高亮與 PVW/PGM 監視器讀取遮罩。
+
+---
+
+## 四、 專案專屬開發與測試規範 (Project-Specific Rules)
+
+- **精準測試原則（豁免每次全跑 `npm test`）**：
+  - 本專案日常小／中幅修改時，**不用每次執行全部 `npm test`**，僅需針對**本次改動所影響的對應測試檔**執行驗證（例如 `node --test --test-isolation=none test/core-and-guard.test.mjs ...`）。
+  - **除非本次改動幅度大**（如跨核心架構重構、底層視窗／COM 引擎大改或發版前總檢），才執行完整 `npm test` 全套回歸。
+- **新功能必備雙同步鐵律**：
+  1. **AI 可感知、可控制同源**：凡新增任何功能，必須同步將狀態寫入單一狀態樹（`GET /api/ai/state`）、操作走 `CommandBus` 強型別指令並註冊進 `GET /api/ai/schema`，與人類按鈕 100% 同源。
+  2. **同步更新功能表單**：完工時必須同步更新白話功能總表 [FEATURES.md](file:///d:/AI-made/projects/onestage/FEATURES.md)（主控台「🤖 AI/功能表」頁籤亦會隨 `COMMAND_SPECS` 自動長出）。
+
+---
+
+## 五、 舊專案無損移植接力鐵軌 (Active Cartridge Migration Track)
+
+> 🚨 **跨 AI／跨會話接手必讀入口**：凡執行舊專案（`ppt-stage-deck` / `amrtf-desk`）功能移植或修整大慈恩／廣論／字卡／DSK 資產／虛擬螢幕／自動更新，**動手前強制先讀以下三份權威規格**：
+> 1. **移植總憲章（Slice + Thin Adapter + 1:1 Cartridge 架構與四大類別真機驗收標準）**：[MIGRATION_PLAYBOOK.md](file:///d:/AI-made/projects/onestage/docs/migration/MIGRATION_PLAYBOOK.md)
+> 2. **7 張斷點接力工單與舊版原碼行號索引（`T-01` ~ `T-07`）**：[TICKETS.md](file:///d:/AI-made/projects/onestage/docs/migration/TICKETS.md)
+> 3. **大慈恩（支援 `3.0` 字級）＋ 廣論 1:1 黃金行為核對表**：[study-amrtf-lamrim-parity.md](file:///d:/AI-made/projects/onestage/docs/migration/specs/study-amrtf-lamrim-parity.md)

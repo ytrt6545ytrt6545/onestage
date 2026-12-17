@@ -1,12 +1,25 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('onestage', {
   getBootContext: () => ipcRenderer.invoke('onestage:boot-context'),
   acquireWindowStreamId: (hwnd) => ipcRenderer.invoke('onestage:acquire-stream-id', hwnd),
   dispatch: (command) => ipcRenderer.invoke('onestage:dispatch', command),
   pickFile: (kind) => ipcRenderer.invoke('onestage:pick-file', kind),
+  getPathForFile: (file) => {
+    try {
+      return webUtils?.getPathForFile?.(file) || file?.path || '';
+    } catch {
+      return file?.path || '';
+    }
+  },
   pushBlackboxSegment: (arrayBuffer, meta) => {
     ipcRenderer.send('onestage:blackbox-segment', new Uint8Array(arrayBuffer), meta);
+  },
+  sendLaserMove: (pos) => ipcRenderer.send('onestage:laser-move', pos),
+  onLaserMove: (callback) => {
+    const handler = (_event, pos) => callback(pos);
+    ipcRenderer.on('onestage:laser-move', handler);
+    return () => ipcRenderer.removeListener('onestage:laser-move', handler);
   },
   onFlushBlackbox: (callback) => {
     const handler = () => callback();
@@ -17,5 +30,15 @@ contextBridge.exposeInMainWorld('onestage', {
     const handler = (_event, state, reason) => callback(state, reason);
     ipcRenderer.on('onestage:state', handler);
     return () => ipcRenderer.removeListener('onestage:state', handler);
+  },
+  popoutOpen: (panelId) => ipcRenderer.invoke('onestage:popout-open', panelId),
+  popoutClose: (panelId) => ipcRenderer.invoke('onestage:popout-close', panelId),
+  popoutCloseAll: () => ipcRenderer.invoke('onestage:popout-close-all'),
+  popoutSetPin: (panelId, pinned) => ipcRenderer.invoke('onestage:popout-pin', panelId, pinned),
+  popoutList: () => ipcRenderer.invoke('onestage:popout-list'),
+  onPopoutState: (callback) => {
+    const handler = (_event, ids) => callback(Array.isArray(ids) ? ids : []);
+    ipcRenderer.on('onestage:popout-state', handler);
+    return () => ipcRenderer.removeListener('onestage:popout-state', handler);
   }
 });

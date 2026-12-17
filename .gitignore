@@ -3,6 +3,7 @@ dist/
 out/
 logs/
 data/
+models/
 scratch/
 assets/slides/*
 assets/docs/*

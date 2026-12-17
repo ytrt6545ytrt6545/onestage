@@ -17,15 +17,23 @@ import { AmrtfLessonRegistry } from '../core/amrtf-lesson-registry.mjs';
 import { createPptDriver } from '../native/ppt-driver.mjs';
 import { createWordDriver } from '../native/word-driver.mjs';
 import { createLamrimQueryService } from './lamrim-query-service.mjs';
+import { configureSessionPolicies, PICK_FILE_FILTERS, loadProjectEnv } from './session-policies.mjs';
 import { createAiControlServer } from '../ai/ai-control-server.mjs';
+import { createVoiceMacroStore } from '../core/voice-macro-store.mjs';
+import { createVoiceSttService } from '../ai/voice-stt-service.mjs';
+import { createWindowCoordinator } from './window-coordinator.mjs';
+import { createWebDeckDriver } from './web-deck-driver.mjs';
+import { createWebDeckMediaBridge } from './web-deck-media-bridge.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
+loadProjectEnv(PROJECT_ROOT);
 const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
 const CORE_DIR = path.join(PROJECT_ROOT, 'src', 'core');
 const PDFJS_DIR = path.join(PROJECT_ROOT, 'node_modules', 'pdfjs-dist', 'build');
 const DATA_DIR = process.env.ONESTAGE_DATA_DIR || path.join(PROJECT_ROOT, 'data');
+const MODELS_DIR = path.join(PROJECT_ROOT, 'models');
 const LOGS_DIR = process.env.ONESTAGE_LOGS_DIR || path.join(PROJECT_ROOT, 'logs');
 const AI_PORT = process.env.ONESTAGE_AI_PORT !== undefined ? Number(process.env.ONESTAGE_AI_PORT) : 8892;
 
@@ -38,13 +46,15 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 let consoleWin = null;
 let stageWin = null;
+let windowCoordinator = null;
 let aiServer = null;
 let actualAiPort = AI_PORT;
 let telemetryTimer = null;
 let isShuttingDown = false;
 
 const blackbox = createBlackboxRing();
-const pptDriver = createPptDriver({ stageWidth: 1280, stageHeight: 720 });
+const pptDriver = createPptDriver({ stageWidth: 1280, stageHeight: 720, cacheDir: path.join(DATA_DIR, 'ppt-thumbs') });
+const webDeckDriver = createWebDeckDriver({ BrowserWindow, stageWidth: 1280, stageHeight: 720 });
 const libraryStore = createLibraryStore({ dataDir: DATA_DIR });
 const dskFavStore = createDskFavoritesStore({ dataDir: DATA_DIR });
 const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
@@ -119,10 +129,16 @@ async function exportBlackboxToDisk(reason = '') {
   };
 }
 
+let voiceStore = null;
+let webMediaBridge = null;
+
 const store = createStageStore({
   initialLibrary: initialPersisted.items,
   initialShotbox: initialPersisted.shotbox,
   initialDskFavorites: dskFavStore.load(),
+  initialRundown: libraryStore.loadRundown(),
+  initialLayout: libraryStore.loadUiLayout(),
+  initialStudyPrefs: libraryStore.loadStudyPrefs(),
   onLog: (entry) => blackbox.recordEvent(entry),
   onEffect: async (eff) => {
     switch (eff.type) {
@@ -135,32 +151,73 @@ const store = createStageStore({
         return pptDriver.step(eff.deckKey, eff.dir);
       case 'PPT_GOTO':
         return pptDriver.gotoSlide(eff.deckKey, eff.slide);
+      case 'PPT_CLICK':
+        return pptDriver.clickAt(eff.deckKey, eff.x, eff.y);
+      case 'PPT_GET_TEXTS':
+        return pptDriver.getSlideTexts(eff.deckKey, eff.slide);
+      case 'PPT_SET_TEXT':
+        return pptDriver.setSlideText(eff.deckKey, eff.slide, eff.shapeIndex, eff.text);
+      case 'PPT_GET_THUMBS':
+        return pptDriver.getThumbnails(eff.deckKey, { force: eff.force });
+      case 'PPT_OPEN_NATIVE':
+        return pptDriver.openNativeEdit(eff.deckKey, eff.slide);
+      case 'WEB_OPEN': {
+        const info = await webDeckDriver.openDeck(eff.deckKey, eff.url, { zoomFactor: eff.zoomFactor, muted: eff.muted });
+        const [, mediaSourceId] = await Promise.all([
+          webMediaBridge?.syncOnOpen(eff.deckKey, eff.meta || {}),
+          resolveWindowMediaSourceId(info.hwnd)
+        ]);
+        return { ...info, mediaSourceId };
+      }
+      case 'WEB_ZOOM':
+        if (eff.deckKey) webDeckDriver.setZoom(eff.deckKey, eff.zoomFactor);
+        return null;
+      case 'WEB_INTERACT':
+        return webDeckDriver.sendInteract(eff.deckKey, eff);
+      case 'DECK_CUT_EFFECT':
+        await webMediaBridge?.handleCutEffect(eff);
+        return null;
       case 'DOC_PREPARE':
         return wordDriver.prepareDoc(eff.docType, eff.filePath);
       case 'LIBRARY_PERSIST_ADD':
         return libraryStore.addItem(eff.item);
+      case 'LIBRARY_PERSIST_RENAME':
+        return libraryStore.renameItem(eff.libraryId, eff.title);
       case 'LIBRARY_PERSIST_REMOVE':
         return libraryStore.removeItem(eff.libraryId);
       case 'SHOTBOX_PERSIST':
         libraryStore.saveShotbox(eff.shotbox);
+        return null;
+      case 'RUNDOWN_PERSIST':
+        libraryStore.saveRundown(eff.rundown);
+        return null;
+      case 'UI_LAYOUT_PERSIST':
+        libraryStore.saveUiLayout(eff.layout);
         return null;
       case 'DSK_FAVORITES_PERSIST':
         dskFavStore.save(eff.favorites);
         return null;
       case 'BLACKBOX_CAPTURE':
         return exportBlackboxToDisk(eff.reason);
-      default:
+      case 'VOICE_SYNC_SETTINGS':
+        if (voiceStore && eff.voice) voiceStore.updateSettings({ requireWakeWord: eff.voice.requireWakeWord, sensitivity: eff.voice.sensitivity, wakeWords: eff.voice.wakeWords });
         return null;
+      case 'STAGE_WINDOW_SET':
+        return windowCoordinator ? windowCoordinator.setStageVisible(eff.visible) : Boolean(eff.visible);
+      case 'PANEL_POPOUT_APPLY':
+        return windowCoordinator ? windowCoordinator.applyPopoutEffect(eff) : null;
+      default: {
+        const res = await webMediaBridge?.handleEffect(eff);
+        return res !== undefined ? res : null;
+      }
     }
   }
 });
+webMediaBridge = createWebDeckMediaBridge({ webDeckDriver, store, libraryStore });
+webMediaBridge.startTelemetry();
 
 store.subscribe((snap, reason) => {
-  for (const win of [stageWin, consoleWin]) {
-    if (win && !win.isDestroyed()) {
-      win.webContents.send('onestage:state', snap, reason);
-    }
-  }
+  if (windowCoordinator) windowCoordinator.broadcastState(snap, reason);
 });
 
 function refreshMemoryTelemetry() {
@@ -187,69 +244,23 @@ function refreshMemoryTelemetry() {
 }
 
 function createWindows() {
-  const primary = screen.getPrimaryDisplay();
-  const external = screen.getAllDisplays().find((d) => d.id !== primary.id);
-  const preloadPath = path.join(__dirname, 'preload.cjs');
-
-  // 1. 建立唯一合成舞台視窗 (Stage Window)
-  // 若有實體第二螢幕則全螢幕鎖定於第二螢幕；若為單螢幕則開為無邊框 1280x720 合成窗供預覽與 Zoom 視窗分享
-  const stageBounds = external
-    ? external.bounds
-    : {
-        x: primary.workArea.x + Math.max(20, primary.workArea.width - 980),
-        y: primary.workArea.y + Math.max(20, primary.workArea.height - 580),
-        width: 960,
-        height: 540
-      };
-
-  stageWin = new BrowserWindow({
-    title: 'OneStage — 唯一合成舞台',
-    x: stageBounds.x,
-    y: stageBounds.y,
-    width: stageBounds.width,
-    height: stageBounds.height,
-    frame: false,
-    fullscreen: Boolean(external),
-    backgroundColor: '#09090b',
-    show: true,
-    webPreferences: {
-      preload: preloadPath,
-      contextIsolation: true,
-      nodeIntegration: false,
-      webviewTag: false,
-      backgroundThrottling: false
+  windowCoordinator = createWindowCoordinator({
+    BrowserWindow,
+    screen,
+    preloadPath: path.join(__dirname, 'preload.cjs'),
+    aiPort: actualAiPort,
+    pptDriver,
+    webDeckDriver,
+    store,
+    onConsoleClosed: () => {
+      consoleWin = null;
+      gracefulShutdown();
     }
   });
-  stageWin.loadURL(`http://127.0.0.1:${actualAiPort}/ui/stage.html`);
-
-  // 2. 建立導播主控台視窗 (Operator Console Window)
-  const cw = Math.min(1440, primary.workArea.width - 40);
-  const ch = Math.min(900, primary.workArea.height - 40);
-  consoleWin = new BrowserWindow({
-    title: 'OneStage — 壹舞台導播控場艙',
-    x: primary.workArea.x + 20,
-    y: primary.workArea.y + 20,
-    width: cw,
-    height: ch,
-    minWidth: 1120,
-    minHeight: 700,
-    backgroundColor: '#f4f4f0',
-    autoHideMenuBar: true,
-    show: true,
-    webPreferences: {
-      preload: preloadPath,
-      contextIsolation: true,
-      nodeIntegration: false,
-      webviewTag: false,
-      backgroundThrottling: false
-    }
-  });
-  consoleWin.loadURL(`http://127.0.0.1:${actualAiPort}/ui/console.html`);
-
-  consoleWin.on('closed', () => {
-    consoleWin = null;
-    gracefulShutdown();
-  });
+  const wins = windowCoordinator.createWindows();
+  windowCoordinator.registerPopoutIpc(ipcMain);
+  stageWin = wins.stageWin;
+  consoleWin = wins.consoleWin;
 }
 
 async function gracefulShutdown() {
@@ -259,16 +270,12 @@ async function gracefulShutdown() {
     clearInterval(telemetryTimer);
     telemetryTimer = null;
   }
-  for (const win of [stageWin, consoleWin]) {
-    if (win && !win.isDestroyed()) {
-      try {
-        win.destroy();
-      } catch {}
-    }
-  }
+  windowCoordinator?.destroyWindows();
   stageWin = null;
   consoleWin = null;
   try { pptDriver.shutdown(); } catch {}
+  try { webMediaBridge?.stop(); } catch {}
+  try { webDeckDriver.shutdown(); } catch {}
   try { lamrimQueryService.stop(); } catch {}
   if (aiServer) {
     await aiServer.close().catch(() => {});
@@ -302,21 +309,17 @@ ipcMain.handle('onestage:dispatch', async (_event, command) => {
 
 ipcMain.handle('onestage:pick-file', async (_event, kind) => {
   if (!consoleWin) return null;
-  const filterMap = {
-    ppt: [{ name: 'PowerPoint 簡報', extensions: ['pptx', 'pptm', 'ppt', 'ppsx'] }],
-    doc: [{ name: 'PDF / Word 文件', extensions: ['pdf', 'docx', 'doc'] }],
-    audio: [{ name: '背景音訊', extensions: ['mp3', 'wav', 'm4a', 'ogg'] }],
-    media: [{ name: '影音與圖片素材', extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg', 'webp'] }],
-    library: [{
-      name: '支援的所有素材',
-      extensions: ['pptx', 'pptm', 'ppt', 'ppsx', 'pdf', 'docx', 'doc', 'mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg', 'webp', 'mp3', 'wav', 'm4a', 'ogg']
-    }]
-  };
   const res = await dialog.showOpenDialog(consoleWin, {
     properties: ['openFile'],
-    filters: filterMap[kind] || filterMap.media
+    filters: PICK_FILE_FILTERS[kind] || PICK_FILE_FILTERS.media
   });
   return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0];
+});
+
+ipcMain.on('onestage:laser-move', (_event, pos) => {
+  if (stageWin && !stageWin.isDestroyed()) {
+    stageWin.webContents.send('onestage:laser-move', pos);
+  }
 });
 
 ipcMain.on('onestage:blackbox-segment', (_event, buf, meta) => {
@@ -328,21 +331,17 @@ ipcMain.on('onestage:blackbox-segment', (_event, buf, meta) => {
 });
 
 app.whenReady().then(async () => {
-  // 解除子框架 X-Frame-Options 與 CSP frame-ancestors 封鎖，讓單一舞台 <iframe> 原生內嵌大慈恩／廣論等外部網站（省去獨立 <webview> 進程記憶體）
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    const headers = { ...(details.responseHeaders || {}) };
-    if (details.resourceType === 'subFrame') {
-      for (const key of Object.keys(headers)) {
-        const lower = key.toLowerCase();
-        if (lower === 'x-frame-options') {
-          delete headers[key];
-        } else if (lower === 'content-security-policy' && Array.isArray(headers[key])) {
-          headers[key] = headers[key].map((v) => String(v).replace(/frame-ancestors[^;]*;?/gi, ''));
-        }
-      }
-    }
-    callback({ cancel: false, responseHeaders: headers });
+  configureSessionPolicies(session.defaultSession);
+
+  voiceStore = createVoiceMacroStore(DATA_DIR);
+  const vSnap = voiceStore.getSnapshot();
+  store.updateVoiceState({
+    requireWakeWord: vSnap.requireWakeWord,
+    sensitivity: vSnap.sensitivity,
+    wakeWords: vSnap.wakeWords,
+    macroCount: vSnap.macros.length
   });
+  const voiceStt = createVoiceSttService({ modelsDir: MODELS_DIR });
 
   aiServer = createAiControlServer({
     store,
@@ -351,9 +350,12 @@ app.whenReady().then(async () => {
     pdfjsDir: PDFJS_DIR,
     amrtfRegistry,
     lamrimQueryService,
+    voiceStore,
+    voiceStt,
     captureScreenshot: captureWindowPng,
     exportBlackboxToDisk,
     onShutdown: gracefulShutdown,
+    aiToken: process.env.ONESTAGE_AI_TOKEN || '',
     port: AI_PORT
   });
   const bound = await aiServer.listen();

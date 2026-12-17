@@ -158,7 +158,21 @@ export function createLamrimQueryService({
       } else if (p.tab === 'text') {
         setVal('start-text', p.startText); setVal('end-text', p.endText);
         document.getElementById('search')?.click();
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 450));
+        const sChoice = document.getElementById('start-choice');
+        const eChoice = document.getElementById('end-choice');
+        if (sChoice && eChoice && sChoice.options.length > 0 && eChoice.options.length > 0) {
+          const getPage = (opt) => {
+            const txt = opt?.textContent || '';
+            const m = /第\s*(\d+)\s*頁/.exec(txt) || /P?(\d+)/i.exec(txt);
+            return m ? Number(m[1]) : 0;
+          };
+          const sp = getPage(sChoice.options[sChoice.selectedIndex]);
+          for (let i = 0; i < eChoice.options.length; i++) {
+            if (getPage(eChoice.options[i]) >= sp) { eChoice.selectedIndex = i; break; }
+          }
+          eChoice.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         const confirmBtn = document.getElementById('confirm');
         if (confirmBtn && confirmBtn.offsetParent !== null) confirmBtn.click();
       } else {
@@ -168,7 +182,7 @@ export function createLamrimQueryService({
         setVal('audio-end-file', p.endFile);
         setVal('audio-end-mode', p.endMode);
         if (p.endMode === 'time') { setVal('audio-end-minutes', p.endMinutes); setVal('audio-end-seconds', p.endSeconds); }
-        Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('產生播放連結'))?.click();
+        Array.from(document.querySelectorAll('button')).find((b) => b.offsetParent !== null && (b.textContent || '').includes('產生播放連結'))?.click();
       }
     })()`);
 
@@ -182,7 +196,7 @@ export function createLamrimQueryService({
           const links = Array.from(box.querySelectorAll('a[href]'))
             .filter((a) => !a.dataset.prevScanned)
             .map((a) => ({ href: a.href, text: (a.textContent || '').trim() }))
-            .filter((a) => a.href.includes('/merged-player') || a.href.includes('lamrim.xyz/player2/') || a.href.includes('/edition-player') || a.href.includes('amrtf.org'));
+            .filter((a) => a.href.includes('/merged-player') || a.href.includes('lamrim.xyz/player2/') || a.href.includes('/edition-player') || a.href.includes('amrtf.org') || a.href.includes('bwmonastery'));
           if (links.length > 0) {
             const best = links.find((l) => l.href.includes('/merged-player')) || links[0];
             return { found: true, url: best.href, summary: (box.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 200) };

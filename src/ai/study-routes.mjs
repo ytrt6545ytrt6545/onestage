@@ -2,9 +2,12 @@
  * OneStage (壹舞台) — 大慈恩目錄與廣論範圍查播 HTTP API 路由模組
  */
 
-import { AMRTF_SERIES_CATALOG } from '../core/amrtf-series-catalog.mjs';
+import { AMRTF_SERIES_CATALOG, buildAmrtfLessonCue } from '../core/amrtf-series-catalog.mjs';
+import { createAmrtfPageChecker } from '../core/amrtf-page-check.mjs';
 import { LAMRIM_COURSES } from '../core/lamrim-courses.mjs';
 import { parseWebCueInput } from '../core/web-cue-parser.mjs';
+
+const defaultPageChecker = createAmrtfPageChecker();
 
 export async function handleStudyRoute({ req, res, url, readJsonBody, sendJson, amrtfRegistry, lamrimQueryService }) {
   if (req.method === 'GET' && url.pathname === '/api/amrtf/catalog') {
@@ -33,6 +36,25 @@ export async function handleStudyRoute({ req, res, url, readJsonBody, sendJson, 
       return true;
     }
     sendJson(res, 200, { ok: true, ...info });
+    return true;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/amrtf/check') {
+    const directUrl = url.searchParams.get('url') || '';
+    let targetUrl = directUrl;
+    if (!targetUrl) {
+      const built = buildAmrtfLessonCue({
+        seriesId: url.searchParams.get('seriesId') || 'ggl',
+        lessonInput: url.searchParams.get('lessonInput') || ''
+      });
+      if (!built.ok) {
+        sendJson(res, 200, { ok: true, status: 'invalid', error: built.error });
+        return true;
+      }
+      targetUrl = built.cue.url;
+    }
+    const check = await defaultPageChecker.checkUrl(targetUrl);
+    sendJson(res, 200, { ok: true, ...check });
     return true;
   }
 

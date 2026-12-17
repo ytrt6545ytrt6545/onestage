@@ -16,16 +16,49 @@ import {
   setForegroundWindow,
   suppressPowerPointPresenterView
 } from './win32.mjs';
+import {
+  handlePptClick,
+  refreshActiveClockMacro,
+  stopDeckMacros
+} from './ppt-hit-macro.mjs';
+import {
+  getSlideTexts as readSlideTexts,
+  setSlideText as writeSlideText,
+  exportDeckThumbnails,
+  openNativeEdit as openDeckNativeEdit
+} from './ppt-slide-tools.mjs';
 
 const MSO_TRUE = -1;
 const MSO_FALSE = 0;
 
-export function createPptDriver({ stageWidth = 1280, stageHeight = 720 } = {}) {
+export function createPptDriver({ stageWidth = 1280, stageHeight = 720, parkBoundsProvider = null, cacheDir = null } = {}) {
   enablePerMonitorDpiV2();
 
   let app = null;
   let restoreRegistry = null;
+  let getParkBounds = typeof parkBoundsProvider === 'function' ? parkBoundsProvider : null;
   const decks = new Map(); // deckKey -> { filePath, pres, ssw, view, hwnd, slideCount }
+
+  function resolveDeckBounds(deckKey) {
+    const offset = deckKey === 'deckB' ? 1 : 0;
+    const provided = getParkBounds?.();
+    if (provided && provided.width > 0 && provided.height > 0) {
+      return {
+        x: Math.round(provided.x + offset),
+        y: Math.round(provided.y + offset),
+        width: Math.round(provided.width),
+        height: Math.round(provided.height)
+      };
+    }
+    const baseOffset = deckKey === 'deckB' ? 60 : 30;
+    return { x: baseOffset, y: baseOffset, width: stageWidth, height: stageHeight };
+  }
+
+  function parkDeckWindow(deckKey, hwnd) {
+    if (!hwnd || !isWindow(hwnd)) return;
+    const rect = resolveDeckBounds(deckKey);
+    positionSlideShowWindow(hwnd, { ...rect, bottom: true });
+  }
 
   function ensureApp() {
     if (app && !app.released) return app;
@@ -36,6 +69,9 @@ export function createPptDriver({ stageWidth = 1280, stageHeight = 720 } = {}) {
     } catch {
       // Ignore if restricted
     }
+    try {
+      app.set('AutomationSecurity', 1); // msoAutomationSecurityLow = 1 (允許 .pptm 時間計算／倒數巨集)
+    } catch {}
     return app;
   }
 
@@ -76,6 +112,9 @@ export function createPptDriver({ stageWidth = 1280, stageHeight = 720 } = {}) {
     const prev = decks.get(deckKey);
     if (!prev) return;
     decks.delete(deckKey);
+    try {
+      stopDeckMacros(app, prev);
+    } catch {}
     try {
       prev.view?.call('Exit');
     } catch {}
@@ -145,6 +184,9 @@ export function createPptDriver({ stageWidth = 1280, stageHeight = 720 } = {}) {
     }
 
     const view = ssw.get('View');
+    try {
+      view.set('PointerType', 3); // ppSlideShowPointerAlwaysHidden = 3 (永久隱藏簡報內滑鼠游標)
+    } catch {}
     const baseName = path.basename(filePath, path.extname(filePath));
     let hwnd = 0;
     const afterWindows = listSlideShowWindows();
@@ -152,15 +194,8 @@ export function createPptDriver({ stageWidth = 1280, stageHeight = 720 } = {}) {
     const titleMatched = afterWindows.find((w) => w.title.includes(baseName));
     hwnd = (newlySpawned || titleMatched || afterWindows[0] || { hwnd: 0 }).hwnd;
 
-    // 停泊於桌面底層 (HWND_BOTTOM, SWP_NOACTIVATE)：不搶焦點、不遮擋舞台，且讓 Windows WGC 保持 60fps 滿幀合成
-    const offset = deckKey === 'deckB' ? 60 : 30;
-    positionSlideShowWindow(hwnd, {
-      x: offset,
-      y: offset,
-      width: stageWidth,
-      height: stageHeight,
-      bottom: true
-    });
+    // 停泊於桌面底層 (HWND_BOTTOM, SWP_NOACTIVATE)：躲在主控台正後方且讓 Windows WGC 保持 60fps 滿幀合成
+    parkDeckWindow(deckKey, hwnd);
     if (prevFg && prevFg !== hwnd) {
       setForegroundWindow(prevFg);
     }
@@ -171,7 +206,7 @@ export function createPptDriver({ stageWidth = 1280, stageHeight = 720 } = {}) {
       } catch {}
     }
 
-    const entry = { deckKey, filePath, pres, ssw, view, hwnd, slideCount };
+    const entry = { deckKey, filePath, pres, ssw, view, hwnd, slideCount, macroActive: false };
     decks.set(deckKey, entry);
     return readDeckProgress(entry);
   }
@@ -198,13 +233,10 @@ export function createPptDriver({ stageWidth = 1280, stageHeight = 720 } = {}) {
         entry.view.call('Next');
       }
     }
-    positionSlideShowWindow(entry.hwnd, {
-      x: deckKey === 'deckB' ? 60 : 30,
-      y: deckKey === 'deckB' ? 60 : 30,
-      width: stageWidth,
-      height: stageHeight,
-      bottom: true
-    });
+    if (entry.macroActive) {
+      refreshActiveClockMacro(app, entry);
+    }
+    parkDeckWindow(entry.deckKey, entry.hwnd);
     if (prevFg && prevFg !== entry.hwnd) {
       setForegroundWindow(prevFg);
     }
@@ -224,17 +256,77 @@ export function createPptDriver({ stageWidth = 1280, stageHeight = 720 } = {}) {
       pulseWindowForAnimation(entry.hwnd);
     }
     entry.view.call('GotoSlide', target, MSO_TRUE);
-    positionSlideShowWindow(entry.hwnd, {
-      x: deckKey === 'deckB' ? 60 : 30,
-      y: deckKey === 'deckB' ? 60 : 30,
-      width: stageWidth,
-      height: stageHeight,
-      bottom: true
-    });
+    if (entry.macroActive) {
+      refreshActiveClockMacro(app, entry);
+    }
+    parkDeckWindow(entry.deckKey, entry.hwnd);
     if (prevFg && prevFg !== entry.hwnd) {
       setForegroundWindow(prevFg);
     }
     return readDeckProgress(entry);
+  }
+
+  function clickAt(deckKey, normX, normY) {
+    const entry = decks.get(deckKey);
+    if (!entry || !isWindow(entry.hwnd)) {
+      throw new Error(`Deck "${deckKey}" is not active`);
+    }
+    const prevFg = getForegroundWindow();
+    const before = readDeckProgress(entry);
+    const hitRes = handlePptClick({ app: ensureApp(), entry, normX, normY, curSlide: before.slideIndex });
+    parkDeckWindow(deckKey, entry.hwnd);
+    if (prevFg && prevFg !== entry.hwnd) {
+      setForegroundWindow(prevFg);
+    }
+    return {
+      ...readDeckProgress(entry),
+      hit: Boolean(hitRes.hit),
+      kind: hitRes.kind || 'blank',
+      macroName: hitRes.macroName || '',
+      macroActive: Boolean(entry.macroActive)
+    };
+  }
+
+  function getSlideTexts(deckKey, slideNumber) {
+    const entry = decks.get(deckKey);
+    if (!entry || !isWindow(entry.hwnd)) {
+      throw new Error(`Deck "${deckKey}" is not active`);
+    }
+    const cur = slideNumber || readDeckProgress(entry).slideIndex;
+    return readSlideTexts(entry, cur);
+  }
+
+  function setSlideText(deckKey, slideNumber, shapeIndex, text) {
+    const entry = decks.get(deckKey);
+    if (!entry || !isWindow(entry.hwnd)) {
+      throw new Error(`Deck "${deckKey}" is not active`);
+    }
+    const prevFg = getForegroundWindow();
+    const cur = slideNumber || readDeckProgress(entry).slideIndex;
+    const out = writeSlideText(entry, cur, shapeIndex, text, { cacheRoot: cacheDir });
+    parkDeckWindow(deckKey, entry.hwnd);
+    if (prevFg && prevFg !== entry.hwnd) {
+      setForegroundWindow(prevFg);
+    }
+    return out;
+  }
+
+  function getThumbnails(deckKey, { force = false } = {}) {
+    const entry = decks.get(deckKey);
+    if (!entry || !isWindow(entry.hwnd)) {
+      throw new Error(`Deck "${deckKey}" is not active`);
+    }
+    if (!cacheDir) return { slideCount: entry.slideCount, thumbs: [] };
+    return exportDeckThumbnails(entry, cacheDir, { force });
+  }
+
+  function openNativeEdit(deckKey, slideNumber) {
+    const entry = decks.get(deckKey);
+    if (!entry || !isWindow(entry.hwnd)) {
+      throw new Error(`Deck "${deckKey}" is not active`);
+    }
+    const cur = slideNumber || readDeckProgress(entry).slideIndex;
+    return openDeckNativeEdit(ensureApp(), entry, cur);
   }
 
   function getDeckInfo(deckKey) {
@@ -268,12 +360,30 @@ export function createPptDriver({ stageWidth = 1280, stageHeight = 720 } = {}) {
     }
   }
 
+  function setParkBoundsProvider(fn) {
+    getParkBounds = typeof fn === 'function' ? fn : null;
+    repositionAllDecks();
+  }
+
+  function repositionAllDecks() {
+    for (const [deckKey, entry] of decks.entries()) {
+      parkDeckWindow(deckKey, entry.hwnd);
+    }
+  }
+
   return {
     openDeck,
     closeDeck,
     step,
     gotoSlide,
+    clickAt,
+    getSlideTexts,
+    setSlideText,
+    getThumbnails,
+    openNativeEdit,
     getDeckInfo,
+    setParkBoundsProvider,
+    repositionAllDecks,
     shutdown
   };
 }

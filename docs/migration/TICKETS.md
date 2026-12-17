@@ -1,0 +1,142 @@
+# OneStage（壹舞台）舊專案無損移植斷點接力工單總表 (Migration Tickets)
+
+> **跨 AI 接力執行指令（直接複製貼給任何 AI 即可無縫接棒）：**  
+> `請先完整閱讀 d:\AI-made\projects\onestage\docs\migration\MIGRATION_PLAYBOOK.md 與 d:\AI-made\projects\onestage\docs\migration\TICKETS.md，找到第一張狀態為 [ ] 待執行 的工單，嚴格對照舊專案原碼行號與該類別真機驗收標準執行，完成後同步更新 FEATURES.md、TICKETS.md 並建立獨立 Git Commit。`
+
+---
+
+## 📊 工單總覽與進度追蹤表
+
+| 工單 ID | 狀態 | 驗收類別 | 標題與核心目標 | 前置依賴 | 預估步數 |
+| :--- | :---: | :---: | :--- | :---: | :---: |
+| **`T-01`** | `[ ] 待執行` | 架構地基 | **中樞 5 檔領域切片（Domain Slice）註冊制解壓（壓回 `< 250` 行）** | 無 | 10~14 步 |
+| **`T-02`** | `[ ] 待執行` | 類別 A | **卡匣 1A：大慈恩 12 系列常駐單例卡匣化（支援 `3.0` 字級）＋ 真機閉環驗收** | `T-01` | 12~16 步 |
+| **`T-03`** | `[ ] 待執行` | 類別 A | **卡匣 1B：廣論查播／智慧網址／YouTube 純淨卡匣收斂 ＋ 真機閉環驗收** | `T-01` | 10~14 步 |
+| **`T-04`** | `[ ] 待執行` | 類別 B | **卡匣 2：字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植** | `T-01` | 10~15 步 |
+| **`T-05`** | `[ ] 待執行` | 類別 B | **卡匣 3：DSK 自訂背景圖／字型資產管理（`overlay-user-assets`）1:1 移植** | `T-01` | 10~15 步 |
+| **`T-06`** | `[ ] 待執行` | 類別 C | **卡匣 4：虛擬螢幕與顯示拓撲管理（`virtual-display`）零腳本原生移植** | `T-01` | 12~16 步 |
+| **`T-07`** | `[ ] 待執行` | 類別 D | **卡匣 5：自動更新與使用者資料白名單保護（`updater`）1:1 移植** | `T-01` | 10~14 步 |
+
+---
+
+## 📋 各工單詳細施工規格與舊版原碼行號索引
+
+---
+
+### 🎫 `T-01`：中樞 5 檔領域切片（Domain Slice）註冊制解壓
+- **狀態**：`[ ] 待執行`
+- **目標**：解除目前 5 個中樞檔案頂在 382~394 行天花板的結構瓶頸（純結構重構，100% 零行為變更），讓後續 `T-02 ~ T-07` 新增卡匣與指令時只需新增獨立 Slice 檔，不再擠壓主幹。
+- **需解壓之 5 個臨界檔案**：
+  1. `src/core/command-schema.mjs`（現 394 行 ➔ 目標 `< 220` 行）：建立領域 Schema 聚合器，將 `ppt`、`doc`、`shotbox/library`、`dsk`、`study`、`voice`、`layout` 各領域指令規格拆至 `src/slices/<domain>/schema.mjs`（或整理的 `src/core/schemas/*.mjs`，注意同步確認 `ai-control-server.mjs` 的 `CORE_WHITELIST` 遞迴白名單能正常放行前端匯入的 `/core/*.mjs`）。
+  2. `src/core/stage-store.mjs`（現 391 行 ➔ 目標 `< 230` 行）與 `src/core/stage-store-handlers.mjs`（現 388 行 ➔ 目標 `< 230` 行）：改為按指令名稱查表派發至各領域 `handlers.mjs`。
+  3. `src/electron/main.mjs`（現 392 行 ➔ 目標 `< 240` 行）：將 `onEffect` 內龐大的 `if (eff.type === ...)` 分派抽離至 `src/electron/effect-router.mjs` 及各領域 effect handlers。
+  4. `src/ai/ai-control-server.mjs`（現 382 行 ➔ 目標 `< 240` 行）：將靜態檔案白名單與輔助路由抽離為獨立模組。
+- **驗收條件（DoD）**：
+  - 上述 5 個中樞檔全部 `< 250` 行，全專案所有檔案通過 `test/core-and-guard.test.mjs`（含防壓縮單行護欄）。
+  - `GET /api/ai/schema` 回傳的指令集與重構前 **100% 一致（差集為 0）**。
+  - 既有測試全數 Exit Code 0，完成後獨立 Git Commit。
+
+---
+
+### 🎫 `T-02`：卡匣 1A — 大慈恩 12 系列常駐單例卡匣化 ＋ 真機閉環驗收
+- **狀態**：`[ ] 待執行`
+- **前置依賴**：`T-01`
+- **權威規格書**：**必讀 `docs/migration/specs/study-amrtf-lamrim-parity.md`（第一～三節）**
+- **舊專案原碼對照行號**：
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\amrtf-native-controller.mjs`：`L81–L215`（初始狀態與純淨 YouTube CSS）、`L868–L1210`（Alert 攔截、Resizer 鎖死、`bindAudio`、原生控制同步）、`L1325–L1520`（25+ 容器滿寬 CSS 與色票）、`L2190–L2350`（音訊／區間控制）。
+  - `d:\AI-made\projects\amrtf-desk\dist\AMRTF-Desk-Portable\src\injected\amrtf-runtime.js`：`L13–L120`、`L520–L580`；以及 `src\desk\desk.js` `L146–L215`（A-B 起訖雙向互鎖）。
+- **施工重點**：
+  1. 廢除 `src/electron/amrtf-scripts-builder.mjs` 的大字串重複注入模式，改建 `src/cartridges/amrtf/`（拆分為 `amrtf-clean-style.mjs`、`amrtf-scroll-lrc.mjs`、`amrtf-interval.mjs`、`amrtf-runtime-entry.mjs`，每檔 `< 220` 行）。
+  2. `dom-ready` 僅初始化一次 `window.__OS_AMRTF__` 常駐單例；調字級（`0.7 ~ 3.0`，預設 `1.2`）、切原站色票（`#f4efe5` / `#2d2a25` / `#ffffff`，保留 `.scripture-*` 四色經文與 `.lrc-highlight`）、控區間與循環（`start / stop / set_loop`）皆透過單例方法呼叫。
+  3. 徹底落實規格書第三節「6 大狀態轉移矩陣」（特別是：**區間播放 ➔ 暫停 ➔ 續播 字幕高亮與捲動必須持續前進不卡死**、**跨越 `endSec - 0.25s` 循環 `650ms` 防抖跳回起點不誤殺計時器**）。
+- **驗收條件（類別 A 真機閉環）**：
+  - 新增自動化卡匣測試，並由 AI 親自啟動 OneStage 真機透過 `127.0.0.1:8892` 載入真實講次（如《廣海明月》0570 / 0573），實測「載入 ➔ 三色票切換 ➔ 字級放大至 `3.0` ➔ 區間循環起播 ➔ 中途暫停再續播 ➔ 跨越終點自動跳回起點 ➔ CUT 切走停音」，以 `read_file` 檢視舞台截圖與狀態秒數差分全過，更新 `FEATURES.md` 後獨立 Commit。
+
+---
+
+### 🎫 `T-03`：卡匣 1B — 廣論查播／智慧網址／YouTube 純淨卡匣收斂 ＋ 真機驗收
+- **狀態**：`[ ] 待執行`
+- **前置依賴**：`T-01`
+- **權威規格書**：**必讀 `docs/migration/specs/study-amrtf-lamrim-parity.md`（第四節 `L-01 ~ L-06`）**
+- **舊專案原碼對照行號**：
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\lamrim-query-bridge.mjs`：`L14–L488`（7 大課程查播 DOM 自動化、原文多候選頁碼配對、音檔跨檔起訖）。
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\web-stage-controller.mjs`：`L560–L760`（同頁 `#hash` 換段重載、PVW 預熱靜音防偷播 Warm Guard、`lamrimlink` / `edition-player` / `lamrim.xyz` 字級控制）。
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\web-cue-parser.mjs`：`L1–L348`。
+- **施工重點**：
+  1. 將通用網頁與廣論注入腳本收斂至 `src/cartridges/lamrim/` 常駐卡匣，與 `lamrim-query-service.mjs` 完整對齊舊版 `L-01 ~ L-06` 所有邊界。
+  2. 確認 AI 透過 `8892` 可完整執行廣論三模式查播、`WEB_PARSE_ADD`、`WEB_TEXT_SIZE`、`WEB_SET_AUTOPLAY`、`MEDIA_CONTROL`。
+- **驗收條件（類別 A 真機閉環）**：
+  - 真機實測頁行查播、原文多候選查播、`lamrimlink` 字級切換、同頁 `#hash` 換段、PVW 防偷播與 YouTube 純淨去控制列截圖驗證通過，更新 `FEATURES.md` 後獨立 Commit。
+
+---
+
+### 🎫 `T-04`：卡匣 2 — 字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植
+- **狀態**：`[ ] 待執行`
+- **前置依賴**：`T-01`
+- **舊專案原碼對照行號**：
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\text-deck-logic.mjs`（共 409 行）：
+    - `L9–L62`：`TEXT_THEMES` 多款主題色票與 `DEFAULT_TEXT_DECK_CONFIG`（字級、行高、對齊、邊距、背景）。
+    - `L74–L124`：`splitTextIntoSentences`（按標點／換行斷句）與 `chunkSubtitle`（短句切分）。
+    - `L125–L236`：`charWidthFactor`、`estimateWrappedLineCount`、`paginateTextDeck`（1920×1080 智慧自動分頁演算法，防止長文字卡爆出畫面外）。
+    - `L237–L399`：`parseSrtOrLrc`（匯入 `.srt / .lrc` 時間軸字幕檔）、`findSentenceIndexByTime`、`normalizeTextDeckPayload`。
+- **施工重點**：
+  1. 按職責拆分為 2 個 0-DOM 核心檔（如 `src/core/text-deck-style.mjs` 與 `src/core/text-deck-paginator.mjs`，每檔 `< 230` 行），1:1 保留舊版分頁與斷句演算法。
+  2. 建立 `text` 領域 Slice 指令（支援新增／編輯多頁字卡、匯入 `.srt/.lrc`、切換主題／字級／對齊、上／下一頁切換與預設樣式保存），並於舞台層（`public/stage.js`）與 PVW/PGM 預覽同源等比渲染。
+  3. 主控台提供直覺簡潔的字卡建立／翻頁與樣式調整介面，同時 100% 暴露於 AI `CommandBus`。
+- **驗收條件（類別 B 真機閉環）**：
+  - 0-DOM 單元測試覆蓋長文自動分頁、SRT/LRC 解析與上下頁邊界；
+  - 真機載入多頁長文字卡並 `CUT` 上舞台，翻頁並擷取舞台截圖以 `read_file` 親眼確認主題配色、大字排版置中、無文字裁切溢位，同步更新 `FEATURES.md` 後獨立 Commit。
+
+---
+
+### 🎫 `T-05`：卡匣 3 — DSK 自訂背景圖／字型資產管理（`overlay-user-assets`）1:1 移植
+- **狀態**：`[ ] 待執行`
+- **前置依賴**：`T-01`
+- **舊專案原碼對照行號**：
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\overlay-user-assets.mjs`（共 163 行）：
+    - `L16–L62`：`FALLBACK_CATALOG`、`parseFontNames`（原生解析 `.ttf / .otf` binary name table，零外部重依賴）、`listInstalledFonts`。
+    - `L64–L163`：`createOverlayUserAssets`（自訂圖片背景匯入隔離儲存、自訂本地字型與 Google WebFont 下載快取、資產目錄列舉與刪除）。
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\font-installer.mjs`（`L1–L62`，參考字型載入防呆，**注意禁引入 `.ps1/.bat`**，Web 舞台渲染直接透過 `@font-face` / `FontFace` API 動態掛載本地字型檔即可跨視窗即時生效！）。
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\overlay-logic.mjs`（參考自訂背景圖透明度、圓角與遮罩合成參數）。
+- **施工重點**：
+  1. 建立 `src/cartridges/dsk-assets/` 封裝自訂背景圖與自訂字型的隔離複製持久化（存於 `data/dsk-assets/`）。
+  2. 擴充 `dsk` Slice 指令（匯入背景圖、匯入／啟用字型、刪除自訂資產、套用至時鐘／倒數／字卡並支援存入 4 格最愛收藏），確保 AI 可查詢已安裝自訂資產清單並直接套用。
+- **驗收條件（類別 B 真機閉環）**：
+  - 單元測試覆蓋 TTF 字型名稱解析、圖片隔離複製與重啟持久化還原；
+  - 真機匯入一張測試背景圖套用至 DSK 匾額／倒數，擷取舞台截圖 `read_file` 確認背景圖真實渲染（`naturalWidth > 0`），同步更新 `FEATURES.md` 後獨立 Commit。
+
+---
+
+### 🎫 `T-06`：卡匣 4 — 虛擬螢幕與顯示拓撲管理（`virtual-display`）零腳本原生移植
+- **狀態**：`[ ] 待執行`
+- **前置依賴**：`T-01`
+- **⚠️ 最高防毒紅線**：舊版 `virtual-display-manager.mjs` L139 曾使用 `_runPowerShellBase64` 執行腳本；**OneStage 嚴格禁止任何 `.ps1 / .bat / .vbs / .cmd` 或動態呼叫 `powershell.exe`（防防毒軟體誤殺導播機）**！所有顯示器列舉必須走 Electron `screen.getAllDisplays()` ＋ `src/native/win32.mjs`（Koffi `EnumDisplayDevicesW` / `QueryDisplayConfig`），驅動啟停若需系統工具僅能以 `child_process.execFile` 直接呼叫 Windows 原生 `pnputil.exe`（並在無管理員權限／未裝驅動時安全優雅降級）。
+- **舊專案原碼對照行號**：
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\virtual-display-logic.mjs`（共 380 行，**純 0-DOM 邏輯可 1:1 搬移**）：
+    - `L34–L185`：`isVirtualMonitorIdentifier`（識別 IddSampleDriver / Virtual Display / Amyuni / Parsec 等虛擬螢幕硬體 ID）、`computeDiagonalSafePosition`、`computeSingleScreenPipBounds`、`resolveEffectiveStageScreen`。
+    - `L186–L380`：`classifyDisplayTopology`（識別實體雙螢幕／虛擬雙螢幕／單螢幕 PiP）、`buildVirtualDisplayUiModel`。
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\virtual-display-manager.mjs`（`L19–L323`，僅取其佇列鎖 `_enqueue`、狀態查詢與關閉時自動還原 `shutdownRestoreIfNeeded` 生命週期設計，底層改寫為零 PowerShell 原生實作）。
+- **施工重點**：
+  1. 1:1 移植 `src/core/virtual-display-logic.mjs`，並於 `src/cartridges/display/` 實作零 PowerShell 原生探測與管理卡匣，與 `window-coordinator.mjs` 整合。
+  2. 暴露顯示拓撲狀態於 `StageStore.displayTopology` 及 `CommandBus`（查詢拓撲、切換目標輸出螢幕、啟停虛擬副螢幕），主控台頂部或設定區提供清晰狀態燈號與切換控制。
+- **驗收條件（類別 C 真機閉環）**：
+  - `test/core-and-guard.test.mjs` 確認 0 `.ps1/.bat` 且不含 `powershell` 呼叫；
+  - 單元測試 100% 覆蓋三種螢幕拓撲推導與對角安全區計算；
+  - 真機啟動驗證 `displayTopology` 正確識別當前螢幕環境，且在無管理員權限／無驅動時點擊切換回傳友善提示、0 崩潰，更新 `FEATURES.md` 後獨立 Commit。
+
+---
+
+### 🎫 `T-07`：卡匣 5 — 自動更新與使用者資料白名單保護（`updater`）1:1 移植
+- **狀態**：`[ ] 待執行`
+- **前置依賴**：`T-01`
+- **舊專案原碼對照行號**：
+  - `d:\AI-made\projects\ppt-stage-deck\src\core\updater.mjs`（共 358 行）：
+    - `L17–L30`：`compareSemver`（語意版本號比對）。
+    - `L47–L165`：`getCurrentVersion`、`checkUpdate`（GitHub Release API / 更新端點查詢、超時防呆與快取）。
+    - `L166–L358`：`performUpdate`、`shouldCopyInZip`（**關鍵護欄：更新覆蓋時絕對保護使用者 `data/`、`.env`、`logs/` 不被洗掉！**）、Git 與 ZIP 雙軌更新策略（注意：任何壓縮解壓必須使用純 Node.js Buffer/zlib 或原生模組，**嚴禁呼叫 `powershell Expand-Archive`**！）。
+- **施工重點**：
+  1. 將純邏輯（`compareSemver`、`shouldCopyInZip`、Release JSON 解析）抽至 `src/core/updater-logic.mjs`，IO 下載與純 Node.js ZIP 解壓覆蓋封裝於 `src/cartridges/updater/`（指向 OneStage 儲存庫設定並支援自訂 endpoint 注入供測試與企業內網使用）。
+  2. 接入 `updater` Slice（`UPDATER_CHECK`、`UPDATER_APPLY`），將目前版本、是否有新版、更新進度與錯誤訊息同步至 `StageStore.updater`，主控台提供不干擾現場播出的低調版本檢查／更新入口（演出中 `pgm.type !== 'idle'` 時防誤觸重啟保護！）。
+- **驗收條件（類別 D 真機閉環）**：
+  - 本地啟動臨時 HTTP 更新伺服器 Fixture，完整實測：`checkUpdate` 發現新版 ➔ 下載測試更新 ZIP ➔ 驗證 `data/` 使用者素材庫檔案 100% 完好未被覆蓋 ➔ 斷網／500／超時靜默降級 0 報錯不卡啟動；
+  - 更新 `FEATURES.md` 後獨立 Commit。

@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateCommand, getAiCapabilitySchema } from '../src/core/command-schema.mjs';
+import { createAmrtfPageChecker } from '../src/core/amrtf-page-check.mjs';
 import { createStageStore } from '../src/core/stage-store.mjs';
 import { createBlackboxRing } from '../src/core/blackbox-ring.mjs';
 import { createLibraryStore } from '../src/core/library-store.mjs';
@@ -83,6 +84,50 @@ describe('🛡️ 架構靜態防禦硬鎖 (Anti-Bloat & Anti-Trojan Guardrails)
       const src = fs.readFileSync(file, 'utf8');
       const rel = path.relative(ROOT, file);
       assert.equal(domRegex.test(src), false, `${rel} 違反 0-DOM 物理解耦鐵律`);
+    }
+  });
+
+  test('防壓縮單行作弊與防 PowerShell 子進程回歸硬鎖（禁止擠單行欺騙 400 行上限）', () => {
+    const jsFiles = [...walkFiles(path.join(ROOT, 'src')), ...walkFiles(path.join(ROOT, 'public'))]
+      .filter((f) => /\.(mjs|cjs|js)$/i.test(f));
+    const psSpawnRegex = /(?:(?:spawn|exec|execFile|spawnSync|execSync|execFileSync)\s*\(\s*['"`](?:powershell|pwsh)|_runPowerShellBase64|Expand-Archive)/i;
+
+    for (const file of jsFiles) {
+      const rel = path.relative(ROOT, file);
+      const raw = fs.readFileSync(file, 'utf8');
+      const lines = raw.split(/\r?\n/);
+      let denseLineCount = 0;
+      lines.forEach((ln, idx) => {
+        const t = ln.trim();
+        if (!t || t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+        assert.equal(psSpawnRegex.test(t), false, `${rel}:${idx + 1} 嚴禁呼叫 PowerShell 子進程（防毒零腳本鐵律）`);
+        if (t.includes('!important') || t.startsWith('<')) return;
+        const withoutFor = t.replace(/for\s*\([^)]*\)/g, 'for()');
+        const semis = (withoutFor.match(/;/g) || []).length;
+        assert.ok(semis <= 5, `${rel}:${idx + 1} 單行塞入 ${semis} 個分號語句，嚴禁壓縮單行規避 400 行硬鎖，請正當拆分模組`);
+        if (semis >= 3) denseLineCount += 1;
+      });
+      assert.ok(denseLineCount <= 12, `${rel} 含有 ${denseLineCount} 行多語句密集單行（上限 12），疑似壓縮行數規避拆檔`);
+    }
+
+    for (const sub of ['cartridges', 'slices']) {
+      const dir = path.join(ROOT, 'src', sub);
+      if (!fs.existsSync(dir)) continue;
+      for (const file of walkFiles(dir)) {
+        const rel = path.relative(ROOT, file);
+        const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+        assert.ok(lines.length <= 320, `新移植模組 ${rel} 達 ${lines.length} 行，必須 <= 320 行以保留安全緩衝`);
+      }
+    }
+
+    for (const docRel of [
+      'FEATURES.md',
+      'docs/migration/MIGRATION_PLAYBOOK.md',
+      'docs/migration/TICKETS.md',
+      'docs/migration/specs/study-amrtf-lamrim-parity.md'
+    ]) {
+      const full = path.join(ROOT, docRel);
+      assert.ok(fs.existsSync(full) && fs.statSync(full).size > 200, `缺少必要移植規範或功能表檔案: ${docRel}`);
     }
   });
 });
@@ -255,7 +300,12 @@ describe('📄 0-DOM 文件分段縮放與 6-Pad Shotbox 單元測試', () => {
       const store = createStageStore({
         onEffect: async (eff) => {
           if (eff.type === 'LIBRARY_PERSIST_ADD') return libStore.addItem(eff.item);
+          if (eff.type === 'LIBRARY_PERSIST_RENAME') return libStore.renameItem(eff.libraryId, eff.title);
           if (eff.type === 'LIBRARY_PERSIST_REMOVE') return libStore.removeItem(eff.libraryId);
+          if (eff.type === 'RUNDOWN_PERSIST') {
+            libStore.saveRundown(eff.rundown);
+            return null;
+          }
           if (eff.type === 'SHOTBOX_PERSIST') {
             libStore.saveShotbox(eff.shotbox);
             return null;
@@ -308,6 +358,184 @@ describe('📄 0-DOM 文件分段縮放與 6-Pad Shotbox 單元測試', () => {
       // 移除素材自動清理失效 Shotbox 綁定
       await store.dispatch({ cmd: 'LIBRARY_REMOVE', libraryId: 'img-1' });
       assert.equal(store.getState().shotbox.pads[1], null);
+
+      // 流程項目直接放入「常用」格、支援直接覆蓋、重開持久化且不受移除素材庫影響
+      const addCue1 = await store.dispatch({ cmd: 'RUNDOWN_ADD', type: 'text', title: '開場公告', source: '歡迎蒞臨' });
+      const addCue2 = await store.dispatch({ cmd: 'RUNDOWN_ADD', type: 'text', title: '中場休息', source: '休息 10 分鐘' });
+      const cue1Id = addCue1.result.cue.id;
+      const cue2Id = addCue2.result.cue.id;
+      await store.dispatch({ cmd: 'SHOTBOX_ASSIGN', padId: 3, cueId: cue1Id });
+      assert.equal(store.getState().shotbox.pads[3].item.title, '開場公告');
+
+      // 直接覆蓋常用格 3
+      await store.dispatch({ cmd: 'SHOTBOX_ASSIGN', padId: 3, cueId: cue2Id });
+      assert.equal(store.getState().shotbox.pads[3].item.title, '中場休息');
+
+      // 持久化重載後仍保留流程常用項目
+      const reloadedCueFav = createLibraryStore({ dataDir: tmpData }).loadAll();
+      assert.equal(reloadedCueFav.shotbox.pads[3].item.title, '中場休息');
+
+      // 觸發流程常用格 3 -> 直上 PGM
+      await store.dispatch({ cmd: 'SHOTBOX_TRIGGER', padId: 3 });
+      assert.equal(store.getState().pgm.title, '中場休息');
+
+      // 三處改名驗證（僅改顯示名稱，100% 不動硬碟原始檔名與 source）
+      const audBefore = store.getState().library.find((it) => it.id === 'aud-1');
+      await store.dispatch({ cmd: 'LIBRARY_RENAME', libraryId: 'aud-1', title: '靜心佛號（已改名）' });
+      const audAfter = store.getState().library.find((it) => it.id === 'aud-1');
+      assert.equal(audAfter.title, '靜心佛號（已改名）');
+      assert.equal(audAfter.source, audBefore.source);
+      assert.equal(audAfter.fileName, audBefore.fileName);
+      assert.equal(fs.existsSync(audAfter.storedFile), true);
+      assert.equal(createLibraryStore({ dataDir: tmpData }).loadAll().items.find((it) => it.id === 'aud-1').title, '靜心佛號（已改名）');
+
+      await store.dispatch({ cmd: 'RUNDOWN_RENAME', cueId: cue2Id, title: '課間休息公告' });
+      const renamedCue = store.getState().rundown.find((c) => c.id === cue2Id);
+      assert.equal(renamedCue.title, '課間休息公告');
+      assert.equal(renamedCue.source, '休息 10 分鐘');
+      assert.equal(createLibraryStore({ dataDir: tmpData }).loadRundown().find((c) => c.id === cue2Id).title, '課間休息公告');
+
+      await store.dispatch({ cmd: 'SHOTBOX_RENAME', padId: 2, customLabel: '佛號' });
+      assert.equal(store.getState().shotbox.pads[2].customLabel, '佛號');
+      assert.equal(createLibraryStore({ dataDir: tmpData }).loadAll().shotbox.pads[2].customLabel, '佛號');
+      await store.dispatch({ cmd: 'SHOTBOX_RENAME', padId: 2, customLabel: '' });
+      assert.equal(store.getState().shotbox.pads[2].customLabel, '');
+
+      // 清空常用格 3（模擬右鍵或按 × 移除）
+      await store.dispatch({ cmd: 'SHOTBOX_ASSIGN', padId: 3, libraryId: '' });
+      assert.equal(store.getState().shotbox.pads[3], null);
+
+      // UI 合約：標題為「常用」、移除「綁 Pad」下拉、保留右鍵/×移除、三處改名鈕與雙向拖放
+      const htmlSrc = fs.readFileSync(path.join(ROOT, 'public', 'console.html'), 'utf8');
+      const sbSrc = fs.readFileSync(path.join(ROOT, 'public', 'console-shotbox.js'), 'utf8');
+      const rdSrc = fs.readFileSync(path.join(ROOT, 'public', 'console-rundown-ui.js'), 'utf8');
+      const scaleSrc = fs.readFileSync(path.join(ROOT, 'public', 'console-ui-scale.js'), 'utf8');
+      const winSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'window-coordinator.mjs'), 'utf8');
+      assert.match(htmlSrc, /<h2>常用<\/h2>/);
+      assert.match(htmlSrc, /id="rename-modal"/);
+      assert.match(htmlSrc, /id="pvw-loading"/);
+      assert.match(htmlSrc, /id="pgm-loading"/);
+      assert.doesNotMatch(sbSrc, /pad-bind-sel|綁 Pad|pad-hotkey/);
+      assert.match(sbSrc, /contextmenu/);
+      assert.match(sbSrc, /pad-clear/);
+      assert.match(sbSrc, /SHOTBOX_RENAME/);
+      assert.match(sbSrc, /LIBRARY_RENAME/);
+      assert.match(rdSrc, /RUNDOWN_RENAME/);
+      assert.match(sbSrc, /application\/x-onestage-cue/);
+      assert.match(sbSrc, /application\/x-onestage-lib/);
+      assert.match(scaleSrc, /0\.684/);
+      assert.match(scaleSrc, /0\.765/);
+      assert.match(scaleSrc, /is-compact-win/);
+      assert.match(scaleSrc, /createLoadingFeedback/);
+      assert.match(scaleSrc, /renderAiFeatureCatalog/);
+      assert.equal(fs.existsSync(path.join(ROOT, 'FEATURES.md')), true);
+      assert.match(winSrc, /resizable:\s*true/);
+      assert.match(winSrc, /minWidth:\s*380/);
+      assert.match(winSrc, /openPopout/);
+      assert.match(winSrc, /setPopoutPin/);
+      const dockSrc = fs.readFileSync(path.join(ROOT, 'public', 'console-layout-dock.js'), 'utf8');
+      const preloadSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'preload.cjs'), 'utf8');
+      assert.match(dockSrc, /is-popout-mode/);
+      assert.match(dockSrc, /PANEL_POPOUT/);
+      assert.match(preloadSrc, /onestage:popout-open/);
+      assert.match(preloadSrc, /onestage:popout-pin/);
+
+      // AI 同源控制與感知 4 大區彈出視窗與置頂 (state.popouts + PANEL_POPOUT)
+      assert.ok(getAiCapabilitySchema().commands.PANEL_POPOUT);
+      assert.equal(store.getState().popouts.rundown.open, false);
+      const pinFail = await store.dispatch({ cmd: 'PANEL_POPOUT', action: 'pin', panelId: 'rundown' });
+      assert.equal(pinFail.ok, false);
+      assert.equal(pinFail.code, 'PANEL_NOT_POPPED');
+      const popOpen = await store.dispatch({ cmd: 'PANEL_POPOUT', action: 'open', panelId: 'rundown' });
+      assert.equal(popOpen.ok, true);
+      assert.equal(store.getState().popouts.rundown.open, true);
+      assert.equal(store.getState().popouts.rundown.pinned, false);
+      await store.dispatch({ cmd: 'PANEL_POPOUT', action: 'pin', panelId: 'rundown' });
+      assert.equal(store.getState().popouts.rundown.pinned, true);
+      await store.dispatch({ cmd: 'PANEL_POPOUT', action: 'closeAll' });
+      assert.equal(store.getState().popouts.rundown.open, false);
+      assert.equal(store.getState().popouts.rundown.pinned, false);
+
+      // Step 1：大慈恩閱讀偏好、純音檔保護預設、廣論字級、CUT自播與雙引擎播控指令同源驗證
+      assert.ok(getAiCapabilitySchema().commands.AMRTF_SET_PREFS);
+      assert.ok(getAiCapabilitySchema().commands.AMRTF_SAVE_DEFAULT);
+      assert.ok(getAiCapabilitySchema().commands.WEB_TEXT_SIZE);
+      assert.ok(getAiCapabilitySchema().commands.WEB_SET_AUTOPLAY);
+      await store.dispatch({ cmd: 'AMRTF_ADD', seriesId: 'sam', lessonInput: '0100', slot: 'pvw' });
+      const prefRes = await store.dispatch({ cmd: 'AMRTF_SET_PREFS', slot: 'pvw', theme: 'dark', fontDelta: 0.2, scrollMode: 1, showVideoFrame: true, playbackRate: 1.25 });
+      assert.equal(prefRes.ok, true);
+      assert.equal(store.getState().pvw.meta.amrtfPrefs.theme, 'dark');
+      assert.equal(store.getState().pvw.meta.amrtfPrefs.fontScale, 1.4);
+      assert.equal(store.getState().pvw.meta.amrtfPrefs.showVideoFrame, true);
+      await store.dispatch({ cmd: 'AMRTF_SAVE_DEFAULT', slot: 'pvw' });
+      assert.equal(store.getState().studyPrefs.amrtfDefaultStyle.showVideoFrame, true);
+      // 純音檔講次按設為預設時，不覆蓋既有 YouTube 的 showVideoFrame
+      await store.dispatch({ cmd: 'AMRTF_ADD', seriesId: 'ggl', lessonInput: '0566', slot: 'pvw' });
+      await store.dispatch({ cmd: 'AMRTF_SET_PREFS', slot: 'pvw', theme: 'warm', showVideoFrame: false });
+      await store.dispatch({ cmd: 'AMRTF_SAVE_DEFAULT', slot: 'pvw' });
+      assert.equal(store.getState().studyPrefs.amrtfDefaultStyle.theme, 'warm');
+      assert.equal(store.getState().studyPrefs.amrtfDefaultStyle.showVideoFrame, true);
+      // 廣論字級、CUT自播與 MEDIA_CONTROL seekRelative / setRate
+      const wtRes = await store.dispatch({ cmd: 'WEB_TEXT_SIZE', slot: 'pvw', textSize: 'large' });
+      assert.equal(wtRes.ok, true);
+      assert.equal(store.getState().pvw.meta.webTextPrefs.textSize, 'large');
+      await store.dispatch({ cmd: 'WEB_SET_AUTOPLAY', enabled: true });
+      assert.equal(store.getState().studyPrefs.webAutoPlayOnCut, true);
+      const mcRes = await store.dispatch({ cmd: 'MEDIA_CONTROL', slot: 'pvw', action: 'seekRelative', time: -5 });
+      assert.equal(mcRes.ok, true);
+      const mrRes = await store.dispatch({ cmd: 'MEDIA_CONTROL', slot: 'pvw', action: 'setRate', rate: 1.25 });
+      assert.equal(mrRes.ok, true);
+
+      // Step 2：AMRTF_INTERVAL 黃金段落區間急煞、404 預檢、YouTube 無痕與 reCAPTCHA 封鎖驗證
+      assert.ok(getAiCapabilitySchema().commands.AMRTF_INTERVAL);
+      const badIntv = await store.dispatch({ cmd: 'AMRTF_INTERVAL', slot: 'pvw', action: 'start', startSec: 120, endSec: 60 });
+      assert.equal(badIntv.ok, false);
+      assert.equal(badIntv.code, 'INVALID_INTERVAL');
+      const okIntv = await store.dispatch({ cmd: 'AMRTF_INTERVAL', slot: 'pvw', action: 'start', startSec: 30, endSec: 90 });
+      assert.equal(okIntv.ok, true);
+      assert.equal(store.getState().pvw.meta.interval.active, true);
+      await store.dispatch({ cmd: 'AMRTF_INTERVAL', slot: 'pvw', action: 'stop' });
+      assert.equal(store.getState().pvw.meta.interval.active, false);
+
+      const checker404 = createAmrtfPageChecker({ fetchImpl: async () => ({ status: 404 }) });
+      assert.equal((await checker404.checkUrl('https://www.amrtf.org/zh-hant/clear-moonlight-great-ocean-9999/')).status, 'not_found');
+      const checkerOffline = createAmrtfPageChecker({ fetchImpl: async () => { throw new Error('offline'); } });
+      assert.equal((await checkerOffline.checkUrl('https://www.amrtf.org/zh-hant/clear-moonlight-great-ocean-0566/')).status, 'unknown');
+
+      const sessSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'session-policies.mjs'), 'utf8');
+      const scriptSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'study-scripts-builder.mjs'), 'utf8');
+      const amrtfSrc = fs.readFileSync(path.join(ROOT, 'src', 'electron', 'amrtf-scripts-builder.mjs'), 'utf8');
+      const controlsSrc = fs.readFileSync(path.join(ROOT, 'public', 'console-study-controls.js'), 'utf8');
+      assert.match(sessSrc, /recaptcha/);
+      assert.match(scriptSrc, /stage-deck-yt-pure-style/);
+      assert.match(scriptSrc, /MutationObserver/);
+      assert.match(amrtfSrc, /0\.25/);
+      assert.match(amrtfSrc, /font-size:\s*inherit/);
+      assert.match(amrtfSrc, /#outer-wrap/);
+      assert.match(controlsSrc, /updateIntervalOptionsConstraints/);
+
+      // 永久防呆護欄：所有 public/*.js 引入的 /core/*.mjs (含遞迴依賴) 必須全數列於 CORE_WHITELIST
+      const srvSrc = fs.readFileSync(path.join(ROOT, 'src', 'ai', 'ai-control-server.mjs'), 'utf8');
+      const wlBlock = srvSrc.match(/CORE_WHITELIST\s*=\s*new Set\(\[([\s\S]*?)\]\)/)?.[1] || '';
+      const wl = new Set([...wlBlock.matchAll(/'([^']+\.mjs)'/g)].map((m) => m[1]));
+      const needed = new Set();
+      for (const f of fs.readdirSync(path.join(ROOT, 'public')).filter((x) => x.endsWith('.js'))) {
+        const s = fs.readFileSync(path.join(ROOT, 'public', f), 'utf8');
+        for (const m of s.matchAll(/from\s+['"]\/core\/([^'"]+\.mjs)['"]/g)) needed.add(m[1]);
+      }
+      const queue = [...needed];
+      while (queue.length) {
+        const cur = queue.pop();
+        const fp = path.join(ROOT, 'src', 'core', cur);
+        if (!fs.existsSync(fp)) continue;
+        const cs = fs.readFileSync(fp, 'utf8');
+        for (const m of cs.matchAll(/from\s+['"]\.\/([^'"]+\.mjs)['"]/g)) {
+          if (!needed.has(m[1])) { needed.add(m[1]); queue.push(m[1]); }
+        }
+      }
+      for (const mod of needed) {
+        assert.equal(wl.has(mod), true, `前端引用的 /core/${mod} 漏加於 ai-control-server.mjs CORE_WHITELIST`);
+      }
     } finally {
       fs.rmSync(tmpData, { recursive: true, force: true });
     }

@@ -42,6 +42,23 @@ export function createDefaultShotboxConfig() {
   };
 }
 
+function normalizeInlinePadItem(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const type = typeof raw.type === 'string' ? raw.type.trim() : '';
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  const source = typeof raw.source === 'string' ? raw.source : '';
+  if (!type || !title || !source) return null;
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `fav-${type}-${title.slice(0, 16)}`;
+  return {
+    id,
+    type,
+    title,
+    source,
+    libraryId: typeof raw.libraryId === 'string' && raw.libraryId.trim() ? raw.libraryId.trim() : null,
+    meta: raw.meta && typeof raw.meta === 'object' && !Array.isArray(raw.meta) ? structuredClone(raw.meta) : {}
+  };
+}
+
 export function normalizeShotboxConfig(raw) {
   const base = createDefaultShotboxConfig();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
@@ -54,6 +71,14 @@ export function normalizeShotboxConfig(raw) {
         libraryId: entry.libraryId.trim(),
         customLabel: typeof entry.customLabel === 'string' ? entry.customLabel.trim().slice(0, 40) : ''
       };
+    } else if (entry && typeof entry === 'object' && entry.item) {
+      const cleanItem = normalizeInlinePadItem(entry.item);
+      base.pads[padId] = cleanItem
+        ? {
+            item: cleanItem,
+            customLabel: typeof entry.customLabel === 'string' ? entry.customLabel.trim().slice(0, 40) : ''
+          }
+        : null;
     } else if (typeof entry === 'string' && entry.trim()) {
       base.pads[padId] = { libraryId: entry.trim(), customLabel: '' };
     } else {
@@ -85,8 +110,54 @@ export function assignShotboxPad(config, padId, libraryId, customLabel = '') {
   return next;
 }
 
+export function assignShotboxPadItem(config, padId, item, customLabel = '') {
+  const next = normalizeShotboxConfig(config);
+  const safePad = toSafePadId(padId);
+  if (!safePad) return next;
+  const cleanItem = normalizeInlinePadItem(item);
+  if (!cleanItem) {
+    next.pads[safePad] = null;
+    return next;
+  }
+  next.pads[safePad] = {
+    item: cleanItem,
+    customLabel: typeof customLabel === 'string' ? customLabel.trim().slice(0, 40) : ''
+  };
+  return next;
+}
+
+export function applyShotboxAssign({ shotbox, payload = {}, rundown = [], library = [] } = {}) {
+  const label = payload.customLabel || '';
+  if (payload.cueId) {
+    const cue = (Array.isArray(rundown) ? rundown : []).find((c) => c && c.id === payload.cueId);
+    if (!cue) return { ok: false, code: 'CUE_NOT_FOUND', error: `Cue "${payload.cueId}" not found` };
+    return { ok: true, shotbox: assignShotboxPadItem(shotbox, payload.padId, cue, label) };
+  }
+  if (payload.item) {
+    return { ok: true, shotbox: assignShotboxPadItem(shotbox, payload.padId, payload.item, label) };
+  }
+  if (payload.libraryId) {
+    const exists = (Array.isArray(library) ? library : []).some((it) => it && it.id === payload.libraryId);
+    if (!exists) return { ok: false, code: 'LIBRARY_NOT_FOUND', error: `Library item "${payload.libraryId}" not found` };
+    return { ok: true, shotbox: assignShotboxPad(shotbox, payload.padId, payload.libraryId, label) };
+  }
+  return { ok: true, shotbox: assignShotboxPad(shotbox, payload.padId, '', '') };
+}
+
 export function clearShotboxPad(config, padId) {
   return assignShotboxPad(config, padId, '');
+}
+
+export function resolveShotboxSlotItem(slot, libraryItems = []) {
+  if (!slot || typeof slot !== 'object') return null;
+  if (typeof slot.libraryId === 'string' && slot.libraryId.trim()) {
+    const list = Array.isArray(libraryItems) ? libraryItems : [];
+    return list.find((it) => it && it.id === slot.libraryId) || null;
+  }
+  if (slot.item && typeof slot.item === 'object') {
+    return slot.item;
+  }
+  return null;
 }
 
 export function pruneDeletedLibraryFromShotbox(config, validLibraryIds = []) {
@@ -94,7 +165,7 @@ export function pruneDeletedLibraryFromShotbox(config, validLibraryIds = []) {
   const validSet = new Set(Array.isArray(validLibraryIds) ? validLibraryIds : []);
   for (const padId of SHOTBOX_PAD_IDS) {
     const slot = next.pads[padId];
-    if (slot && !validSet.has(slot.libraryId)) {
+    if (slot && slot.libraryId && !validSet.has(slot.libraryId)) {
       next.pads[padId] = null;
     }
   }
@@ -172,19 +243,24 @@ export function resolveShotboxPadAction({ padId, shotboxConfig, libraryItems = [
   if (!safePad) return { action: 'NOOP', reason: 'INVALID_PAD' };
   const norm = normalizeShotboxConfig(shotboxConfig);
   const slot = norm.pads[safePad];
-  if (!slot || !slot.libraryId) {
+  if (!slot || (!slot.libraryId && !slot.item)) {
     return { action: 'NOOP', reason: 'EMPTY_PAD', padId: safePad };
   }
-  const list = Array.isArray(libraryItems) ? libraryItems : [];
-  const item = list.find((it) => it && it.id === slot.libraryId) || null;
+  const fromLibrary = Boolean(slot.libraryId);
+  const item = resolveShotboxSlotItem(slot, libraryItems);
   if (!item) {
     return { action: 'NOOP', reason: 'MISSING_ITEM', padId: safePad };
   }
   if (item.type === 'audio') {
-    const isStopping = Boolean(bgAudio && bgAudio.playing && bgAudio.libraryId === item.id);
+    const isStopping = Boolean(
+      bgAudio &&
+        bgAudio.playing &&
+        (bgAudio.libraryId === item.id || (bgAudio.source && item.source && bgAudio.source === item.source))
+    );
     return {
       action: 'PURE_AUDIO_TOGGLE',
       padId: safePad,
+      fromLibrary,
       isStopping,
       item: structuredClone(item)
     };
@@ -192,15 +268,88 @@ export function resolveShotboxPadAction({ padId, shotboxConfig, libraryItems = [
   return {
     action: norm.triggerMode === 'pgm' ? 'TRIGGER_PGM' : 'TRIGGER_PVW',
     padId: safePad,
+    fromLibrary,
     item: structuredClone(item)
   };
+}
+
+export const MEDIA_RENAME_COMMAND_SPECS = Object.freeze({
+  RUNDOWN_RENAME: {
+    description: '修改課程流程項目的顯示名稱（僅改顯示標題，不動硬碟原始檔名）',
+    params: {
+      cueId: { type: 'string', required: true, desc: '流程卡片 ID' },
+      title: { type: 'string', required: true, desc: '新的顯示名稱' }
+    }
+  },
+  LIBRARY_RENAME: {
+    description: '修改永久素材庫項目的顯示名稱（僅改顯示標題，不動硬碟原始檔名）',
+    params: {
+      libraryId: { type: 'string', required: true, desc: '素材庫項目 ID' },
+      title: { type: 'string', required: true, desc: '新的顯示名稱' }
+    }
+  },
+  SHOTBOX_RENAME: {
+    description: '修改「常用」6 格的自訂顯示短名（不影響原素材或硬碟檔名；空字串恢復原名）',
+    params: {
+      padId: { type: 'number', required: true, enum: [1, 2, 3, 4, 5, 6], desc: '格位編號 1~6' },
+      customLabel: { type: 'string', required: true, desc: '新的自訂短名（空字串代表恢復原名）' }
+    }
+  }
+});
+
+export function renameShotboxPad(config, padId, customLabel = '') {
+  const next = normalizeShotboxConfig(config);
+  const safePad = toSafePadId(padId);
+  if (!safePad || !next.pads[safePad]) {
+    return { ok: false, code: 'EMPTY_PAD', error: `Shotbox pad ${padId} is empty` };
+  }
+  const clean = typeof customLabel === 'string' ? customLabel.trim().slice(0, 40) : '';
+  next.pads[safePad] = { ...next.pads[safePad], customLabel: clean };
+  return { ok: true, shotbox: next, customLabel: clean };
+}
+
+export async function handleMediaRenameCommand({ cmd, payload, state, onEffect }) {
+  if (cmd === 'LIBRARY_RENAME') {
+    const cleanTitle = String(payload.title || '').trim().slice(0, 80);
+    if (!cleanTitle) {
+      return { handled: true, error: { ok: false, code: 'EMPTY_TITLE', error: 'Title cannot be empty', stateRev: state.stateRev } };
+    }
+    const target = state.library.find((it) => it.id === payload.libraryId);
+    if (!target) {
+      return { handled: true, error: { ok: false, code: 'LIBRARY_NOT_FOUND', error: `Library item "${payload.libraryId}" not found`, stateRev: state.stateRev } };
+    }
+    if (onEffect) {
+      const res = await onEffect({ type: 'LIBRARY_PERSIST_RENAME', libraryId: payload.libraryId, title: cleanTitle });
+      if (res?.items) state.library = res.items;
+    } else {
+      target.title = cleanTitle;
+    }
+    for (const sName of ['pvw', 'pgm']) {
+      if (state[sName]?.libraryId === payload.libraryId) state[sName].title = cleanTitle;
+    }
+    if (state.bgAudio?.libraryId === payload.libraryId) state.bgAudio.title = cleanTitle;
+    return { handled: true, result: { libraryId: payload.libraryId, title: cleanTitle } };
+  }
+  if (cmd === 'SHOTBOX_RENAME') {
+    const res = renameShotboxPad(state.shotbox, payload.padId, payload.customLabel);
+    if (!res.ok) {
+      return { handled: true, error: { ok: false, code: res.code, error: res.error, stateRev: state.stateRev } };
+    }
+    state.shotbox = res.shotbox;
+    if (onEffect) await onEffect({ type: 'SHOTBOX_PERSIST', shotbox: structuredClone(state.shotbox) });
+    return { handled: true, result: { padId: payload.padId, customLabel: res.customLabel } };
+  }
+  return { handled: false };
 }
 
 export function computeShotboxPadStatus({ item, state } = {}) {
   if (!item || typeof item !== 'object') return 'empty';
   const s = state && typeof state === 'object' ? state : {};
   if (item.type === 'audio') {
-    if (s.bgAudio?.playing && s.bgAudio.libraryId === item.id) {
+    if (
+      s.bgAudio?.playing &&
+      (s.bgAudio.libraryId === item.id || (s.bgAudio.source && item.source && s.bgAudio.source === item.source))
+    ) {
       return 'bg-audio-on';
     }
     return 'ready';
@@ -208,7 +357,7 @@ export function computeShotboxPadStatus({ item, state } = {}) {
   const matchesSlot = (slotState) => {
     if (!slotState || slotState.type === 'idle') return false;
     if (slotState.libraryId && slotState.libraryId === item.id) return true;
-    if (slotState.cueId === `lib_${item.id}`) return true;
+    if (slotState.cueId && (slotState.cueId === item.id || slotState.cueId === `lib_${item.id}`)) return true;
     if (slotState.source && item.source && slotState.source === item.source && slotState.type === item.type) return true;
     return false;
   };

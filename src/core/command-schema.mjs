@@ -3,6 +3,11 @@
  * 遵循「人類按鈕與 AI 控制同源」原則：所有狀態變更必須經由本 Schema 驗證。
  */
 
+import { PPT_HELPER_COMMAND_SPECS } from './ppt-commands-schema.mjs';
+import { MEDIA_RENAME_COMMAND_SPECS } from './shotbox-logic.mjs';
+import { POPOUT_COMMAND_SPECS } from './layout-dock-logic.mjs';
+import { STUDY_COMMAND_SPECS } from './study-prefs-logic.mjs';
+
 export const CUE_TYPES = Object.freeze(['ppt', 'pdf', 'word', 'video', 'image', 'web', 'text', 'audio']);
 export const SLOTS = Object.freeze(['pvw', 'pgm']);
 export const DOC_VIEW_MODES = Object.freeze(['fit-page', 'fit-width', 'fit-full']);
@@ -19,11 +24,19 @@ export const COMMAND_SPECS = Object.freeze({
     }
   },
   RUNDOWN_REMOVE: {
-    description: '從今日流程隊列移除指定卡片',
+    description: '從課程流程移除指定卡片',
     params: {
       cueId: { type: 'string', required: true, desc: '流程卡片 ID' }
     }
   },
+  RUNDOWN_REORDER: {
+    description: '調整課程流程卡片順序（拖曳排序）',
+    params: {
+      cueId: { type: 'string', required: true, desc: '要移動的流程卡片 ID' },
+      toIndex: { type: 'number', required: true, desc: '目標索引位置（0 起算）' }
+    }
+  },
+  RUNDOWN_CLEAR: { description: '清空所有課程流程項目', params: {} },
   DECK_LOAD_SLOT: {
     description: '將流程隊列中的指定素材載入預覽 (pvw) 或現場播出 (pgm) 槽位',
     params: {
@@ -57,12 +70,30 @@ export const COMMAND_SPECS = Object.freeze({
       slide: { type: 'number', required: true, desc: '1-based 投影片編號' }
     }
   },
+  PPT_CLICK: {
+    description: '依歸一化比例座標 (0~1, 0~1) 直接點擊指定槽位 PowerPoint 畫面上的按鈕、超連結或動畫區域（不移動系統滑鼠）',
+    params: {
+      slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位 (pvw 或 pgm)' },
+      x: { type: 'number', required: true, desc: '水平比例座標 (0.0 ~ 1.0)' },
+      y: { type: 'number', required: true, desc: '垂直比例座標 (0.0 ~ 1.0)' }
+    }
+  },
+  LASER_SET: {
+    description: '控制舞台虛擬紅點雷射筆開關與位置（僅在 PGM 預覽指點時顯示於大舞台）',
+    params: {
+      enabled: { type: 'boolean', required: false, desc: '是否啟用雷射筆模式' },
+      active: { type: 'boolean', required: false, desc: '紅點是否目前顯示中' },
+      x: { type: 'number', required: false, desc: '水平比例座標 (0.0 ~ 1.0)' },
+      y: { type: 'number', required: false, desc: '垂直比例座標 (0.0 ~ 1.0)' }
+    }
+  },
   MEDIA_CONTROL: {
-    description: '控制影片或內嵌網頁之播放、暫停與時間軸跳轉',
+    description: '控制影片或內嵌網頁之播放、暫停、時間軸跳轉、相對加減秒與倍速',
     params: {
       slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位' },
-      action: { type: 'string', required: true, enum: ['play', 'pause', 'toggle', 'seek'], desc: '控制動作' },
-      time: { type: 'number', required: false, desc: 'seek 目標秒數或相對位移' }
+      action: { type: 'string', required: true, enum: ['play', 'pause', 'toggle', 'seek', 'seekRelative', 'setRate'], desc: '控制動作' },
+      time: { type: 'number', required: false, desc: 'seek 目標秒數或 seekRelative 相對秒數' },
+      rate: { type: 'number', required: false, desc: 'setRate 目標倍速 (0.5 ~ 2.0)' }
     }
   },
   WEB_ZOOM: {
@@ -70,6 +101,16 @@ export const COMMAND_SPECS = Object.freeze({
     params: {
       slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位' },
       zoomFactor: { type: 'number', required: true, desc: '縮放倍率（0.5 ~ 3.0）' }
+    }
+  },
+  WEB_INTERACT: {
+    description: '依歸一化比例座標 (0~1, 0~1) 直接點擊或滾輪捲動指定槽位的真實背景網頁（支援廣論播放器、大慈恩手抄稿、YouTube）',
+    params: {
+      slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位 (pvw 或 pgm)' },
+      action: { type: 'string', required: true, enum: ['click', 'wheel'], desc: '互動類型：click 點擊 / wheel 滾輪捲動' },
+      x: { type: 'number', required: true, desc: '水平比例座標 (0.0 ~ 1.0)' },
+      y: { type: 'number', required: true, desc: '垂直比例座標 (0.0 ~ 1.0)' },
+      deltaY: { type: 'number', required: false, desc: '滾輪垂直捲動量（正值向下捲、負值向上捲）' }
     }
   },
   DSK_SET_CLOCK: {
@@ -202,11 +243,13 @@ export const COMMAND_SPECS = Object.freeze({
     }
   },
   SHOTBOX_ASSIGN: {
-    description: '將永久素材綁定至 6 宮格快捷盤（傳空字串 libraryId 可清除綁定）',
+    description: '將素材或流程項目放入「常用」6 格（皆空或傳空字串可清空該格）',
     params: {
-      padId: { type: 'number', required: true, enum: [1, 2, 3, 4, 5, 6], desc: '按鍵編號 1~6' },
-      libraryId: { type: 'string', required: true, desc: '素材庫項目 ID（空字串代表清除）' },
-      customLabel: { type: 'string', required: false, desc: '自訂按鍵短名（最多 40 字）' }
+      padId: { type: 'number', required: true, enum: [1, 2, 3, 4, 5, 6], desc: '格位編號 1~6' },
+      libraryId: { type: 'string', required: false, desc: '素材庫項目 ID（空字串代表清除）' },
+      cueId: { type: 'string', required: false, desc: '課程流程項目 ID（直接存入常用）' },
+      item: { type: 'object', required: false, desc: '直接指定常用項目物件 { id, type, title, source, meta }' },
+      customLabel: { type: 'string', required: false, desc: '自訂短名（最多 40 字）' }
     }
   },
   SHOTBOX_MODE: {
@@ -221,10 +264,15 @@ export const COMMAND_SPECS = Object.freeze({
       padId: { type: 'number', required: true, enum: [1, 2, 3, 4, 5, 6], desc: '按鍵編號 1~6' }
     }
   },
-  BG_AUDIO_STOP: {
-    description: '立即停止當前背景純音訊播放（不影響舞台畫面）',
-    params: {}
+  BG_AUDIO_PLAY: {
+    description: '播放背景純音訊（不影響舞台目前畫面；可指定流程 cueId 或直接給 source）',
+    params: {
+      cueId: { type: 'string', required: false, desc: '課程流程音訊卡片 ID' },
+      title: { type: 'string', required: false, desc: '顯示名稱' },
+      source: { type: 'string', required: false, desc: '音訊檔案路徑' }
+    }
   },
+  BG_AUDIO_STOP: { description: '立即停止當前背景純音訊播放（不影響舞台畫面）', params: {} },
   AMRTF_ADD: {
     description: '依大慈恩 12 大系列規則建構手抄稿/開示網頁卡片，加入今日流程並可選載入 PVW/PGM 或存永久素材庫',
     params: {
@@ -242,7 +290,26 @@ export const COMMAND_SPECS = Object.freeze({
       slot: { type: 'string', required: false, enum: ['none', 'pvw', 'pgm'], desc: '是否將首筆載入 PVW 或 PGM' },
       saveToLibrary: { type: 'boolean', required: false, desc: 'true 同時保存至永久素材庫' }
     }
-  }
+  },
+  VOICE_CONTROL: {
+    description: '控制與同步離線語音控場開關、引導詞模式、收音靈敏度與引導詞清單',
+    params: {
+      listening: { type: 'boolean', required: false, desc: 'true 開啟主控台麥克風監聽，false 關閉監聽' },
+      requireWakeWord: { type: 'boolean', required: false, desc: 'true 需喊引導詞或按住 Ctrl 才觸發' },
+      sensitivity: { type: 'number', required: false, desc: '收音靈敏度 (10~95，越低越抗噪)' },
+      wakeWords: { type: 'object', required: false, desc: '選填引導詞設定物件 { list: string[] }' }
+    }
+  },
+  STAGE_WINDOW: {
+    description: '開關單螢幕模式下的「唯一合成舞台」視窗顯示／隱藏（供 Zoom 分享或單螢幕檢視；外接第二螢幕時自動全螢幕）',
+    params: {
+      visible: { type: 'boolean', required: false, desc: 'true 顯示舞台窗，false 隱藏（省略則自動切換開關）' }
+    }
+  },
+  ...PPT_HELPER_COMMAND_SPECS,
+  ...MEDIA_RENAME_COMMAND_SPECS,
+  ...POPOUT_COMMAND_SPECS,
+  ...STUDY_COMMAND_SPECS
 });
 
 /**
@@ -315,7 +382,14 @@ export function getAiCapabilitySchema() {
       state: 'GET /api/ai/state',
       dispatch: 'POST /api/ai/dispatch',
       screenshot: 'GET /api/ai/screenshot?target=stage|console',
-      blackbox: 'POST /api/ai/blackbox'
+      blackbox: 'POST /api/ai/blackbox',
+      voiceMacros: 'GET /api/voice/macros',
+      voiceRecord: 'POST /api/voice/record',
+      voiceRecognize: 'POST /api/voice/recognize',
+      voiceAlias: 'POST /api/voice/alias',
+      voiceLearnMiss: 'POST /api/voice/learn-miss',
+      voiceWakeRecord: 'POST /api/voice/wake/record',
+      voiceSettings: 'POST /api/voice/settings'
     },
     commands: COMMAND_SPECS
   };

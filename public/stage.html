@@ -5,6 +5,7 @@
   <title>OneStage — 唯一合成舞台</title>
   <link rel="stylesheet" href="./stage.css" />
   <link rel="stylesheet" href="./dsk-styles.css" />
+  <style>html, body, #stage-root, #stage-root * { cursor: none !important; }</style>
 </head>
 <body>
   <div id="stage-root" class="stage-canvas">
@@ -17,6 +18,10 @@
     <!-- 雙槽原生 PowerPoint WGC 60fps 視訊圖層（常駐零搬移，CUT 直接光學疊化） -->
     <video id="ppt-deckA" class="stage-layer stage-ppt" autoplay muted playsinline></video>
     <video id="ppt-deckB" class="stage-layer stage-ppt" autoplay muted playsinline></video>
+
+    <!-- 雙槽背景網頁引擎 WGC 60fps 視訊圖層（PVW 靜音、CUT 零重載無縫切換） -->
+    <video id="web-webA" class="stage-layer stage-ppt" autoplay muted playsinline></video>
+    <video id="web-webB" class="stage-layer stage-ppt" autoplay muted playsinline></video>
 
     <!-- 本地影片圖層（嚴守 preload="none" 防 OOM 鐵律） -->
     <video id="layer-video" class="stage-layer stage-media" preload="none" playsinline></video>
@@ -42,6 +47,9 @@
 
     <!-- 純 Web 頂層疊加層 (DSK Overlay, z-index: 900 — 廢除 WPF 重工！) -->
     <div id="dsk-root" class="dsk-layer"></div>
+
+    <!-- 舞台虛擬紅點雷射筆 (z-index: 960，預設隱藏) -->
+    <div id="stage-laser-dot" class="stage-laser-dot" hidden></div>
 
     <!-- 緊急黑屏遮罩 (z-index: 1000) -->
     <div id="layer-blackout" class="stage-blackout" hidden></div>

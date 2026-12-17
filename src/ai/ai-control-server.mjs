@@ -8,8 +8,11 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { getAiCapabilitySchema } from '../core/command-schema.mjs';
 import { handleStudyRoute } from './study-routes.mjs';
+import { handleVoiceRoute } from './voice-routes.mjs';
+import { createFunnelController } from './funnel-controller.mjs';
 
 const MAX_CHUNK_BYTES = 2 * 1024 * 1024; // 2MB HTTP 206 防 OOM 硬鎖
 
@@ -40,7 +43,14 @@ const CORE_WHITELIST = new Set([
   'amrtf-lesson-logic.mjs',
   'web-cue-parser.mjs',
   'lamrim-courses.mjs',
-  'overlay-design.mjs'
+  'overlay-design.mjs',
+  'voice-macro-logic.mjs',
+  'rundown-logic.mjs',
+  'interact-logic.mjs',
+  'layout-dock-logic.mjs',
+  'command-schema.mjs',
+  'ppt-commands-schema.mjs',
+  'study-prefs-logic.mjs'
 ]);
 
 function sendJson(res, statusCode, data) {
@@ -141,6 +151,32 @@ function serveStaticFile(res, baseDir, relPath) {
   return true;
 }
 
+function isProxiedOrRemote(req) {
+  const h = req.headers || {};
+  if (h['x-forwarded-for'] || h['x-forwarded-host'] || h['tailscale-funnel-request'] || h['tailscale-user-login']) {
+    return true;
+  }
+  const addr = req.socket?.remoteAddress || '';
+  return addr !== '127.0.0.1' && addr !== '::1' && addr !== '::ffff:127.0.0.1';
+}
+
+function checkRemoteAuth(req, url, aiToken) {
+  if (!isProxiedOrRemote(req)) return { ok: true };
+  if (!aiToken) {
+    return { ok: false, status: 403, error: 'Remote access disabled: ONESTAGE_AI_TOKEN is not configured' };
+  }
+  const auth = String(req.headers?.authorization || '');
+  const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  const queryToken = url.searchParams.get('token') || '';
+  const candidate = bearer || queryToken;
+  const expectedBuf = Buffer.from(aiToken, 'utf8');
+  const candidateBuf = Buffer.from(candidate, 'utf8');
+  if (candidateBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(candidateBuf, expectedBuf)) {
+    return { ok: false, status: 401, error: 'Unauthorized: invalid or missing Bearer token' };
+  }
+  return { ok: true };
+}
+
 export function createAiControlServer({
   store,
   publicDir,
@@ -148,13 +184,17 @@ export function createAiControlServer({
   pdfjsDir,
   amrtfRegistry,
   lamrimQueryService,
+  voiceStore,
+  voiceStt,
   captureScreenshot,
   exportBlackboxToDisk,
   onShutdown,
+  aiToken = process.env.ONESTAGE_AI_TOKEN || '',
   host = '127.0.0.1',
   port = 8892
 }) {
   const activeSockets = new Set();
+  const funnelCtrl = createFunnelController({ getPort: () => port || 8892 });
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -164,9 +204,15 @@ export function createAiControlServer({
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type'
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization'
         });
         res.end();
+        return;
+      }
+
+      const authRes = checkRemoteAuth(req, url, aiToken);
+      if (!authRes.ok) {
+        sendJson(res, authRes.status, { ok: false, error: authRes.error });
         return;
       }
 
@@ -244,6 +290,26 @@ export function createAiControlServer({
         return;
       }
 
+      if (req.method === 'GET' && url.pathname === '/api/ai/funnel') {
+        if (isProxiedOrRemote(req)) {
+          sendJson(res, 403, { ok: false, error: 'Funnel toggle is local-only' });
+          return;
+        }
+        sendJson(res, 200, await funnelCtrl.getStatus());
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/ai/funnel') {
+        if (isProxiedOrRemote(req)) {
+          sendJson(res, 403, { ok: false, error: 'Funnel toggle is local-only' });
+          return;
+        }
+        const body = await readJsonBody(req).catch(() => ({}));
+        const out = await funnelCtrl.setEnabled(Boolean(body?.enabled));
+        sendJson(res, 200, out);
+        return;
+      }
+
       if (req.method === 'POST' && url.pathname === '/api/ai/shutdown') {
         sendJson(res, 200, { ok: true, shuttingDown: true });
         setTimeout(() => {
@@ -253,6 +319,10 @@ export function createAiControlServer({
       }
 
       if (await handleStudyRoute({ req, res, url, readJsonBody, sendJson, amrtfRegistry, lamrimQueryService })) {
+        return;
+      }
+
+      if (voiceStore && voiceStt && await handleVoiceRoute({ req, res, url, store, voiceStore, voiceStt, readJsonBody, sendJson })) {
         return;
       }
 

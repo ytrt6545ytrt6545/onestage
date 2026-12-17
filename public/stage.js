@@ -13,6 +13,10 @@ const pptVideos = {
   deckA: document.getElementById('ppt-deckA'),
   deckB: document.getElementById('ppt-deckB')
 };
+const webVideos = {
+  webA: document.getElementById('web-webA'),
+  webB: document.getElementById('web-webB')
+};
 const layerVideo = document.getElementById('layer-video');
 const layerImage = document.getElementById('layer-image');
 const layerText = document.getElementById('layer-text');
@@ -22,6 +26,19 @@ const layerDoc = document.getElementById('layer-doc');
 const stageDocCanvas = document.getElementById('stage-doc-canvas');
 const layerBgAudio = document.getElementById('layer-bg-audio');
 const layerBlackout = document.getElementById('layer-blackout');
+const stageLaserDot = document.getElementById('stage-laser-dot');
+
+function renderStageLaser(pos) {
+  if (!stageLaserDot) return;
+  const show = Boolean(pos?.enabled !== false && pos?.active);
+  stageLaserDot.hidden = !show;
+  if (show) {
+    const x = Math.max(0, Math.min(1, Number(pos.x) || 0.5));
+    const y = Math.max(0, Math.min(1, Number(pos.y) || 0.5));
+    stageLaserDot.style.left = `${(x * 100).toFixed(3)}%`;
+    stageLaserDot.style.top = `${(y * 100).toFixed(3)}%`;
+  }
+}
 const dskRefs = mountDskElements(document.getElementById('dsk-root'));
 
 const boundHwnds = { deckA: 0, deckB: 0 };
@@ -75,7 +92,7 @@ async function bindWgcStream(videoEl, hwnd) {
 }
 
 function setActiveLayer(activeEl, transitionMs = 180) {
-  const all = [layerIdle, pptVideos.deckA, pptVideos.deckB, layerVideo, layerImage, layerText, layerWeb, layerDoc];
+  const all = [layerIdle, pptVideos.deckA, pptVideos.deckB, webVideos.webA, webVideos.webB, layerVideo, layerImage, layerText, layerWeb, layerDoc];
   const dur = `${Math.max(0, transitionMs)}ms`;
   for (const el of all) {
     el.style.transitionDuration = dur;
@@ -96,13 +113,19 @@ function mediaUrlFor(filePath) {
 async function applyState(state) {
   currentState = state;
   layerBlackout.hidden = !state.blackout;
+  if (state.laser) renderStageLaser(state.laser);
 
-  // 1. 確保雙槽 PowerPoint WGC 視訊流隨 hwnd 就緒即排隊申請專屬權杖並自癒綁定
-  for (const key of ['deckA', 'deckB']) {
-    const hwnd = state.pptDecks?.[key]?.hwnd || 0;
-    const streamActive = Boolean(pptVideos[key].srcObject && pptVideos[key].srcObject.active);
+  // 1. 確保雙槽 PowerPoint 與雙槽網頁引擎 WGC 視訊流隨 hwnd 就緒即自癒綁定
+  const wgcTargets = [
+    ['deckA', pptVideos.deckA, state.pptDecks?.deckA?.hwnd || 0],
+    ['deckB', pptVideos.deckB, state.pptDecks?.deckB?.hwnd || 0],
+    ['webA', webVideos.webA, state.webDecks?.webA?.hwnd || 0],
+    ['webB', webVideos.webB, state.webDecks?.webB?.hwnd || 0]
+  ];
+  for (const [key, vidEl, hwnd] of wgcTargets) {
+    const streamActive = Boolean(vidEl?.srcObject && vidEl.srcObject.active);
     if (hwnd && (boundHwnds[key] !== hwnd || !streamActive) && !bindingPromises[key]) {
-      bindingPromises[key] = bindWgcStream(pptVideos[key], hwnd)
+      bindingPromises[key] = bindWgcStream(vidEl, hwnd)
         .then((ok) => {
           if (ok) boundHwnds[key] = hwnd;
         })
@@ -152,17 +175,22 @@ async function applyState(state) {
     }
     setActiveLayer(layerText, state.transitionMs);
   } else if (pgm.type === 'web') {
-    if (pgm.source && lastWebUrl !== pgm.source) {
-      lastWebUrl = pgm.source;
-      layerWeb.dataset.loaded = '0';
-      layerWeb.src = pgm.source;
+    const webHwnd = pgm.webDeckKey ? state.webDecks?.[pgm.webDeckKey]?.hwnd : 0;
+    if (webHwnd && webVideos[pgm.webDeckKey]) {
+      setActiveLayer(webVideos[pgm.webDeckKey], state.transitionMs);
+    } else {
+      if (pgm.source && lastWebUrl !== pgm.source) {
+        lastWebUrl = pgm.source;
+        layerWeb.dataset.loaded = '0';
+        layerWeb.src = pgm.source;
+      }
+      const z = pgm.zoomFactor || 1;
+      layerWeb.style.width = `${100 / z}%`;
+      layerWeb.style.height = `${100 / z}%`;
+      layerWeb.style.transformOrigin = '0 0';
+      layerWeb.style.transform = `scale(${z})`;
+      setActiveLayer(layerWeb, state.transitionMs);
     }
-    const z = pgm.zoomFactor || 1;
-    layerWeb.style.width = `${100 / z}%`;
-    layerWeb.style.height = `${100 / z}%`;
-    layerWeb.style.transformOrigin = '0 0';
-    layerWeb.style.transform = `scale(${z})`;
-    setActiveLayer(layerWeb, state.transitionMs);
   } else if (pgm.type === 'pdf' || pgm.type === 'word') {
     const pdfPath = pgm.docPdfPath || (pgm.type === 'pdf' ? pgm.source : '');
     if (pdfPath) {
@@ -283,6 +311,7 @@ async function startBlackboxRingRecorder(stageHwnd) {
 
 async function boot() {
   if (!window.onestage) return;
+  window.onestage.onLaserMove?.((pos) => renderStageLaser(pos));
   const init = await window.onestage.getBootContext();
   if (init?.aiPort) aiPort = init.aiPort;
   if (init?.state) await applyState(init.state);

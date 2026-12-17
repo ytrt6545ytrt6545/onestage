@@ -14,12 +14,15 @@ import {
 import {
   shouldAutoPushToRundown,
   setShotboxTriggerMode,
-  assignShotboxPad,
+  applyShotboxAssign,
+  handleMediaRenameCommand,
   pruneDeletedLibraryFromShotbox,
   resolveShotboxPadAction
 } from './shotbox-logic.mjs';
 import { handleStudyCommand } from './study-command-handlers.mjs';
 import { handleDskCommand } from './dsk-command-handlers.mjs';
+import { loadWebDeckIntoSlot } from './interact-logic.mjs';
+import { handlePopoutCommand } from './layout-dock-logic.mjs';
 
 function fail(code, error, state) {
   return { handled: true, error: { ok: false, code, error, stateRev: state.stateRev } };
@@ -36,7 +39,10 @@ function resetSlotDocZoom(slot) {
 }
 
 function toggleBgAudio(state, item) {
-  const isSamePlaying = Boolean(state.bgAudio.playing && state.bgAudio.libraryId === item.id);
+  const isSamePlaying = Boolean(
+    state.bgAudio.playing &&
+      (state.bgAudio.libraryId === item.id || (state.bgAudio.source && state.bgAudio.source === item.source))
+  );
   if (isSamePlaying) {
     state.bgAudio = { playing: false, libraryId: null, title: '', source: '' };
   } else {
@@ -98,8 +104,8 @@ export async function loadItemIntoSlot({ state, slotName, item, createEmptySlotS
     slotObj.clickCount = layout.clickCount;
     slotObj.clickIndex = 0;
     resetSlotDocZoom(slotObj);
-  } else if (item.type === 'web' && onEffect) {
-    await onEffect({ type: 'WEB_LOAD', slot: slotName, url: item.source, zoomFactor: slotObj.zoomFactor });
+  } else if (item.type === 'web') {
+    await loadWebDeckIntoSlot({ state, slotName, slotObj, item, onEffect });
   }
 
   state[slotName] = slotObj;
@@ -326,10 +332,9 @@ export async function handleExtendedCommand({
     }
 
     case 'SHOTBOX_ASSIGN': {
-      if (payload.libraryId && !state.library.some((it) => it.id === payload.libraryId)) {
-        return fail('LIBRARY_NOT_FOUND', `Library item "${payload.libraryId}" not found`, state);
-      }
-      state.shotbox = assignShotboxPad(state.shotbox, payload.padId, payload.libraryId, payload.customLabel || '');
+      const res = applyShotboxAssign({ shotbox: state.shotbox, payload, rundown: state.rundown, library: state.library });
+      if (!res.ok) return fail(res.code, res.error, state);
+      state.shotbox = res.shotbox;
       if (onEffect) await onEffect({ type: 'SHOTBOX_PERSIST', shotbox: structuredClone(state.shotbox) });
       return { handled: true, result: { shotbox: structuredClone(state.shotbox) } };
     }
@@ -341,28 +346,13 @@ export async function handleExtendedCommand({
     }
 
     case 'SHOTBOX_TRIGGER': {
-      const decision = resolveShotboxPadAction({
-        padId: payload.padId,
-        shotboxConfig: state.shotbox,
-        libraryItems: state.library,
-        bgAudio: state.bgAudio
-      });
-      if (decision.action === 'NOOP') {
-        return fail(decision.reason || 'PAD_EMPTY', `Shotbox pad ${payload.padId} is empty`, state);
-      }
-      if (decision.action === 'PURE_AUDIO_TOGGLE') {
-        return { handled: true, result: toggleBgAudio(state, decision.item) };
-      }
+      const decision = resolveShotboxPadAction({ padId: payload.padId, shotboxConfig: state.shotbox, libraryItems: state.library, bgAudio: state.bgAudio });
+      if (decision.action === 'NOOP') return fail(decision.reason || 'PAD_EMPTY', `Shotbox pad ${payload.padId} is empty`, state);
+      if (decision.action === 'PURE_AUDIO_TOGGLE') return { handled: true, result: toggleBgAudio(state, decision.item) };
       const targetSlot = decision.action === 'TRIGGER_PGM' ? 'pgm' : 'pvw';
-      await loadItemIntoSlot({
-        state,
-        slotName: targetSlot,
-        item: { ...decision.item, cueId: `pad_${payload.padId}_${decision.item.id}`, libraryId: decision.item.id },
-        createEmptySlotState,
-        allocatePptDeckKey,
-        onEffect
-      });
-      return { handled: true, result: { padId: payload.padId, slot: targetSlot, libraryId: decision.item.id } };
+      const libId = decision.fromLibrary ? decision.item.id : (decision.item.libraryId || null);
+      await loadItemIntoSlot({ state, slotName: targetSlot, item: { ...decision.item, cueId: `pad_${payload.padId}_${decision.item.id}`, libraryId: libId }, createEmptySlotState, allocatePptDeckKey, onEffect });
+      return { handled: true, result: { padId: payload.padId, slot: targetSlot, libraryId: libId } };
     }
 
     case 'BG_AUDIO_STOP': {
@@ -370,8 +360,20 @@ export async function handleExtendedCommand({
       return { handled: true, result: { playing: false } };
     }
 
+    case 'LIBRARY_RENAME':
+    case 'SHOTBOX_RENAME':
+      return handleMediaRenameCommand({ cmd, payload, state, onEffect });
+
+    case 'PANEL_POPOUT':
+      return handlePopoutCommand({ cmd, payload, state, onEffect });
+
     case 'AMRTF_ADD':
+    case 'AMRTF_SET_PREFS':
+    case 'AMRTF_SAVE_DEFAULT':
+    case 'AMRTF_INTERVAL':
     case 'WEB_PARSE_ADD':
+    case 'WEB_TEXT_SIZE':
+    case 'WEB_SET_AUTOPLAY':
       return handleStudyCommand({ cmd, payload, state, onEffect, createEmptySlotState, allocatePptDeckKey, loadItemIntoSlot });
 
     case 'DSK_SET_CLOCK':

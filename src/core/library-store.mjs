@@ -12,6 +12,9 @@ import {
   normalizeShotboxConfig,
   pruneDeletedLibraryFromShotbox
 } from './shotbox-logic.mjs';
+import { normalizeRundownList } from './rundown-logic.mjs';
+import { normalizeUiLayout } from './layout-dock-logic.mjs';
+import { normalizeStudyPrefs } from './study-prefs-logic.mjs';
 
 const FILE_TYPES = new Set(['ppt', 'pdf', 'word', 'video', 'image', 'audio']);
 
@@ -37,6 +40,9 @@ export function createLibraryStore({ dataDir }) {
   const filesDir = path.join(libDir, 'files');
   const indexFile = path.join(libDir, 'index.json');
   const shotboxFile = path.join(dataDir, 'shotbox.json');
+  const rundownFile = path.join(dataDir, 'rundown.json');
+  const layoutFile = path.join(dataDir, 'ui-layout.json');
+  const studyPrefsFile = path.join(dataDir, 'study-prefs.json');
 
   fs.mkdirSync(filesDir, { recursive: true });
 
@@ -65,6 +71,37 @@ export function createLibraryStore({ dataDir }) {
   function saveShotbox(config) {
     const norm = normalizeShotboxConfig(config);
     writeJsonAtomic(shotboxFile, norm);
+    return norm;
+  }
+
+  function loadRundown() {
+    const raw = readJsonSafe(rundownFile, []);
+    return normalizeRundownList(raw);
+  }
+
+  function saveRundown(list) {
+    const norm = normalizeRundownList(list);
+    writeJsonAtomic(rundownFile, norm);
+    return norm;
+  }
+
+  function loadUiLayout() {
+    return normalizeUiLayout(readJsonSafe(layoutFile, null));
+  }
+
+  function saveUiLayout(layout) {
+    const norm = normalizeUiLayout(layout);
+    writeJsonAtomic(layoutFile, norm);
+    return norm;
+  }
+
+  function loadStudyPrefs() {
+    return normalizeStudyPrefs(readJsonSafe(studyPrefsFile, null));
+  }
+
+  function saveStudyPrefs(prefs) {
+    const norm = normalizeStudyPrefs(prefs);
+    writeJsonAtomic(studyPrefsFile, norm);
     return norm;
   }
 
@@ -138,10 +175,27 @@ export function createLibraryStore({ dataDir }) {
     return { removed: true, items: nextItems, shotbox: nextShotbox };
   }
 
+  function renameItem(libraryId, title) {
+    const cleanTitle = String(title || '').trim().slice(0, 80);
+    const items = readLibraryList();
+    const target = items.find((it) => it.id === libraryId);
+    if (!target || !cleanTitle) return { renamed: false, items };
+    target.title = cleanTitle;
+    writeJsonAtomic(indexFile, items);
+    return { renamed: true, item: target, items };
+  }
+
   return {
     loadAll,
     addItem,
+    renameItem,
     removeItem,
-    saveShotbox
+    saveShotbox,
+    loadRundown,
+    saveRundown,
+    loadUiLayout,
+    saveUiLayout,
+    loadStudyPrefs,
+    saveStudyPrefs
   };
 }

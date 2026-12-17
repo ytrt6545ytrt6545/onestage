@@ -5,6 +5,8 @@
   <title>OneStage — 壹舞台導播控場艙</title>
   <link rel="stylesheet" href="./stage.css" />
   <link rel="stylesheet" href="./dsk-styles.css" />
+  <link rel="stylesheet" href="./ppt-helper.css" />
+  <link rel="stylesheet" href="./layout-dock.css" />
   <link rel="stylesheet" href="./console.css" />
 </head>
 <body>
@@ -14,54 +16,64 @@
       <div class="brand-group">
         <span class="brand-mark">ONESTAGE</span>
         <span class="brand-name">壹舞台</span>
-        <span class="arch-pill">單一合成舞台 · 0 PowerShell</span>
+        <div class="metric-chip ui-scale-chip" title="調整控制台字體與介面大小（點擊百分比可重設 100%）">
+          <button id="btn-ui-scale-down" class="btn btn-xs" type="button">字-</button>
+          <button id="btn-ui-scale-reset" class="ui-scale-lbl" type="button">100%</button>
+          <button id="btn-ui-scale-up" class="btn btn-xs" type="button">字+</button>
+          <button id="btn-layout-reset" class="btn btn-xs" type="button" title="一鍵還原 4 大區預設位置與大小">↺ 排版</button>
+        </div>
       </div>
 
       <div class="telemetry-bar">
         <div class="metric-chip" title="Electron 共用核心常駐記憶體與進程數">
-          <span class="metric-label">記憶體</span>
+          <span class="metric-label">RAM</span>
           <strong id="hud-ram">-- MB</strong>
-          <span id="hud-procs" class="metric-sub">(0 進程)</span>
+          <span id="hud-procs" class="metric-sub" hidden>(0 進程)</span>
         </div>
         <div class="metric-chip" title="最近 60 秒舞台錄影記憶體環形緩衝大小">
-          <span class="metric-label">環形黑盒子</span>
+          <span class="metric-label">黑盒</span>
           <strong id="hud-bb">0.0 MB</strong>
-          <span id="hud-bb-chunks" class="metric-sub">(0/12 段)</span>
+          <span id="hud-bb-chunks" class="metric-sub" hidden>(0/12 段)</span>
         </div>
-        <div class="metric-chip" title="AI / MCP 原生控制與自描述埠">
-          <span class="metric-label">AI 控制埠</span>
+        <div class="metric-chip" title="AI / MCP 原生控制埠與對外 HTTPS 通道">
           <strong id="hud-ai-port">:8892</strong>
+          <button id="btn-ai-funnel" class="btn btn-xs" type="button" title="切換 Tailscale Funnel 對外 HTTPS 通道">🌐 通道: 關閉</button>
         </div>
       </div>
 
       <div class="top-actions">
-        <button id="btn-blackbox" class="btn btn-outline" type="button">🩺 抓問題 (60s 打包)</button>
-        <button id="btn-blackout" class="btn btn-blackout" type="button">⬛ 黑屏救場</button>
+        <label class="voice-safe-chk" title="勾選時錄製動作不實際切換現場畫面；取消則邊按邊執行">
+          <input id="chk-voice-safe" type="checkbox" checked /> 安全錄
+        </label>
+        <button id="btn-voice-record" class="btn btn-outline" type="button">🎙️ 錄動作</button>
+        <button id="btn-voice-listen" class="btn btn-outline" type="button">🗣️ 語音控場</button>
+        <button id="btn-voice-learn" class="btn btn-outline voice-learn-btn" type="button" hidden>➕ 綁定</button>
+        <button id="btn-voice-list" class="btn btn-outline" type="button" title="檢視或試聽已錄語音動作">📋 (0)</button>
+        <button id="btn-stage-window" class="btn btn-outline" type="button" title="開關舞台輸出視窗（單螢幕預設隱藏；Zoom 分享時請開啟）">📺 舞台: 關</button>
+        <button id="btn-blackbox" class="btn btn-outline" type="button" title="打包最近 60 秒問題診斷錄影與日誌">🩺 抓問題</button>
+        <button id="btn-blackout" class="btn btn-blackout" type="button" title="立即開啟／關閉舞台黑屏遮罩">⬛ 黑屏</button>
       </div>
     </header>
 
     <!-- 主工作區：左欄 (流程＋6-Pad) ⇄ 右側 (雙監視器＋底部功能塢) -->
     <main class="workspace-grid">
       <aside class="left-rail">
-        <section class="card rundown-panel">
+        <section class="card rundown-panel" data-layout-panel="rundown">
           <div class="panel-head">
-            <h2>今日流程隊列</h2>
-            <span id="rundown-count" class="count-badge">0</span>
-          </div>
-          <div class="add-toolbar">
-            <button id="btn-add-ppt" class="btn btn-sm" type="button">＋ 簡報 PPT</button>
-            <button id="btn-add-doc" class="btn btn-sm" type="button">＋ PDF / Word</button>
-            <button id="btn-add-media" class="btn btn-sm" type="button">＋ 影音圖片</button>
-            <button id="btn-add-web" class="btn btn-sm" type="button">＋ 廣論網頁</button>
-            <button id="btn-add-text" class="btn btn-sm btn-span2" type="button">＋ 速投字卡</button>
+            <h2>課程流程</h2>
+            <div class="rundown-head-actions">
+              <button id="btn-add-rundown" class="btn btn-xs btn-dark" type="button" title="直接從檔案總管選擇 PPT、PDF、Word、影片、圖片或音訊加入流程">＋ 加入</button>
+              <button id="btn-clear-rundown" class="btn btn-xs" type="button" title="清空目前課程流程清單">清空</button>
+              <span id="rundown-count" class="count-badge">0</span>
+            </div>
           </div>
           <div id="rundown-list" class="rundown-list"></div>
         </section>
 
-        <!-- 6-Pad Shotbox (上列 Ctrl+4~6 / 底列 Ctrl+1~3，觸發不塞流程，純音訊背景純放音) -->
-        <section class="card shotbox-panel">
+        <!-- 常用 6 格 (上列 Ctrl+4~6 / 底列 Ctrl+1~3，滑鼠直接拖入流程或素材，純音訊背景純放音) -->
+        <section class="card shotbox-panel" data-layout-panel="shotbox">
           <div class="panel-head">
-            <h2>6 宮格救場盤</h2>
+            <h2>常用</h2>
             <div class="mode-switch">
               <button id="btn-shotbox-mode-pvw" class="btn btn-xs btn-active-green" type="button">送 PVW</button>
               <button id="btn-shotbox-mode-pgm" class="btn btn-xs" type="button">直上 PGM</button>
@@ -77,12 +89,13 @@
 
       <section class="director-bay">
         <!-- 雙監視器列：左綠 PVW ⇄ 中 CUT ⇄ 右紅 PGM -->
-        <div class="monitors-row">
+        <div class="monitors-row" data-layout-panel="monitors">
           <div class="card monitor-card monitor-pvw">
             <div class="monitor-header">
               <span class="tally-pill tally-pvw">PVW 預監</span>
               <span id="pvw-title" class="monitor-title">空槽待命</span>
               <span id="pvw-progress" class="monitor-meta"></span>
+              <button id="btn-pvw-interact" class="btn btn-xs btn-active-green" type="button" title="開啟後可直接點擊 PVW 畫面上的 PPT 按鈕或影片">👆 直控: 開</button>
             </div>
             <div id="pvw-screen" class="monitor-viewport">
               <div id="pvw-placeholder" class="mon-placeholder">PVW 待命</div>
@@ -93,6 +106,11 @@
               <div id="pvw-doc-wrap" class="mon-doc-wrap" hidden>
                 <canvas id="pvw-doc-canvas" class="mon-doc-canvas"></canvas>
               </div>
+              <div id="pvw-video-seekbar" class="mon-seekbar" hidden>
+                <input id="pvw-seek-range" class="mon-seek-range" type="range" min="0" max="100" value="0" />
+                <span id="pvw-seek-time" class="mon-seek-time">00:00 / 00:00</span>
+              </div>
+              <div id="pvw-loading" class="mon-loading" hidden><span class="mon-spinner"></span><span id="pvw-loading-text">正在開啟中...</span></div>
             </div>
             <div class="transport-bar">
               <button id="btn-pvw-prev" class="btn btn-sm" type="button">◀ 上一動</button>
@@ -122,6 +140,8 @@
               <span class="tally-pill tally-pgm">PGM 現場播出</span>
               <span id="pgm-title" class="monitor-title">空槽待命</span>
               <span id="pgm-progress" class="monitor-meta"></span>
+              <button id="btn-pgm-interact" class="btn btn-xs" type="button" title="開啟後可直接點擊 PGM 畫面上的 PPT 按鈕或影片">👆 直控: 關</button>
+              <button id="btn-pgm-laser" class="btn btn-xs" type="button" title="開啟後滑鼠移入 PGM 畫面，大舞台對應位置將顯示紅點雷射筆">🔴 雷射筆</button>
             </div>
             <div id="pgm-screen" class="monitor-viewport">
               <div id="pgm-placeholder" class="mon-placeholder">PGM 舞台待命</div>
@@ -133,7 +153,13 @@
                 <canvas id="pgm-doc-canvas" class="mon-doc-canvas"></canvas>
               </div>
               <div id="pgm-dsk-preview" class="dsk-layer mon-dsk-scale"></div>
+              <div id="pgm-laser-preview" class="mon-laser-dot" hidden></div>
+              <div id="pgm-video-seekbar" class="mon-seekbar" hidden>
+                <input id="pgm-seek-range" class="mon-seek-range" type="range" min="0" max="100" value="0" />
+                <span id="pgm-seek-time" class="mon-seek-time">00:00 / 00:00</span>
+              </div>
               <div id="pgm-blackout-tag" class="mon-blackout-tag" hidden>⬛ 黑屏遮罩啟用中</div>
+              <div id="pgm-loading" class="mon-loading" hidden><span class="mon-spinner"></span><span id="pgm-loading-text">正在開啟中...</span></div>
             </div>
             <div class="transport-bar">
               <button id="btn-pgm-prev" class="btn btn-sm btn-dark" type="button">◀ 上一動</button>
@@ -152,14 +178,15 @@
           </div>
         </div>
 
-        <!-- 底部四頁籤控制塢（永久素材庫 ｜ 手抄稿/廣論 ｜ DSK 疊加 ｜ AI 狀態） -->
-        <div class="card bottom-dock">
+        <!-- 底部頁籤控制塢（素材庫 ｜ PPT助手 ｜ 手抄/廣論 ｜ DSK ｜ AI） -->
+        <div class="card bottom-dock" data-layout-panel="dock">
           <div class="dock-tabs-bar">
             <div class="dock-tabs">
-              <button class="btn btn-sm dock-tab-btn btn-dark" type="button" data-tab="library">📚 永久素材庫</button>
-              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="study">📖 手抄稿 / 廣論</button>
-              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="dsk">🎨 DSK 字卡與時鐘</button>
-              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="ai">🤖 AI 控制狀態</button>
+              <button class="btn btn-sm dock-tab-btn btn-dark" type="button" data-tab="library">📚 素材庫</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="ppt">📑 PPT助手</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="study">📖 手抄/廣論</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="dsk">🎨 DSK</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="ai">🤖 AI/功能表</button>
             </div>
             <div id="status-banner" class="status-banner">系統就緒 · 單一狀態樹 (StateRev #1)</div>
           </div>
@@ -168,70 +195,14 @@
             <div class="lib-toolbar">
               <div id="lib-filter-row" class="lib-filter-row"></div>
               <input id="inp-lib-search" class="input-ctl lib-search" type="search" placeholder="搜尋素材名稱..." />
-              <button id="btn-lib-import" class="btn btn-sm btn-dark" type="button">＋ 匯入永久素材</button>
+              <button id="btn-lib-import" class="btn btn-sm btn-dark" type="button" title="匯入永久素材">＋ 匯入</button>
             </div>
             <div id="library-grid" class="library-grid"></div>
           </div>
 
-          <div id="tab-study" class="dock-pane" hidden>
-            <div class="study-grid">
-              <div class="study-col">
-                <div class="study-head">
-                  <span class="dsk-box-title">📖 大慈恩 12 系列手抄稿</span>
-                  <button id="btn-amrtf-refresh" class="btn btn-xs" type="button" title="向官網更新最新講次">↻ 更新</button>
-                  <button id="btn-amrtf-browse" class="btn btn-xs" type="button">📋 目錄</button>
-                </div>
-                <div class="study-row">
-                  <select id="sel-amrtf-series" class="input-ctl"></select>
-                  <input id="inp-amrtf-lesson" class="input-ctl study-lesson-inp" type="text" placeholder="如 0566 / 12A" />
-                </div>
-                <div class="study-row">
-                  <button id="btn-amrtf-add" class="btn btn-xs" type="button">＋ 入列</button>
-                  <button id="btn-amrtf-pvw" class="btn btn-xs btn-active-green" type="button">送預監 PVW</button>
-                  <button id="btn-amrtf-pgm" class="btn btn-xs btn-dark" type="button">直上 PGM</button>
-                  <button id="btn-amrtf-lib" class="btn btn-xs" type="button" title="存至永久素材庫">⭐ 存素材庫</button>
-                </div>
-                <div id="amrtf-hint" class="study-hint">載入系列最新記錄...</div>
-              </div>
+          <div id="tab-ppt" class="dock-pane" hidden></div>
 
-              <div class="study-col">
-                <div class="study-head">
-                  <span class="dsk-box-title">🔍 廣論範圍查播 / 智慧網址</span>
-                  <div class="mode-switch">
-                    <button class="btn btn-xs lamrim-mode-btn btn-dark" type="button" data-lmode="page">頁行</button>
-                    <button class="btn btn-xs lamrim-mode-btn" type="button" data-lmode="text">原文</button>
-                    <button class="btn btn-xs lamrim-mode-btn" type="button" data-lmode="audio">音檔</button>
-                    <button class="btn btn-xs lamrim-mode-btn" type="button" data-lmode="paste">貼網址</button>
-                  </div>
-                </div>
-                <div class="study-row">
-                  <select id="sel-lamrim-course" class="input-ctl"></select>
-                  <button id="btn-lamrim-query-pvw" class="btn btn-xs btn-dark" type="button">🔍 查播→PVW</button>
-                  <button id="btn-lamrim-query-add" class="btn btn-xs" type="button">入列</button>
-                </div>
-                <div class="study-row">
-                  <div id="lamrim-pane-page" class="study-inline">
-                    <span class="unit-txt">起頁</span><input id="inp-lp1" class="input-ctl input-mini" type="number" min="1" value="20" />
-                    <span class="unit-txt">行</span><input id="inp-ll1" class="input-ctl input-mini" type="text" value="1" />
-                    <span class="unit-txt">～ 迄頁</span><input id="inp-lp2" class="input-ctl input-mini" type="number" min="1" value="20" />
-                    <span class="unit-txt">行</span><input id="inp-ll2" class="input-ctl input-mini" type="text" value="7" />
-                  </div>
-                  <div id="lamrim-pane-text" class="study-inline" hidden>
-                    <input id="inp-ltext-s" class="input-ctl" type="text" placeholder="起始原文 (≥2字)" />
-                    <input id="inp-ltext-e" class="input-ctl" type="text" placeholder="結束原文" />
-                  </div>
-                  <div id="lamrim-pane-audio" class="study-inline" hidden>
-                    <input id="inp-laudio-from" class="input-ctl" type="text" placeholder="音檔編號 (如 12A / 0566)" />
-                  </div>
-                  <div id="lamrim-pane-paste" class="study-inline" hidden>
-                    <input id="inp-web-paste" class="input-ctl" type="text" placeholder="貼 lamrimlink / lamrim.xyz / YouTube 網址" />
-                    <button id="btn-web-parse-pvw" class="btn btn-xs btn-dark" type="button">解析→PVW</button>
-                  </div>
-                </div>
-                <div id="lamrim-hint" class="study-hint">支援頁行查播，查完自動入列並進 PVW</div>
-              </div>
-            </div>
-          </div>
+          <div id="tab-study" class="dock-pane" hidden></div>
 
           <div id="tab-dsk" class="dock-pane" hidden>
             <div class="dsk-controls-grid-v2">
@@ -306,15 +277,62 @@
     </form>
   </dialog>
 
+  <dialog id="rename-modal" class="quick-modal">
+    <form id="rename-form" method="dialog">
+      <h3 id="rename-heading">修改顯示名稱</h3>
+      <label class="modal-field">
+        <span id="rename-hint">僅修改顯示名稱，不會更改電腦原始檔名</span>
+        <input id="rename-input" class="input-ctl" type="text" maxlength="80" />
+      </label>
+      <div class="modal-actions">
+        <button id="rename-cancel" class="btn btn-sm" type="button">取消</button>
+        <button class="btn btn-sm btn-dark" type="submit">確定</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="amrtf-catalog-dialog" class="quick-modal cat-dialog">
     <div class="study-head">
-      <h3 id="amrtf-catalog-heading">大慈恩講次目錄</h3>
-      <button id="btn-amrtf-cat-close" class="btn btn-xs" type="button">關閉</button>
+      <h3 id="amrtf-catalog-heading">大慈恩講次清單</h3>
+      <div class="mode-switch">
+        <button id="btn-amrtf-cat-refresh" class="btn btn-xs" type="button">↻ 更新</button>
+        <button id="btn-amrtf-cat-close" class="btn btn-xs" type="button">關閉</button>
+      </div>
     </div>
-    <input id="inp-amrtf-cat-search" class="input-ctl" type="search" placeholder="搜尋講次編號、標題或卷冊..." style="margin-top:8px;width:100%" />
+    <div class="study-row" style="margin-top:8px">
+      <input id="inp-amrtf-cat-goto" class="input-ctl st-goto-inp" type="text" placeholder="前往講次 (如 0566 / 12A) Enter" />
+      <input id="inp-amrtf-cat-search" class="input-ctl" type="search" placeholder="搜尋關鍵字 (上限60筆)..." />
+    </div>
+    <div id="amrtf-cat-recent" class="cat-recent-row"></div>
     <div id="amrtf-catalog-list" class="cat-list"></div>
   </dialog>
 
+  <dialog id="voice-macro-dialog" class="quick-modal cat-dialog">
+    <div class="study-head">
+      <h3>🎙️ 已錄製語音動作清單（同動作覆蓋重錄）</h3>
+      <button id="btn-voice-dlg-close" class="btn btn-xs" type="button">關閉</button>
+    </div>
+    <div class="voice-wake-bar">
+      <label class="dsk-chk" title="現場有聲音時必須先喊引導詞，或按住 Ctrl 鍵直接說指令"><input id="chk-voice-wake" type="checkbox" checked /> 必須引導詞或按 Ctrl</label>
+      <input id="inp-voice-wakewords" class="input-ctl" type="text" value="壹舞台, 一舞台, 導播" placeholder="引導詞 (逗號分隔)" />
+      <button id="btn-voice-wake-rec" class="btn btn-xs" type="button" title="用說的補錄一個引導詞（如「導播」「壹舞台」）">🎙️ 補錄引導詞</button>
+      <button id="btn-voice-wake-save" class="btn btn-xs btn-dark" type="button">儲存</button>
+    </div>
+    <div id="voice-wake-chips" class="voice-wake-chips"></div>
+    <div class="voice-sens-bar">
+      <span class="voice-sens-lbl" title="往左抗噪（只收大聲近講）、往右高靈敏">🎚️ 收音靈敏度</span>
+      <input id="rng-voice-sens" type="range" min="10" max="95" value="55" />
+      <strong id="lbl-voice-sens">55</strong>
+      <div class="voice-vu-track" title="綠條超過紅線才會觸發收音，可把紅線調到高於現場雜音">
+        <div id="voice-vu-fill" class="voice-vu-fill"></div>
+        <div id="voice-vu-gate" class="voice-vu-gate"></div>
+      </div>
+    </div>
+    <div id="voice-miss-section" class="voice-miss-section" hidden></div>
+    <div id="voice-macro-list" class="cat-list"></div>
+  </dialog>
+
   <script type="module" src="./console.js"></script>
+  <script type="module" src="./console-ui-scale.js"></script>
 </body>
 </html>

@@ -4,11 +4,17 @@
  */
 
 import { mountDskElements, updateDskElements } from './shared-dsk.js';
-import { getLibraryTypeBadge } from '/core/shotbox-logic.mjs';
 import { createConsoleDocUi } from './console-doc-ui.js';
 import { createConsoleShotbox } from './console-shotbox.js';
 import { createConsoleStudyUi } from './console-study-ui.js';
 import { createConsoleDskUi } from './console-dsk-ui.js';
+import { createConsoleVoiceUi } from './console-voice-ui.js';
+import { createConsoleRundownUi, promptRename } from './console-rundown-ui.js';
+import { createConsoleMonitorInteract } from './console-monitor-interact.js';
+import { createConsolePptHelper } from './console-ppt-helper.js';
+import { createConsoleLayoutDock } from './console-layout-dock.js';
+import { createConsoleDragDrop } from './console-drag-drop.js';
+import { createLoadingFeedback, renderAiFeatureCatalog } from './console-ui-scale.js';
 
 const hudRam = document.getElementById('hud-ram');
 const hudProcs = document.getElementById('hud-procs');
@@ -16,13 +22,12 @@ const hudBb = document.getElementById('hud-bb');
 const hudBbChunks = document.getElementById('hud-bb-chunks');
 const hudAiPort = document.getElementById('hud-ai-port');
 const statusBanner = document.getElementById('status-banner');
-const rundownCount = document.getElementById('rundown-count');
-const rundownList = document.getElementById('rundown-list');
 const aiInfoBox = document.getElementById('ai-info-box');
 
 const btnBlackout = document.getElementById('btn-blackout');
 const btnBlackbox = document.getElementById('btn-blackbox');
 const btnCut = document.getElementById('btn-cut');
+const btnAiFunnel = document.getElementById('btn-ai-funnel');
 
 const pgmDskRefs = mountDskElements(document.getElementById('pgm-dsk-preview'));
 const pgmBlackoutTag = document.getElementById('pgm-blackout-tag');
@@ -38,20 +43,38 @@ let aiPort = 8892;
 let modalType = 'web';
 const wgcStreamCache = new Map();
 
+const voiceUi = createConsoleVoiceUi({
+  getAiPort: () => aiPort,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+});
+
 function mediaUrlFor(filePath) {
   if (!filePath) return '';
   if (/^https?:\/\//i.test(filePath)) return filePath;
   return `http://127.0.0.1:${aiPort}/media?path=${encodeURIComponent(filePath)}`;
 }
 
+const loadingFeedback = createLoadingFeedback({ getState: () => appState, statusBanner });
+
 async function sendCmd(cmdObj) {
-  const res = await window.onestage.dispatch(cmdObj);
-  if (!res.ok) {
-    statusBanner.textContent = `⚠️ 指令拒絕 [${res.code}]: ${res.error}`;
-  } else {
-    statusBanner.textContent = `✅ 已執行 ${res.cmd} · StateRev #${res.stateRev}`;
+  if (cmdObj?.cmd !== 'VOICE_CONTROL') {
+    const intercepted = await voiceUi.handleInterceptedCommand(cmdObj);
+    if (intercepted?.intercepted && intercepted.safeOnly) {
+      return { ok: true, intercepted: true, cmd: cmdObj.cmd };
+    }
   }
-  return res;
+  const endLoading = loadingFeedback.begin(cmdObj);
+  try {
+    const res = await window.onestage.dispatch(cmdObj);
+    if (!res.ok) {
+      statusBanner.textContent = `⚠️ 指令拒絕 [${res.code}]: ${res.error}`;
+    } else {
+      statusBanner.textContent = `✅ 已執行 ${res.cmd} · StateRev #${res.stateRev}`;
+    }
+    return res;
+  } finally {
+    endLoading();
+  }
 }
 
 const docUi = createConsoleDocUi({
@@ -62,10 +85,13 @@ const docUi = createConsoleDocUi({
 
 const shotboxUi = createConsoleShotbox({
   getState: () => appState,
-  sendCmd
+  sendCmd,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; },
+  promptRename
 });
 
-createConsoleStudyUi({
+const studyUi = createConsoleStudyUi({
+  getState: () => appState,
   sendCmd,
   setStatusBanner: (txt) => { statusBanner.textContent = txt; }
 });
@@ -73,6 +99,36 @@ createConsoleStudyUi({
 const dskUi = createConsoleDskUi({
   getState: () => appState,
   sendCmd
+});
+
+const rundownUi = createConsoleRundownUi({
+  sendCmd,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; },
+  promptRename
+});
+
+const monitorInteractUi = createConsoleMonitorInteract({
+  getState: () => appState,
+  sendCmd,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+});
+
+const pptHelperUi = createConsolePptHelper({
+  getState: () => appState,
+  sendCmd,
+  mediaUrlFor,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+});
+
+const layoutDockUi = createConsoleLayoutDock({
+  sendCmd,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+});
+
+createConsoleDragDrop({
+  getState: () => appState,
+  sendCmd,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
 });
 
 async function getSharedWgcStream(hwnd) {
@@ -115,8 +171,12 @@ async function getSharedWgcStream(hwnd) {
   return pending;
 }
 
+const POPOUT_PANEL = new URLSearchParams(window.location.search).get('panel');
+
 async function renderMonitor(slotName, slotState, state) {
+  if (POPOUT_PANEL && POPOUT_PANEL !== 'monitors') return;
   const titleEl = document.getElementById(`${slotName}-title`);
+  if (!titleEl) return;
   const metaEl = document.getElementById(`${slotName}-progress`);
   const phEl = document.getElementById(`${slotName}-placeholder`);
   const vidEl = document.getElementById(`${slotName}-video`);
@@ -130,22 +190,34 @@ async function renderMonitor(slotName, slotState, state) {
   } else if (slotState.type === 'pdf' || slotState.type === 'word') {
     metaEl.textContent = `第 ${slotState.slideIndex}/${Math.max(1, slotState.slideCount)} 頁 · ${Math.round((slotState.zoom || 1) * 100)}%`;
   } else if (slotState.type === 'web') {
-    metaEl.textContent = `字級 ${Math.round((slotState.zoomFactor || 1.25) * 100)}%`;
+    const isAmrtf = /^https?:\/\/(?:www\.)?amrtf\.org\b/i.test(slotState.source || '');
+    const pct = isAmrtf
+      ? Math.round((slotState.meta?.amrtfPrefs?.fontScale ?? state.studyPrefs?.amrtfDefaultStyle?.fontScale ?? 1) * 100)
+      : Math.round((slotState.zoomFactor || 1.25) * 100);
+    metaEl.textContent = `字級 ${pct}%`;
   } else {
     metaEl.textContent = slotState.type === 'idle' ? '' : slotState.type.toUpperCase();
   }
 
+  const webHwnd = slotState.type === 'web' && slotState.webDeckKey ? (state.webDecks?.[slotState.webDeckKey]?.hwnd || 0) : 0;
   phEl.hidden = slotState.type !== 'idle';
-  vidEl.hidden = !(slotState.type === 'ppt' || slotState.type === 'video');
+  vidEl.hidden = !(slotState.type === 'ppt' || slotState.type === 'video' || Boolean(webHwnd));
   imgEl.hidden = slotState.type !== 'image';
   txtEl.hidden = slotState.type !== 'text';
-  webEl.hidden = slotState.type !== 'web';
+  webEl.hidden = !(slotState.type === 'web' && !webHwnd);
 
   await docUi.renderSlotDoc(slotName, slotState);
 
   if (slotState.type === 'ppt' && slotState.pptDeckKey) {
     const hwnd = state.pptDecks?.[slotState.pptDeckKey]?.hwnd || 0;
     const stream = await getSharedWgcStream(hwnd);
+    if (stream && vidEl.srcObject !== stream) {
+      vidEl.removeAttribute('src');
+      vidEl.srcObject = stream;
+      vidEl.play().catch(() => {});
+    }
+  } else if (slotState.type === 'web' && webHwnd) {
+    const stream = await getSharedWgcStream(webHwnd);
     if (stream && vidEl.srcObject !== stream) {
       vidEl.removeAttribute('src');
       vidEl.srcObject = stream;
@@ -169,48 +241,6 @@ async function renderMonitor(slotName, slotState, state) {
   }
 }
 
-function renderRundown(state) {
-  rundownCount.textContent = String(state.rundown.length);
-  rundownList.innerHTML = '';
-
-  for (const cue of state.rundown) {
-    const card = document.createElement('div');
-    card.className = 'cue-item';
-    if (state.pvw.cueId === cue.id) card.classList.add('is-pvw');
-    if (state.pgm.cueId === cue.id) card.classList.add('is-pgm');
-
-    const top = document.createElement('div');
-    top.className = 'cue-top';
-    const badge = document.createElement('span');
-    badge.className = 'cue-type';
-    badge.dataset.type = cue.type;
-    badge.textContent = getLibraryTypeBadge(cue.type).short;
-
-    const title = document.createElement('span');
-    title.className = 'cue-title';
-    title.textContent = cue.title;
-    top.append(badge, title);
-
-    const actions = document.createElement('div');
-    actions.className = 'cue-actions';
-    const bPvw = document.createElement('button');
-    bPvw.className = 'btn btn-xs';
-    bPvw.type = 'button';
-    bPvw.textContent = '送預監 PVW';
-    bPvw.onclick = () => sendCmd({ cmd: 'DECK_LOAD_SLOT', slot: 'pvw', cueId: cue.id });
-
-    const bPgm = document.createElement('button');
-    bPgm.className = 'btn btn-xs btn-dark';
-    bPgm.type = 'button';
-    bPgm.textContent = '直上 PGM';
-    bPgm.onclick = () => sendCmd({ cmd: 'DECK_LOAD_SLOT', slot: 'pgm', cueId: cue.id });
-
-    actions.append(bPvw, bPgm);
-    card.append(top, actions);
-    rundownList.appendChild(card);
-  }
-}
-
 async function renderAll(state) {
   appState = state;
   const tel = state.telemetry || {};
@@ -224,19 +254,19 @@ async function renderAll(state) {
   btnBlackout.textContent = state.blackout ? '🟥 解除黑屏' : '⬛ 黑屏救場';
   pgmBlackoutTag.hidden = !state.blackout;
   dskUi.render(state);
+  voiceUi.syncFromState(state.voice);
 
   if (aiInfoBox) {
-    aiInfoBox.textContent =
-      `AI-Native 本機控制端點: http://127.0.0.1:${aiPort}\n` +
-      `• GET  /api/ai/schema   (取得強型別指令手冊，含 PPT / PDF / Word / Shotbox / DSK)\n` +
-      `• GET  /api/ai/state    (讀取單一 JSON 狀態樹, 當前 StateRev #${state.stateRev})\n` +
-      `• POST /api/ai/dispatch (執行指令，與操作員按鈕 100% 同源)\n` +
-      `• GET  /api/ai/screenshot?target=stage|console  • POST /api/ai/blackbox`;
+    renderAiFeatureCatalog(aiInfoBox, { aiPort, stateRev: state.stateRev });
   }
 
-  renderRundown(state);
+  rundownUi.render(state);
   shotboxUi.render(state);
+  studyUi.render(state);
+  layoutDockUi.render(state.layout, state.popouts);
   await Promise.all([renderMonitor('pvw', state.pvw, state), renderMonitor('pgm', state.pgm, state)]);
+  monitorInteractUi.render(state);
+  pptHelperUi.render(state);
   updateDskElements(pgmDskRefs, state.dsk);
 }
 
@@ -245,10 +275,11 @@ document.querySelectorAll('.dock-tab-btn').forEach((btn) => {
   btn.onclick = () => {
     const tab = btn.dataset.tab;
     document.querySelectorAll('.dock-tab-btn').forEach((b) => b.classList.toggle('btn-dark', b === btn));
-    ['library', 'study', 'dsk', 'ai'].forEach((name) => {
+    ['library', 'ppt', 'study', 'dsk', 'ai'].forEach((name) => {
       const pane = document.getElementById(`tab-${name}`);
       if (pane) pane.hidden = name !== tab;
     });
+    if (tab === 'ppt') pptHelperUi.onTabActivated();
   };
 });
 
@@ -273,47 +304,24 @@ for (const slot of ['pvw', 'pgm']) {
   };
   document.getElementById(`btn-${slot}-play`).onclick = () => sendCmd({ cmd: 'MEDIA_CONTROL', slot, action: 'toggle' });
   document.getElementById(`btn-${slot}-zoom-out`).onclick = () => {
-    const cur = appState?.[slot]?.zoomFactor || 1.25;
+    const s = appState?.[slot];
+    if (s?.type === 'web' && /^https?:\/\/(?:www\.)?amrtf\.org\b/i.test(s.source || '')) {
+      sendCmd({ cmd: 'AMRTF_SET_PREFS', slot, fontDelta: -0.1 });
+      return;
+    }
+    const cur = s?.zoomFactor || 1.25;
     sendCmd({ cmd: 'WEB_ZOOM', slot, zoomFactor: Number((cur - 0.15).toFixed(2)) });
   };
   document.getElementById(`btn-${slot}-zoom-in`).onclick = () => {
-    const cur = appState?.[slot]?.zoomFactor || 1.25;
+    const s = appState?.[slot];
+    if (s?.type === 'web' && /^https?:\/\/(?:www\.)?amrtf\.org\b/i.test(s.source || '')) {
+      sendCmd({ cmd: 'AMRTF_SET_PREFS', slot, fontDelta: 0.1 });
+      return;
+    }
+    const cur = s?.zoomFactor || 1.25;
     sendCmd({ cmd: 'WEB_ZOOM', slot, zoomFactor: Number((cur + 0.15).toFixed(2)) });
   };
 }
-
-document.getElementById('btn-add-ppt').onclick = async () => {
-  const fp = await window.onestage.pickFile('ppt');
-  if (fp) await sendCmd({ cmd: 'RUNDOWN_ADD', type: 'ppt', title: fp.split(/[\\/]/).pop(), source: fp });
-};
-document.getElementById('btn-add-doc').onclick = async () => {
-  const fp = await window.onestage.pickFile('doc');
-  if (!fp) return;
-  const type = /\.pdf$/i.test(fp) ? 'pdf' : 'word';
-  await sendCmd({ cmd: 'RUNDOWN_ADD', type, title: fp.split(/[\\/]/).pop(), source: fp });
-};
-document.getElementById('btn-add-media').onclick = async () => {
-  const fp = await window.onestage.pickFile('media');
-  if (!fp) return;
-  const isImg = /\.(png|jpe?g|webp|svg)$/i.test(fp);
-  await sendCmd({ cmd: 'RUNDOWN_ADD', type: isImg ? 'image' : 'video', title: fp.split(/[\\/]/).pop(), source: fp });
-};
-document.getElementById('btn-add-web').onclick = () => {
-  modalType = 'web';
-  modalHeading.textContent = '新增廣論／大慈恩／外部網頁';
-  modalTitle.value = '廣論時時聽合併範圍播放';
-  modalSrcLabel.textContent = '目標網址 (URL)';
-  modalSource.value = 'https://lamrimlink.com/merged-player#gl1/12A,747~12B,0,240';
-  quickModal.showModal();
-};
-document.getElementById('btn-add-text').onclick = () => {
-  modalType = 'text';
-  modalHeading.textContent = '新增舞台速投字卡';
-  modalTitle.value = '中場休息公告';
-  modalSrcLabel.textContent = '舞台全屏文字內容';
-  modalSource.value = '中場休息 15 分鐘\n請準時回座';
-  quickModal.showModal();
-};
 
 document.getElementById('modal-cancel').onclick = () => quickModal.close();
 modalForm.onsubmit = async (ev) => {
@@ -326,10 +334,56 @@ setInterval(() => {
   if (appState?.dsk) updateDskElements(pgmDskRefs, appState.dsk, Date.now());
 }, 250);
 
+let funnelEnabled = false;
+let funnelBusy = false;
+
+function renderFunnelBtn(state) {
+  if (!btnAiFunnel) return;
+  funnelEnabled = Boolean(state?.enabled);
+  btnAiFunnel.classList.toggle('btn-active-green', funnelEnabled);
+  btnAiFunnel.textContent = funnelEnabled ? '🌐 通道: 開啟' : '🌐 通道: 關閉';
+  btnAiFunnel.title = funnelEnabled && state?.url
+    ? `對外通道已開啟：${state.url}（點擊關閉）`
+    : '點擊開啟 Tailscale Funnel 對外 HTTPS 通道';
+}
+
+async function refreshFunnelStatus() {
+  try {
+    const res = await fetch(`http://127.0.0.1:${aiPort}/api/ai/funnel`);
+    const data = await res.json();
+    if (data.ok) renderFunnelBtn(data);
+  } catch {}
+}
+
+btnAiFunnel?.addEventListener('click', async () => {
+  if (funnelBusy) return;
+  funnelBusy = true;
+  const target = !funnelEnabled;
+  btnAiFunnel.textContent = target ? '⏳ 開啟中...' : '⏳ 關閉中...';
+  try {
+    const res = await fetch(`http://127.0.0.1:${aiPort}/api/ai/funnel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: target })
+    });
+    const data = await res.json();
+    renderFunnelBtn(data);
+    statusBanner.textContent = data.enabled
+      ? `🌐 對外通道已開啟：${data.url}`
+      : '🔒 對外通道已關閉（僅限本機連線）';
+  } catch (err) {
+    statusBanner.textContent = `❌ 切換對外通道失敗：${err.message}`;
+    await refreshFunnelStatus();
+  } finally {
+    funnelBusy = false;
+  }
+});
+
 async function boot() {
   const ctx = await window.onestage.getBootContext();
   if (ctx?.aiPort) aiPort = ctx.aiPort;
   if (ctx?.state) await renderAll(ctx.state);
+  refreshFunnelStatus();
   window.onestage.onStateChange((next) => renderAll(next));
 }
 

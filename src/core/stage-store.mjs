@@ -7,6 +7,10 @@ import { validateCommand } from './command-schema.mjs';
 import { createDefaultShotboxConfig, normalizeShotboxConfig } from './shotbox-logic.mjs';
 import { normalizeFavorites } from './overlay-design.mjs';
 import { loadItemIntoSlot, handleExtendedCommand } from './stage-store-handlers.mjs';
+import { handleRundownCommand, normalizeRundownList } from './rundown-logic.mjs';
+import { createDefaultLaserState, handleInteractCommand } from './interact-logic.mjs';
+import { createDefaultPopoutsState, normalizePopoutsState, normalizeUiLayout } from './layout-dock-logic.mjs';
+import { normalizeStudyPrefs } from './study-prefs-logic.mjs';
 
 export function createEmptySlotState() {
   return {
@@ -23,6 +27,7 @@ export function createEmptySlotState() {
     panX: 0,
     panY: 0,
     pptDeckKey: null, // 'deckA' | 'deckB' — 綁定底層雙槽原生 PowerPoint 實例，CUT 時零視窗搬移！
+    webDeckKey: null, // 'webA' | 'webB' — 綁定底層雙槽背景網頁引擎，PVW 靜音、CUT 零重載切換！
     slideIndex: 1,
     slideCount: 0,
     clickIndex: 0,
@@ -35,22 +40,30 @@ export function createEmptySlotState() {
   };
 }
 
-export function createInitialState({ initialLibrary = [], initialShotbox = null, initialDskFavorites = null } = {}) {
+export function createInitialState({
+  initialLibrary = [],
+  initialShotbox = null,
+  initialDskFavorites = null,
+  initialRundown = [],
+  initialLayout = null,
+  initialStudyPrefs = null
+} = {}) {
   return {
     stateRev: 1,
     updatedAt: Date.now(),
     blackout: false,
     transitionMs: 180,
-    rundown: [],
+    layout: normalizeUiLayout(initialLayout),
+    popouts: createDefaultPopoutsState(),
+    rundown: normalizeRundownList(initialRundown),
     library: Array.isArray(initialLibrary) ? structuredClone(initialLibrary) : [],
     shotbox: initialShotbox ? normalizeShotboxConfig(initialShotbox) : createDefaultShotboxConfig(),
     dskFavorites: normalizeFavorites(initialDskFavorites),
-    bgAudio: {
-      playing: false,
-      libraryId: null,
-      title: '',
-      source: ''
-    },
+    studyPrefs: normalizeStudyPrefs(initialStudyPrefs),
+    bgAudio: { playing: false, libraryId: null, title: '', source: '' },
+    voice: { listening: false, requireWakeWord: true, sensitivity: 55, wakeWords: ['壹舞台', '一舞台', '導播'], macroCount: 0 },
+    stageWindow: { visible: false, hasExternalDisplay: false },
+    laser: createDefaultLaserState(),
     pvw: createEmptySlotState(),
     pgm: createEmptySlotState(),
     dsk: {
@@ -91,14 +104,11 @@ export function createInitialState({ initialLibrary = [], initialShotbox = null,
       deckA: { filePath: '', hwnd: 0, mediaSourceId: '', slideIndex: 1, slideCount: 0, clickIndex: 0, clickCount: 0 },
       deckB: { filePath: '', hwnd: 0, mediaSourceId: '', slideIndex: 1, slideCount: 0, clickIndex: 0, clickCount: 0 }
     },
-    telemetry: {
-      totalMemoryMB: 0,
-      electronMemoryMB: 0,
-      pptMemoryMB: 0,
-      processCount: 1,
-      blackboxBytes: 0,
-      blackboxChunks: 0
-    }
+    webDecks: {
+      webA: { url: '', hwnd: 0, mediaSourceId: '', zoomFactor: 1.25, engineType: 'web', isPlaying: false, currentTime: 0, duration: 0, playbackRate: 1 },
+      webB: { url: '', hwnd: 0, mediaSourceId: '', zoomFactor: 1.25, engineType: 'web', isPlaying: false, currentTime: 0, duration: 0, playbackRate: 1 }
+    },
+    telemetry: { totalMemoryMB: 0, electronMemoryMB: 0, pptMemoryMB: 0, processCount: 1, blackboxBytes: 0, blackboxChunks: 0 }
   };
 }
 
@@ -108,10 +118,16 @@ export function createStageStore({
   now = () => Date.now(),
   initialLibrary = [],
   initialShotbox = null,
-  initialDskFavorites = null
+  initialDskFavorites = null,
+  initialRundown = [],
+  initialLayout = null,
+  initialStudyPrefs = null
 } = {}) {
-  let state = createInitialState({ initialLibrary, initialShotbox, initialDskFavorites });
-  let cueCounter = 1;
+  let state = createInitialState({ initialLibrary, initialShotbox, initialDskFavorites, initialRundown, initialLayout, initialStudyPrefs });
+  let cueCounter = state.rundown.reduce((max, c) => {
+    const m = /^cue-(\d+)$/.exec(String(c.id || ''));
+    return m ? Math.max(max, Number(m[1]) + 1) : max;
+  }, 1);
   const listeners = new Set();
 
   function cloneState() {
@@ -152,47 +168,17 @@ export function createStageStore({
 
     try {
       let effectResult = null;
-      const extOut = await handleExtendedCommand({
-        cmd,
-        payload,
-        state,
-        onEffect,
-        createEmptySlotState,
-        allocatePptDeckKey,
-        now
-      });
-
-      if (extOut.handled) {
-        if (extOut.error) return extOut.error;
-        effectResult = extOut.result;
+      let handledOut = await handleRundownCommand({ cmd, payload, state, onEffect, nextCueId: () => `cue-${cueCounter++}` });
+      if (!handledOut.handled) handledOut = await handleInteractCommand({ cmd, payload, state, onEffect });
+      if (!handledOut.handled) {
+        handledOut = await handleExtendedCommand({ cmd, payload, state, onEffect, createEmptySlotState, allocatePptDeckKey, now });
+      }
+      if (handledOut.handled) {
+        if (handledOut.error) return handledOut.error;
+        effectResult = handledOut.result;
       } else {
         switch (cmd) {
-          case 'RUNDOWN_ADD': {
-            const id = payload.id || `cue-${cueCounter++}`;
-            const existingIdx = state.rundown.findIndex((c) => c.id === id);
-            const item = {
-              id,
-              type: payload.type,
-              title: payload.title,
-              source: payload.source,
-              meta: payload.meta ? structuredClone(payload.meta) : {}
-            };
-            if (existingIdx >= 0) state.rundown[existingIdx] = item;
-            else state.rundown.push(item);
-            effectResult = { cue: structuredClone(item) };
-            break;
-          }
-
-          case 'RUNDOWN_REMOVE': {
-            const beforeLen = state.rundown.length;
-            state.rundown = state.rundown.filter((c) => c.id !== payload.cueId);
-            if (state.rundown.length === beforeLen) {
-              return { ok: false, code: 'CUE_NOT_FOUND', error: `Cue "${payload.cueId}" not found`, stateRev: state.stateRev };
-            }
-            break;
-          }
-
-          case 'DECK_LOAD_SLOT': {
+            case 'DECK_LOAD_SLOT': {
             const cue = state.rundown.find((c) => c.id === payload.cueId);
             if (!cue) {
               return { ok: false, code: 'CUE_NOT_FOUND', error: `Cue "${payload.cueId}" not found`, stateRev: state.stateRev };
@@ -231,6 +217,21 @@ export function createStageStore({
 
           case 'DECK_BLACKOUT': {
             state.blackout = payload.active;
+            break;
+          }
+
+          case 'VOICE_CONTROL': {
+            if (typeof payload.listening === 'boolean') state.voice.listening = payload.listening;
+            if (typeof payload.requireWakeWord === 'boolean') state.voice.requireWakeWord = payload.requireWakeWord;
+            if (typeof payload.sensitivity === 'number') {
+              state.voice.sensitivity = Math.max(10, Math.min(95, Math.round(payload.sensitivity)));
+            }
+            if (Array.isArray(payload.wakeWords?.list)) {
+              state.voice.wakeWords = payload.wakeWords.list.map((w) => String(w).trim()).filter(Boolean);
+            }
+            if (onEffect) {
+              await onEffect({ type: 'VOICE_SYNC_SETTINGS', voice: { ...state.voice } });
+            }
             break;
           }
 
@@ -278,7 +279,14 @@ export function createStageStore({
               target.seekTime = payload.time;
             }
             if (target.type === 'web' && onEffect) {
-              await onEffect({ type: 'WEB_MEDIA_CONTROL', slot: payload.slot, action: payload.action, time: payload.time });
+              await onEffect({
+                type: 'WEB_MEDIA_CONTROL',
+                slot: payload.slot,
+                deckKey: target.webDeckKey,
+                action: payload.action,
+                time: payload.time,
+                rate: payload.rate
+              });
             }
             break;
           }
@@ -294,7 +302,7 @@ export function createStageStore({
               }
             }
             if (target.type === 'web' && onEffect) {
-              await onEffect({ type: 'WEB_ZOOM', slot: payload.slot, zoomFactor: clamped });
+              await onEffect({ type: 'WEB_ZOOM', slot: payload.slot, deckKey: target.webDeckKey, zoomFactor: clamped });
             }
             break;
           }
@@ -303,6 +311,13 @@ export function createStageStore({
             if (onEffect) {
               effectResult = await onEffect({ type: 'BLACKBOX_CAPTURE', reason: payload.reason || '' });
             }
+            break;
+          }
+
+          case 'STAGE_WINDOW': {
+            const nextVisible = typeof payload.visible === 'boolean' ? payload.visible : !state.stageWindow.visible;
+            const applied = onEffect ? await onEffect({ type: 'STAGE_WINDOW_SET', visible: nextVisible }) : nextVisible;
+            state.stageWindow = { ...state.stageWindow, visible: Boolean(applied) };
             break;
           }
         }
@@ -322,6 +337,27 @@ export function createStageStore({
   function updateTelemetry(partial) {
     state.telemetry = { ...state.telemetry, ...partial };
     return bumpAndNotify('TELEMETRY_UPDATE');
+  }
+
+  function updateVoiceState(partial) {
+    state.voice = { ...state.voice, ...partial };
+    return bumpAndNotify('VOICE_STATE_SYNC');
+  }
+
+  function updateStageWindow(partial) {
+    state.stageWindow = { ...state.stageWindow, ...partial };
+    return bumpAndNotify('STAGE_WINDOW_SYNC');
+  }
+
+  function updatePopouts(nextPopouts) {
+    state.popouts = normalizePopoutsState(nextPopouts);
+    return bumpAndNotify('PANEL_POPOUT_SYNC');
+  }
+
+  function updateWebDeckMeta(deckKey, partial) {
+    if (!state.webDecks[deckKey] || !partial) return cloneState();
+    state.webDecks[deckKey] = { ...state.webDecks[deckKey], ...partial };
+    return bumpAndNotify('WEB_DECK_META');
   }
 
   function updatePptDeckMeta(deckKey, partial) {
@@ -347,6 +383,10 @@ export function createStageStore({
     getState: cloneState,
     dispatch,
     updateTelemetry,
+    updateVoiceState,
+    updateStageWindow,
+    updatePopouts,
+    updateWebDeckMeta,
     updatePptDeckMeta,
     subscribe
   };

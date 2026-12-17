@@ -120,6 +120,19 @@ html, body {
   display: none !important;
 }
 
+.stage-laser-dot {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #ff2e2e 38%, rgba(255, 24, 24, 0.55) 70%, transparent 100%);
+  box-shadow: 0 0 14px 4px rgba(255, 30, 30, 0.85);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 960;
+}
+.stage-laser-dot[hidden] { display: none !important; }
+
 .stage-blackout {
   position: absolute;
   inset: 0;

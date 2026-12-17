@@ -1,17 +1,30 @@
 /**
- * OneStage (壹舞台) — 主控台 6-Pad Shotbox 快捷盤 ＋ 永久素材庫渲染與 Ctrl+1~6 快捷鍵控制器
+ * OneStage (壹舞台) — 主控台「常用」6 格快捷盤（滑鼠拖入流程/素材、右鍵/×移除）＋ 永久素材庫控制器
  */
 
 import {
-  SHOTBOX_PAD_IDS,
   SHOTBOX_VISUAL_PAD_ORDER,
   LIBRARY_CATEGORIES,
-  getPadShortcutLabel,
   resolvePadShortcutFromKeyEvent,
+  resolveShotboxSlotItem,
   filterLibraryItems,
   getLibraryTypeBadge,
   computeShotboxPadStatus
 } from '/core/shotbox-logic.mjs';
+
+const MIME_PANEL = 'application/x-onestage-panel';
+const MIME_CUE = 'application/x-onestage-cue';
+const MIME_LIB = 'application/x-onestage-lib';
+
+function hasDragType(dt, mime) {
+  return Boolean(dt?.types && Array.from(dt.types).includes(mime));
+}
+
+function isOsFileDrag(dt) {
+  if (!dt) return false;
+  if (hasDragType(dt, MIME_PANEL) || hasDragType(dt, MIME_CUE) || hasDragType(dt, MIME_LIB)) return false;
+  return hasDragType(dt, 'Files') || (dt.files && dt.files.length > 0);
+}
 
 function inferTypeByPath(filePath) {
   const lower = String(filePath || '').toLowerCase();
@@ -23,7 +36,7 @@ function inferTypeByPath(filePath) {
   return 'video';
 }
 
-export function createConsoleShotbox({ getState, sendCmd }) {
+export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promptRename }) {
   const padGrid = document.getElementById('shotbox-grid');
   const modePvwBtn = document.getElementById('btn-shotbox-mode-pvw');
   const modePgmBtn = document.getElementById('btn-shotbox-mode-pgm');
@@ -71,7 +84,7 @@ export function createConsoleShotbox({ getState, sendCmd }) {
     padGrid.innerHTML = '';
     for (const padId of SHOTBOX_VISUAL_PAD_ORDER) {
       const slot = cfg.pads?.[padId] || cfg.pads?.[String(padId)] || null;
-      const item = slot ? (state.library || []).find((it) => it.id === slot.libraryId) || null : null;
+      const item = resolveShotboxSlotItem(slot, state.library);
       const status = computeShotboxPadStatus({ item, state });
       const badge = item ? getLibraryTypeBadge(item.type) : null;
 
@@ -80,38 +93,120 @@ export function createConsoleShotbox({ getState, sendCmd }) {
       btn.dataset.padId = String(padId);
       btn.setAttribute('role', 'button');
       btn.setAttribute('tabindex', '0');
+      btn.title = item ? `${item.title}（點擊觸發；右鍵或按 × 移除；拖入可覆蓋）` : '直接從流程或素材庫拖曳項目至此格';
 
       const topRow = document.createElement('div');
       topRow.className = 'pad-top';
 
-      const keyTag = document.createElement('span');
-      keyTag.className = 'pad-hotkey';
-      keyTag.textContent = getPadShortcutLabel(padId);
-      topRow.appendChild(keyTag);
-
       if (item) {
+        const padOps = document.createElement('span');
+        padOps.className = 'pad-ops';
+
+        const ren = document.createElement('button');
+        ren.type = 'button';
+        ren.className = 'pad-rename';
+        ren.textContent = '✎';
+        ren.title = '修改此格常用短名（留空恢復原名，不動原檔名）';
+        ren.onclick = async (ev) => {
+          ev.stopPropagation();
+          const current = slot.customLabel || item.title;
+          const nextLabel = await promptRename?.({
+            heading: `修改常用格 ${padId} 名稱`,
+            value: current,
+            hint: '僅修改此常用格顯示短名（留空恢復原名，不動原始檔名）',
+            allowEmpty: true
+          });
+          if (nextLabel === null) return;
+          const res = await sendCmd({ cmd: 'SHOTBOX_RENAME', padId, customLabel: nextLabel });
+          if (res?.ok) {
+            setStatusBanner?.(nextLabel ? `✏️ 常用格 ${padId} 已改名為「${nextLabel}」` : `✏️ 常用格 ${padId} 已恢復原名`);
+          }
+        };
+
         const clr = document.createElement('button');
         clr.type = 'button';
         clr.className = 'pad-clear';
         clr.textContent = '×';
-        clr.title = '清除此格綁定';
+        clr.title = '移除此格常用';
         clr.onclick = (ev) => {
           ev.stopPropagation();
           sendCmd({ cmd: 'SHOTBOX_ASSIGN', padId, libraryId: '' });
+          setStatusBanner?.(`🗑️ 已移除常用格 ${padId}`);
         };
-        topRow.appendChild(clr);
+        padOps.append(ren, clr);
+        topRow.appendChild(padOps);
       }
 
       const body = document.createElement('div');
       body.className = 'pad-label';
       body.textContent = item
         ? `${badge?.icon || ''} ${slot.customLabel || item.title}`
-        : '未綁定素材';
+        : '拖入此格';
 
-      btn.append(topRow, body);
+      if (item) {
+        btn.append(topRow, body);
+      } else {
+        btn.append(body);
+      }
       btn.onclick = () => {
         if (item) sendCmd({ cmd: 'SHOTBOX_TRIGGER', padId });
       };
+      btn.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        if (!item) return;
+        sendCmd({ cmd: 'SHOTBOX_ASSIGN', padId, libraryId: '' });
+        setStatusBanner?.(`🗑️ 已移除常用格 ${padId}`);
+      });
+
+      btn.addEventListener('dragover', (ev) => {
+        const dt = ev.dataTransfer;
+        if (hasDragType(dt, MIME_PANEL)) return;
+        if (!hasDragType(dt, MIME_CUE) && !hasDragType(dt, MIME_LIB) && !isOsFileDrag(dt)) return;
+        ev.preventDefault();
+        if (dt) dt.dropEffect = 'copy';
+        btn.classList.add('is-drop-over');
+      });
+      btn.addEventListener('dragleave', (ev) => {
+        if (!btn.contains(ev.relatedTarget)) btn.classList.remove('is-drop-over');
+      });
+      btn.addEventListener('drop', async (ev) => {
+        btn.classList.remove('is-drop-over');
+        const dt = ev.dataTransfer;
+        if (hasDragType(dt, MIME_PANEL)) return;
+        if (!hasDragType(dt, MIME_CUE) && !hasDragType(dt, MIME_LIB) && !isOsFileDrag(dt)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (hasDragType(dt, MIME_CUE)) {
+          const cueId = dt.getData(MIME_CUE);
+          if (!cueId) return;
+          const cue = (getState()?.rundown || []).find((c) => c.id === cueId);
+          const res = await sendCmd({ cmd: 'SHOTBOX_ASSIGN', padId, cueId });
+          if (res?.ok && cue) setStatusBanner?.(`⭐ 已將流程「${cue.title}」放入常用格 ${padId}`);
+          return;
+        }
+        if (hasDragType(dt, MIME_LIB)) {
+          const libraryId = dt.getData(MIME_LIB);
+          if (!libraryId) return;
+          const lib = (getState()?.library || []).find((it) => it.id === libraryId);
+          const res = await sendCmd({ cmd: 'SHOTBOX_ASSIGN', padId, libraryId });
+          if (res?.ok && lib) setStatusBanner?.(`⭐ 已將素材「${lib.title}」放入常用格 ${padId}`);
+          return;
+        }
+        const files = Array.from(dt?.files || []);
+        if (files.length > 0) {
+          const f = files[0];
+          const fp = String(window.onestage?.getPathForFile?.(f) || f?.path || '').trim();
+          if (!fp) return;
+          const title = f.name || fp.split(/[\\/]/).pop() || '未命名素材';
+          const addRes = await sendCmd({ cmd: 'LIBRARY_ADD', type: inferTypeByPath(fp), title, source: fp });
+          const newLibId = addRes?.result?.item?.id;
+          if (newLibId) {
+            await sendCmd({ cmd: 'SHOTBOX_ASSIGN', padId, libraryId: newLibId });
+            setStatusBanner?.(`⭐ 已匯入「${title}」並放入常用格 ${padId}`);
+          }
+        }
+      });
+
       padGrid.appendChild(btn);
     }
   }
@@ -135,6 +230,16 @@ export function createConsoleShotbox({ getState, sendCmd }) {
 
       const card = document.createElement('div');
       card.className = `lib-card status-${status}`;
+      card.draggable = true;
+      card.dataset.libraryId = item.id;
+      card.title = '可拖曳至「常用」、「課程流程」或 PVW/PGM 監視器';
+      card.addEventListener('dragstart', (ev) => {
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = 'copy';
+          ev.dataTransfer.setData('application/x-onestage-lib', item.id);
+          ev.dataTransfer.setData('text/plain', item.id);
+        }
+      });
 
       const info = document.createElement('div');
       info.className = 'lib-info';
@@ -174,21 +279,16 @@ export function createConsoleShotbox({ getState, sendCmd }) {
         ops.append(bPvw, bPgm);
       }
 
-      const sel = document.createElement('select');
-      sel.className = 'input-ctl pad-bind-sel';
-      sel.innerHTML = '<option value="">綁 Pad ▾</option>';
-      for (const pid of SHOTBOX_PAD_IDS) {
-        const opt = document.createElement('option');
-        opt.value = String(pid);
-        opt.textContent = `Pad ${pid}`;
-        if (state.shotbox?.pads?.[pid]?.libraryId === item.id) opt.selected = true;
-        sel.appendChild(opt);
-      }
-      sel.onchange = () => {
-        const pid = Number(sel.value);
-        if (pid >= 1 && pid <= 6) {
-          sendCmd({ cmd: 'SHOTBOX_ASSIGN', padId: pid, libraryId: item.id });
-        }
+      const bRen = document.createElement('button');
+      bRen.type = 'button';
+      bRen.className = 'btn btn-sm';
+      bRen.textContent = '✏️';
+      bRen.title = '修改顯示名稱（不動電腦原始檔名）';
+      bRen.onclick = async () => {
+        const nextTitle = await promptRename?.({ heading: '修改素材顯示名稱', value: item.title });
+        if (nextTitle === null || nextTitle === item.title) return;
+        const res = await sendCmd({ cmd: 'LIBRARY_RENAME', libraryId: item.id, title: nextTitle });
+        if (res?.ok) setStatusBanner?.(`✏️ 素材已改名為「${nextTitle}」（原檔名不變）`);
       };
 
       const bDel = document.createElement('button');
@@ -198,7 +298,7 @@ export function createConsoleShotbox({ getState, sendCmd }) {
       bDel.title = '從永久素材庫移除';
       bDel.onclick = () => sendCmd({ cmd: 'LIBRARY_REMOVE', libraryId: item.id });
 
-      ops.append(sel, bDel);
+      ops.append(bRen, bDel);
       card.append(info, ops);
       libGrid.appendChild(card);
     }
@@ -227,7 +327,8 @@ export function createConsoleShotbox({ getState, sendCmd }) {
     const padId = resolvePadShortcutFromKeyEvent(ev);
     if (!padId) return;
     const st = getState();
-    if (st?.shotbox?.pads?.[padId]?.libraryId) {
+    const slot = st?.shotbox?.pads?.[padId] || st?.shotbox?.pads?.[String(padId)];
+    if (resolveShotboxSlotItem(slot, st?.library)) {
       ev.preventDefault();
       sendCmd({ cmd: 'SHOTBOX_TRIGGER', padId });
     }
