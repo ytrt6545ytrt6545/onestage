@@ -50,7 +50,7 @@ const POPOUT_PRESETS = Object.freeze({
   dock: { title: 'OneStage — 素材與功能塢', width: 720, height: 340, minWidth: 360, minHeight: 220 }
 });
 
-export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, aiPort, pptDriver, webDeckDriver, store, onConsoleClosed }) {
+export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, aiPort, pptDriver, webDeckDriver, store, onConsoleClosed, getStageTargetMode = () => 'auto', onDisplayChanged = null }) {
   let stageWin = null;
   let consoleWin = null;
   const popoutWins = new Map();
@@ -58,7 +58,8 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
   function getDisplays() {
     const primary = screen.getPrimaryDisplay();
     const all = screen.getAllDisplays();
-    const external = all.find((d) => d.id !== primary.id) || null;
+    // T-06：目標模式 primary＝強制舞台留在主螢幕 PiP，即使有副螢幕也不外送
+    const external = getStageTargetMode() === 'primary' ? null : (all.find((d) => d.id !== primary.id) || null);
     return { primary, all, external };
   }
 
@@ -115,6 +116,16 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
     }
     try { pptDriver.repositionAllDecks?.(); } catch {}
     try { webDeckDriver?.repositionAllDecks?.(); } catch {}
+    try { onDisplayChanged?.(); } catch {}
+  }
+
+  /** T-06：顯示目標模式／虛擬螢幕切換後，依最新拓撲重新擺放舞台（副螢幕全螢幕或主螢幕 PiP） */
+  function refreshStagePlacement() {
+    if (!stageWin || stageWin.isDestroyed()) return false;
+    const { external } = getDisplays();
+    if (external || stageWin.isVisible()) setStageVisible(true);
+    store.updateStageWindow({ visible: stageWin.isVisible(), hasExternalDisplay: Boolean(external) });
+    return true;
   }
 
   function createWindows() {
@@ -330,6 +341,7 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
     createWindows,
     destroyWindows,
     setStageVisible,
+    refreshStagePlacement,
     openPopout,
     closePopout,
     closeAllPopouts,

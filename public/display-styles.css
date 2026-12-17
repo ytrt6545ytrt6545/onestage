@@ -1,0 +1,10 @@
+/* T-06 顯示拓撲狀態燈號（純狀態投影：data-tone 來自 buildVirtualDisplayUiModel） */
+.display-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; border: 1px solid var(--border, #d4d4cc); background: #fff; white-space: nowrap; cursor: default;
+}
+.display-pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
+.display-pill[data-tone='ready']::before { background: #16a34a; }
+.display-pill[data-tone='virtual']::before { background: #2563eb; }
+.display-pill[data-tone='standby']::before { background: #d97706; }
+.display-pill[data-tone='single']::before { background: #9ca3af; }

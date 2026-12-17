@@ -8,6 +8,7 @@ import { handleMediaRenameCommand } from './shotbox-logic.mjs';
 import { handleStudyCommand } from './study-command-handlers.mjs';
 import { handleDskCommand } from './dsk-command-handlers.mjs';
 import { handleDskAssetCommand } from './dsk-asset-handlers.mjs';
+import { handleDisplayCommand } from './display-handlers.mjs';
 import { handlePopoutCommand } from './layout-dock-logic.mjs';
 import { handleDocCommand } from './doc-command-handlers.mjs';
 import { handleLibraryCommand } from './library-command-handlers.mjs';
@@ -81,6 +82,12 @@ export async function handleExtendedCommand({
     case 'DSK_ASSET_CATALOG':
     case 'DSK_ASSET_LOCAL_FONTS':
       return handleDskAssetCommand({ cmd, payload, state, onEffect });
+
+    case 'DISPLAY_TOPOLOGY':
+    case 'DISPLAY_VIRTUAL_ENABLE':
+    case 'DISPLAY_VIRTUAL_DISABLE':
+    case 'DISPLAY_SET_TARGET':
+      return handleDisplayCommand({ cmd, payload, state, onEffect });
 
     default:
       return { handled: false };

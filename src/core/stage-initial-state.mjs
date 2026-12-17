@@ -8,6 +8,7 @@ import { normalizeRundownList } from './rundown-logic.mjs';
 import { createDefaultLaserState } from './interact-logic.mjs';
 import { createDefaultPopoutsState, normalizeUiLayout } from './layout-dock-logic.mjs';
 import { normalizeStudyPrefs } from './study-prefs-logic.mjs';
+import { emptyDisplayTopology } from './display-handlers.mjs';
 
 export function createEmptySlotState() {
   return {
@@ -61,6 +62,8 @@ export function createInitialState({
     bgAudio: { playing: false, libraryId: null, title: '', source: '' },
     voice: { listening: false, requireWakeWord: true, sensitivity: 55, wakeWords: ['壹舞台', '一舞台', '導播'], macroCount: 0 },
     stageWindow: { visible: false, hasExternalDisplay: false },
+    // T-06：顯示拓撲（由主進程 display 卡匣探測後寫入；AI 以 DISPLAY_TOPOLOGY 重新探測）
+    displayTopology: emptyDisplayTopology(),
     laser: createDefaultLaserState(),
     pvw: createEmptySlotState(),
     pgm: createEmptySlotState(),

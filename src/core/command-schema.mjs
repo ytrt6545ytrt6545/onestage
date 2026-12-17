@@ -16,6 +16,7 @@ import { POPOUT_COMMAND_SPECS } from './layout-dock-logic.mjs';
 import { STUDY_COMMAND_SPECS } from './study-prefs-logic.mjs';
 import { TEXT_COMMAND_SPECS } from './schema-text-specs.mjs';
 import { DSK_ASSET_COMMAND_SPECS } from './schema-dsk-asset-specs.mjs';
+import { DISPLAY_COMMAND_SPECS } from './schema-display-specs.mjs';
 
 export { CUE_TYPES, SLOTS, DOC_VIEW_MODES };
 
@@ -30,7 +31,8 @@ export const COMMAND_SPECS = Object.freeze({
   ...POPOUT_COMMAND_SPECS,
   ...STUDY_COMMAND_SPECS,
   ...TEXT_COMMAND_SPECS,
-  ...DSK_ASSET_COMMAND_SPECS
+  ...DSK_ASSET_COMMAND_SPECS,
+  ...DISPLAY_COMMAND_SPECS
 });
 
 /**

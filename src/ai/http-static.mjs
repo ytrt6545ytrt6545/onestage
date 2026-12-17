@@ -53,6 +53,7 @@ export const CORE_WHITELIST = new Set([
   'schema-stage-specs.mjs',
   'schema-dsk-specs.mjs',
   'schema-dsk-asset-specs.mjs',
+  'schema-display-specs.mjs',
   'schema-doc-specs.mjs',
   'schema-library-specs.mjs',
   'schema-system-specs.mjs'

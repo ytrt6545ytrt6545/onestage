@@ -14,6 +14,8 @@ import { createBlackboxRing } from '../core/blackbox-ring.mjs';
 import { createLibraryStore } from '../core/library-store.mjs';
 import { createDskFavoritesStore } from '../core/dsk-favorites-store.mjs';
 import { createDskAssetsStore } from '../cartridges/dsk-assets/dsk-assets-store.mjs';
+import { createVirtualDisplayManager } from '../cartridges/display/virtual-display-manager.mjs';
+import { enumDisplayAdapters } from '../native/win32-display.mjs';
 import { AmrtfLessonRegistry } from '../core/amrtf-lesson-registry.mjs';
 import { createPptDriver } from '../native/ppt-driver.mjs';
 import { createWordDriver } from '../native/word-driver.mjs';
@@ -64,6 +66,7 @@ const webDeckDriver = createWebDeckDriver({ BrowserWindow, stageWidth: 1280, sta
 const libraryStore = createLibraryStore({ dataDir: DATA_DIR });
 const dskFavStore = createDskFavoritesStore({ dataDir: DATA_DIR });
 const dskAssets = createDskAssetsStore({ dir: path.join(DATA_DIR, 'dsk-assets') });
+const displayManager = createVirtualDisplayManager({ screen, enumAdapters: enumDisplayAdapters });
 const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
 const amrtfRegistry = new AmrtfLessonRegistry({
   storePath: path.join(DATA_DIR, 'series-latest.json'),
@@ -103,6 +106,7 @@ const store = createStageStore({
     libraryStore,
     dskFavStore,
     dskAssets,
+    displayManager,
     resolveWindowMediaSourceId,
     exportBlackboxToDisk,
     getWebMediaBridge: () => webMediaBridge,
@@ -128,6 +132,8 @@ function createWindows() {
     pptDriver,
     webDeckDriver,
     store,
+    getStageTargetMode: () => displayManager.getTargetMode(),
+    onDisplayChanged: () => { store.dispatch({ cmd: 'DISPLAY_TOPOLOGY' }).catch(() => {}); },
     onConsoleClosed: () => {
       consoleWin = null;
       gracefulShutdown();
@@ -146,6 +152,7 @@ async function gracefulShutdown() {
     clearInterval(telemetryTimer);
     telemetryTimer = null;
   }
+  try { await displayManager.shutdownRestoreIfNeeded(); } catch {}
   windowCoordinator?.destroyWindows();
   stageWin = null;
   consoleWin = null;
@@ -210,6 +217,7 @@ app.whenReady().then(async () => {
   }
 
   createWindows();
+  store.dispatch({ cmd: 'DISPLAY_TOPOLOGY' }).catch(() => {});
   refreshMemoryTelemetry();
   telemetryTimer = setInterval(refreshMemoryTelemetry, 3000);
 
