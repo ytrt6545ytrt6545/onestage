@@ -130,6 +130,20 @@ describe('🛡️ 架構靜態防禦硬鎖 (Anti-Bloat & Anti-Trojan Guardrails)
       assert.ok(fs.existsSync(full) && fs.statSync(full).size > 200, `缺少必要移植規範或功能表檔案: ${docRel}`);
     }
   });
+
+  test('T-01 中樞解壓硬鎖：5 個中樞檔必須維持 < 250 行（新增領域功能請走獨立 Slice／模組）', () => {
+    const hubs = [
+      'src/core/command-schema.mjs',
+      'src/core/stage-store.mjs',
+      'src/core/stage-store-handlers.mjs',
+      'src/electron/main.mjs',
+      'src/ai/ai-control-server.mjs'
+    ];
+    for (const rel of hubs) {
+      const lines = fs.readFileSync(path.join(ROOT, rel), 'utf8').split(/\r?\n/).length;
+      assert.ok(lines < 250, `${rel} 達 ${lines} 行，中樞檔必須 < 250 行，請將新邏輯拆入領域模組`);
+    }
+  });
 });
 
 describe('🧠 單一狀態樹與強型別 CommandBus 測試', () => {
@@ -515,7 +529,7 @@ describe('📄 0-DOM 文件分段縮放與 6-Pad Shotbox 單元測試', () => {
       assert.match(controlsSrc, /updateIntervalOptionsConstraints/);
 
       // 永久防呆護欄：所有 public/*.js 引入的 /core/*.mjs (含遞迴依賴) 必須全數列於 CORE_WHITELIST
-      const srvSrc = fs.readFileSync(path.join(ROOT, 'src', 'ai', 'ai-control-server.mjs'), 'utf8');
+      const srvSrc = fs.readFileSync(path.join(ROOT, 'src', 'ai', 'http-static.mjs'), 'utf8');
       const wlBlock = srvSrc.match(/CORE_WHITELIST\s*=\s*new Set\(\[([\s\S]*?)\]\)/)?.[1] || '';
       const wl = new Set([...wlBlock.matchAll(/'([^']+\.mjs)'/g)].map((m) => m[1]));
       const needed = new Set();

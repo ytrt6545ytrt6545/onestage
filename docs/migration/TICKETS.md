@@ -9,7 +9,7 @@
 
 | 工單 ID | 狀態 | 驗收類別 | 標題與核心目標 | 前置依賴 | 預估步數 |
 | :--- | :---: | :---: | :--- | :---: | :---: |
-| **`T-01`** | `[ ] 待執行` | 架構地基 | **中樞 5 檔領域切片（Domain Slice）註冊制解壓（壓回 `< 250` 行）** | 無 | 10~14 步 |
+| **`T-01`** | `[x] 已完成` | 架構地基 | **中樞 5 檔領域切片（Domain Slice）註冊制解壓（壓回 `< 250` 行）** | 無 | 已落鎖 |
 | **`T-02`** | `[ ] 待執行` | 類別 A | **卡匣 1A：大慈恩 12 系列常駐單例卡匣化（支援 `3.0` 字級）＋ 真機閉環驗收** | `T-01` | 12~16 步 |
 | **`T-03`** | `[ ] 待執行` | 類別 A | **卡匣 1B：廣論查播／智慧網址／YouTube 純淨卡匣收斂 ＋ 真機閉環驗收** | `T-01` | 10~14 步 |
 | **`T-04`** | `[ ] 待執行` | 類別 B | **卡匣 2：字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植** | `T-01` | 10~15 步 |
@@ -24,17 +24,16 @@
 ---
 
 ### 🎫 `T-01`：中樞 5 檔領域切片（Domain Slice）註冊制解壓
-- **狀態**：`[ ] 待執行`
-- **目標**：解除目前 5 個中樞檔案頂在 382~394 行天花板的結構瓶頸（純結構重構，100% 零行為變更），讓後續 `T-02 ~ T-07` 新增卡匣與指令時只需新增獨立 Slice 檔，不再擠壓主幹。
-- **需解壓之 5 個臨界檔案**：
-  1. `src/core/command-schema.mjs`（現 394 行 ➔ 目標 `< 220` 行）：建立領域 Schema 聚合器，將 `ppt`、`doc`、`shotbox/library`、`dsk`、`study`、`voice`、`layout` 各領域指令規格拆至 `src/slices/<domain>/schema.mjs`（或整理的 `src/core/schemas/*.mjs`，注意同步確認 `ai-control-server.mjs` 的 `CORE_WHITELIST` 遞迴白名單能正常放行前端匯入的 `/core/*.mjs`）。
-  2. `src/core/stage-store.mjs`（現 391 行 ➔ 目標 `< 230` 行）與 `src/core/stage-store-handlers.mjs`（現 388 行 ➔ 目標 `< 230` 行）：改為按指令名稱查表派發至各領域 `handlers.mjs`。
-  3. `src/electron/main.mjs`（現 392 行 ➔ 目標 `< 240` 行）：將 `onEffect` 內龐大的 `if (eff.type === ...)` 分派抽離至 `src/electron/effect-router.mjs` 及各領域 effect handlers。
-  4. `src/ai/ai-control-server.mjs`（現 382 行 ➔ 目標 `< 240` 行）：將靜態檔案白名單與輔助路由抽離為獨立模組。
-- **驗收條件（DoD）**：
-  - 上述 5 個中樞檔全部 `< 250` 行，全專案所有檔案通過 `test/core-and-guard.test.mjs`（含防壓縮單行護欄）。
-  - `GET /api/ai/schema` 回傳的指令集與重構前 **100% 一致（差集為 0）**。
-  - 既有測試全數 Exit Code 0，完成後獨立 Git Commit。
+- **狀態**：`[x] 已完成（2026-12-18）`
+- **解壓成果與新增模組清單**：
+  1. `src/core/command-schema.mjs`：`396 行 ➔ 109 行`（拆出 `schema-enums.mjs`、`schema-stage-specs.mjs`、`schema-dsk-specs.mjs`、`schema-doc-specs.mjs`、`schema-library-specs.mjs`、`schema-system-specs.mjs`）。
+  2. `src/core/stage-store.mjs`：`393 行 ➔ 151 行`（拆出 `stage-initial-state.mjs`、`stage-core-commands.mjs`）。
+  3. `src/core/stage-store-handlers.mjs`：`389 行 ➔ 66 行`（拆出 `stage-handler-utils.mjs`、`stage-slot-loader.mjs`、`doc-command-handlers.mjs`、`library-command-handlers.mjs`）。
+  4. `src/electron/main.mjs`：`394 行 ➔ 231 行`（拆出 `window-media-source.mjs`、`blackbox-exporter.mjs`、`effect-router.mjs`、`ipc-handlers.mjs`、`memory-telemetry.mjs`）。
+  5. `src/ai/ai-control-server.mjs`：`382 行 ➔ 225 行`（拆出 `http-static.mjs` 並同步擴充 `CORE_WHITELIST` 遞迴白名單）。
+- **驗收證據**：
+  - `test/core-and-guard.test.mjs` 新增「5 個中樞檔必須 `< 250` 行」永久靜態硬鎖；`core-and-guard` + `ppt-macro-and-helper` + `voice-macro-logic` 共 **37/37 全綠通過（Exit Code 0）**。
+  - 真機啟動 Electron 實測 `GET /api/ai/schema`（51 條指令）與重構前基準快照 **位元級 100% 一致（差集為 0）**，`POST /api/ai/dispatch`、`/core/*` 白名單與黑盒子打包全數正常。
 
 ---
 

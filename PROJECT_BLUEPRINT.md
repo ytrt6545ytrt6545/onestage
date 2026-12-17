@@ -91,5 +91,5 @@
 
 > 🚨 **跨 AI／跨會話接手必讀入口**：凡執行舊專案（`ppt-stage-deck` / `amrtf-desk`）功能移植或修整大慈恩／廣論／字卡／DSK 資產／虛擬螢幕／自動更新，**動手前強制先讀以下三份權威規格**：
 > 1. **移植總憲章（Slice + Thin Adapter + 1:1 Cartridge 架構與四大類別真機驗收標準）**：[MIGRATION_PLAYBOOK.md](file:///d:/AI-made/projects/onestage/docs/migration/MIGRATION_PLAYBOOK.md)
-> 2. **7 張斷點接力工單與舊版原碼行號索引（`T-01` ~ `T-07`）**：[TICKETS.md](file:///d:/AI-made/projects/onestage/docs/migration/TICKETS.md)
+> 2. **7 張斷點接力工單與舊版原碼行號索引（`T-01` 已完成中樞 `< 250` 行解壓，下一張待執行：`T-02`）**：[TICKETS.md](file:///d:/AI-made/projects/onestage/docs/migration/TICKETS.md)
 > 3. **大慈恩（支援 `3.0` 字級）＋ 廣論 1:1 黃金行為核對表**：[study-amrtf-lamrim-parity.md](file:///d:/AI-made/projects/onestage/docs/migration/specs/study-amrtf-lamrim-parity.md)
