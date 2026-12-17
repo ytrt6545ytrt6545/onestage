@@ -1,0 +1,6 @@
+﻿/* 字卡共用渲染器：1920x1080 基準畫布，等比縮放（舞台與主控台監看同源） */
+.td-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.td-card { box-sizing: border-box; max-height: 100%; padding: 100px 60px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; border-radius: 0; }
+.td-sentence { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 12px; padding: 0 12px; }
+.td-page-badge { position: absolute; right: 36px; bottom: 24px; font-size: 28px; opacity: 0.45; font-weight: 600; }
+

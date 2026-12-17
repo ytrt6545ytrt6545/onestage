@@ -1,4 +1,4 @@
-/**
+﻿/**
  * OneStage (壹舞台) — 0-DOM 素材載入至 PVW / PGM 槽位（PPT 雙槽、PDF/Word 文件、網頁引擎）
  */
 
@@ -9,6 +9,7 @@ import {
   computeDocPageLayout
 } from './doc-deck-logic.mjs';
 import { loadWebDeckIntoSlot } from './interact-logic.mjs';
+import { buildTextDeckForSlot } from './text-command-handlers.mjs';
 import { clampInt, resetSlotDocZoom } from './stage-handler-utils.mjs';
 
 export async function loadItemIntoSlot({ state, slotName, item, createEmptySlotState, allocatePptDeckKey, onEffect }) {
@@ -59,6 +60,11 @@ export async function loadItemIntoSlot({ state, slotName, item, createEmptySlotS
     slotObj.clickCount = layout.clickCount;
     slotObj.clickIndex = 0;
     resetSlotDocZoom(slotObj);
+  } else if (item.type === 'text') {
+    const deck = buildTextDeckForSlot({ item, defaults: state.studyPrefs?.textDefaultStyle });
+    slotObj.textDeck = deck;
+    slotObj.slideIndex = deck.currentPage + 1;
+    slotObj.slideCount = deck.totalPages;
   } else if (item.type === 'web') {
     await loadWebDeckIntoSlot({ state, slotName, slotObj, item, onEffect });
   }

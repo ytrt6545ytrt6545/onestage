@@ -1,4 +1,4 @@
-/**
+﻿/**
  * OneStage (壹舞台) — 0-DOM 擴充指令分派器
  * 依指令前綴轉發至文件／素材庫／研習／DSK／彈出視窗各領域處理器。
  * 嚴格遵守「介面與邏輯物理解耦」鐵律：零 DOM、零 Electron 依賴。
@@ -10,6 +10,7 @@ import { handleDskCommand } from './dsk-command-handlers.mjs';
 import { handlePopoutCommand } from './layout-dock-logic.mjs';
 import { handleDocCommand } from './doc-command-handlers.mjs';
 import { handleLibraryCommand } from './library-command-handlers.mjs';
+import { handleTextCommand } from './text-command-handlers.mjs';
 import { loadItemIntoSlot } from './stage-slot-loader.mjs';
 
 export { loadItemIntoSlot };
@@ -55,6 +56,13 @@ export async function handleExtendedCommand({
     case 'WEB_TEXT_SIZE':
     case 'WEB_SET_AUTOPLAY':
       return handleStudyCommand({ cmd, payload, state, onEffect, createEmptySlotState, allocatePptDeckKey, loadItemIntoSlot });
+
+    case 'TEXT_LOAD':
+    case 'TEXT_PAGE':
+    case 'TEXT_STYLE':
+    case 'TEXT_IMPORT':
+    case 'TEXT_SAVE_DEFAULT':
+      return handleTextCommand({ cmd, payload, state, onEffect, createEmptySlotState });
 
     case 'DSK_SET_CLOCK':
     case 'DSK_SET_COUNTDOWN':

@@ -1,4 +1,4 @@
-* {
+﻿* {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -70,10 +70,7 @@ html, body {
 }
 
 .stage-text-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8vh 10vw;
+  overflow: hidden;
   background: #141417;
   color: #f4f4f0;
 }

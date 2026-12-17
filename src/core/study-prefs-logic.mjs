@@ -1,7 +1,9 @@
-/**
+﻿/**
  * OneStage (壹舞台) — 0-DOM 大慈恩手抄稿與廣論閱讀偏好狀態機 ＋ AI 同源指令 Schema
  * 嚴格遵守 Physical UI/Logic Decoupling Law：零 DOM、零 Electron 依賴。
  */
+
+import { DEFAULT_TEXT_DECK_CONFIG, normalizeTextDeckDefaultStyle } from './text-deck-style.mjs';
 
 const SLOTS = Object.freeze(['pvw', 'pgm']);
 export const AMRTF_THEMES = Object.freeze(['warm', 'light', 'dark']);
@@ -90,7 +92,8 @@ export function nextWebTextPrefs(current, { textSize, delta } = {}) {
 export function createDefaultStudyPrefs() {
   return {
     amrtfDefaultStyle: { ...DEFAULT_AMRTF_STYLE },
-    webAutoPlayOnCut: false
+    webAutoPlayOnCut: false,
+    textDefaultStyle: normalizeTextDeckDefaultStyle({}, DEFAULT_TEXT_DECK_CONFIG)
   };
 }
 
@@ -99,7 +102,8 @@ export function normalizeStudyPrefs(raw) {
   if (!raw || typeof raw !== 'object') return base;
   return {
     amrtfDefaultStyle: normalizeAmrtfPrefs(raw.amrtfDefaultStyle, DEFAULT_AMRTF_STYLE),
-    webAutoPlayOnCut: Boolean(raw.webAutoPlayOnCut)
+    webAutoPlayOnCut: Boolean(raw.webAutoPlayOnCut),
+    textDefaultStyle: normalizeTextDeckDefaultStyle(raw.textDefaultStyle, DEFAULT_TEXT_DECK_CONFIG)
   };
 }
 

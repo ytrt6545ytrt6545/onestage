@@ -1,4 +1,4 @@
-/**
+﻿/**
  * OneStage (壹舞台) — 唯一合成舞台畫布驅動器
  * - WGC 60fps 視訊流綁定雙槽 PowerPoint (deckA / deckB)
  * - HTTP 206 本地影音、圖片、文字速投與內嵌 <webview> 無縫疊化切換
@@ -6,6 +6,7 @@
  */
 
 import { mountDskElements, updateDskElements } from './shared-dsk.js';
+import { renderTextDeck } from './text-deck-renderer.js';
 import { renderDocToCanvas, clearDocCanvas } from './doc-renderer.js';
 
 const layerIdle = document.getElementById('layer-idle');
@@ -20,7 +21,6 @@ const webVideos = {
 const layerVideo = document.getElementById('layer-video');
 const layerImage = document.getElementById('layer-image');
 const layerText = document.getElementById('layer-text');
-const textContent = document.getElementById('stage-text-content');
 const layerWeb = document.getElementById('layer-web');
 const layerDoc = document.getElementById('layer-doc');
 const stageDocCanvas = document.getElementById('stage-doc-canvas');
@@ -170,9 +170,7 @@ async function applyState(state) {
     if (layerImage.src !== url) layerImage.src = url;
     setActiveLayer(layerImage, state.transitionMs);
   } else if (pgm.type === 'text') {
-    if (textContent.textContent !== pgm.source) {
-      textContent.textContent = pgm.source;
-    }
+    if (pgm.textDeck) renderTextDeck(layerText, pgm.textDeck);
     setActiveLayer(layerText, state.transitionMs);
   } else if (pgm.type === 'web') {
     const webHwnd = pgm.webDeckKey ? state.webDecks?.[pgm.webDeckKey]?.hwnd : 0;

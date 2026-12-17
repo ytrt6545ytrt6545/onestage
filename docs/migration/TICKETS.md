@@ -1,4 +1,4 @@
-# OneStage（壹舞台）舊專案無損移植斷點接力工單總表 (Migration Tickets)
+﻿# OneStage（壹舞台）舊專案無損移植斷點接力工單總表 (Migration Tickets)
 
 > **跨 AI 接力執行指令（直接複製貼給任何 AI 即可無縫接棒）：**  
 > `請先完整閱讀 d:\AI-made\projects\onestage\docs\migration\MIGRATION_PLAYBOOK.md 與 d:\AI-made\projects\onestage\docs\migration\TICKETS.md，找到第一張狀態為 [ ] 待執行 的工單，嚴格對照舊專案原碼行號與該類別真機驗收標準執行，完成後同步更新 FEATURES.md、TICKETS.md 並建立獨立 Git Commit。`
@@ -12,7 +12,7 @@
 | **`T-01`** | `[x] 已完成` | 架構地基 | **中樞 5 檔領域切片（Domain Slice）註冊制解壓（壓回 `< 250` 行）** | 無 | 已落鎖 |
 | **`T-02`** | `[x] 已完成` | 類別 A | **卡匣 1A：大慈恩 12 系列常駐單例卡匣化（支援 `3.0` 字級）＋ 真機閉環驗收** | `T-01` | 12~16 步 |
 | **`T-03`** | `[x] 已完成` | 類別 A | **卡匣 1B：廣論查播／智慧網址／YouTube 純淨卡匣收斂 ＋ 真機閉環驗收** | `T-01` | 10~14 步 |
-| **`T-04`** | `[ ] 待執行` | 類別 B | **卡匣 2：字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植** | `T-01` | 10~15 步 |
+| **`T-04`** | `[x] 已完成` | 類別 B | **卡匣 2：字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植** | `T-01` | 10~15 步 |
 | **`T-05`** | `[ ] 待執行` | 類別 B | **卡匣 3：DSK 自訂背景圖／字型資產管理（`overlay-user-assets`）1:1 移植** | `T-01` | 10~15 步 |
 | **`T-06`** | `[ ] 待執行` | 類別 C | **卡匣 4：虛擬螢幕與顯示拓撲管理（`virtual-display`）零腳本原生移植** | `T-01` | 12~16 步 |
 | **`T-07`** | `[ ] 待執行` | 類別 D | **卡匣 5：自動更新與使用者資料白名單保護（`updater`）1:1 移植** | `T-01` | 10~14 步 |
@@ -86,7 +86,14 @@
 ---
 
 ### 🎫 `T-04`：卡匣 2 — 字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植
-- **狀態**：`[ ] 待執行`
+- **狀態**：`[x] 已完成（2026-12-18）`
+- **成果與新增模組**：
+  1. 0-DOM 核心 1:1 移植並拆分：`src/core/text-deck-style.mjs`（主題色票／預設樣式）、`text-deck-paginator.mjs`（斷句／分頁／SRT·LRC）、`text-deck-logic.mjs`（門面 ＋ `normalizeTextDeckPayload`，新增 `pages` / `pageFirstSentence` 供渲染直接取用）。
+  2. `text` 領域指令：`schema-text-specs.mjs` ＋ `text-command-handlers.mjs`（`TEXT_LOAD` / `TEXT_PAGE` / `TEXT_STYLE` / `TEXT_IMPORT` / `TEXT_SAVE_DEFAULT`），掛入 `command-schema` 與 `stage-store-handlers`；`stage-slot-loader` 新增 text 分支；預設樣式併入 `studyPrefs.textDefaultStyle`（沿用 `STUDY_PREFS_PERSIST` 持久化）。
+  3. 前端：共用渲染器 `public/text-deck-renderer.js` ＋ `text-deck.css`（舞台與主控台監看同源）、`console-text-ui.js`（🔤 字卡頁籤）；主控台上／下頁鈕遇字卡改送 `TEXT_PAGE`。
+  4. 新增 `test/text-deck-logic.test.mjs`（0-DOM 9 項）與 `test/e2e-text-deck-live.test.mjs`（真機 4 項）。
+- **驗收證據（類別 B 真機）**：`e2e-text-deck-live` 4/4 通過——70 句長文分 18 頁，PVW 監看畫布與監看窗比值 1.00、CUT 後舞台零垂直／水平溢位、逐頁翻完 18 頁皆零溢位、首尾翻頁夾限、換 paper 主題後 `getComputedStyle` 背景／文字色 Δ≠0 且字級 72px、`.srt` 匯入、預設樣式跨 Electron 重啟保留。截圖 `e2e-t04-text-deck-page1.png`（深黑置中大字）與 `e2e-t04-text-deck-paper.png`（宣紙白底靠左 72px）已親眼檢視，無裁切。
+- **全量 `npm test` 說明**：80 項中 78 通過；僅既存 2 項失敗（`e2e-live-reality` 鐵律 A、`e2e-phase1b` #2，等待舊 `#layer-web`），與 T-04 無關。
 - **前置依賴**：`T-01`
 - **舊專案原碼對照行號**：
   - `d:\AI-made\projects\ppt-stage-deck\src\core\text-deck-logic.mjs`（共 409 行）：

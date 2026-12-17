@@ -1,4 +1,4 @@
-/* OneStage (壹舞台) — Warm Bauhaus 溫潤極簡廣播操作艙樣式 (嚴守單頁 100vh ＋ 零水平溢位) */
+﻿/* OneStage (壹舞台) — Warm Bauhaus 溫潤極簡廣播操作艙樣式 (嚴守單頁 100vh ＋ 零水平溢位) */
 
 :root {
   --bg-stone: #f4f4f0;
@@ -239,7 +239,10 @@ body.is-compact-win .telemetry-bar { display: none !important; }
 .mon-media { width: 100%; height: 100%; object-fit: contain; }
 .mon-doc-wrap { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; cursor: grab; }
 .mon-doc-canvas { position: absolute; display: block; background: #fff; pointer-events: none; }
-.mon-text { padding: 14px; color: #f4f4f0; font-size: 18px; font-weight: 700; text-align: center; white-space: pre-wrap; }
+.mon-text { position: absolute; inset: 0; overflow: hidden; background: #141417; }
+.text-tab-shell { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; min-height: 0; overflow: auto; }
+.text-tab-shell .text-body-inp { width: 100%; min-height: 70px; flex: 1; resize: none; }
+.text-tab-shell .text-range { width: 110px; }
 .mon-web-badge {
   padding: 12px 16px; border-radius: 10px; background: rgba(255, 255, 255, 0.1);
   color: #f4f4f0; font-size: 12.5px; text-align: center; max-width: 86%; word-break: break-all;

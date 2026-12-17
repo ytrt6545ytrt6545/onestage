@@ -1,4 +1,4 @@
-/**
+﻿/**
  * OneStage (壹舞台) — 導播主控台純狀態投影前端 (UI = f(State))
  * - 整合雙監視器 WGC、PDF/Word 向量縮放、6-Pad Shotbox、永久素材庫與 DSK 疊加
  */
@@ -7,6 +7,8 @@ import { mountDskElements, updateDskElements } from './shared-dsk.js';
 import { createConsoleDocUi } from './console-doc-ui.js';
 import { createConsoleShotbox } from './console-shotbox.js';
 import { createConsoleStudyUi } from './console-study-ui.js';
+import { createConsoleTextUi } from './console-text-ui.js';
+import { renderTextDeck } from './text-deck-renderer.js';
 import { createConsoleDskUi } from './console-dsk-ui.js';
 import { createConsoleVoiceUi } from './console-voice-ui.js';
 import { createConsoleRundownUi, promptRename } from './console-rundown-ui.js';
@@ -95,6 +97,8 @@ const studyUi = createConsoleStudyUi({
   sendCmd,
   setStatusBanner: (txt) => { statusBanner.textContent = txt; }
 });
+
+const textUi = createConsoleTextUi({ getState: () => appState, sendCmd, setStatusBanner: (txt) => { statusBanner.textContent = txt; } });
 
 const dskUi = createConsoleDskUi({
   getState: () => appState,
@@ -195,6 +199,8 @@ async function renderMonitor(slotName, slotState, state) {
       ? Math.round((slotState.meta?.amrtfPrefs?.fontScale ?? state.studyPrefs?.amrtfDefaultStyle?.fontScale ?? 1) * 100)
       : Math.round((slotState.zoomFactor || 1.25) * 100);
     metaEl.textContent = `字級 ${pct}%`;
+  } else if (slotState.type === 'text') {
+    metaEl.textContent = `第 ${slotState.slideIndex}/${Math.max(1, slotState.slideCount)} 頁 · 字卡`;
   } else {
     metaEl.textContent = slotState.type === 'idle' ? '' : slotState.type.toUpperCase();
   }
@@ -235,7 +241,7 @@ async function renderMonitor(slotName, slotState, state) {
   } else if (slotState.type === 'image') {
     imgEl.src = mediaUrlFor(slotState.source);
   } else if (slotState.type === 'text') {
-    txtEl.textContent = slotState.source;
+    if (slotState.textDeck) renderTextDeck(txtEl, slotState.textDeck);
   } else if (slotState.type === 'web') {
     webEl.textContent = `🌐 內嵌網頁舞台已就緒\n${slotState.title}\n${slotState.source}`;
   }
@@ -263,6 +269,7 @@ async function renderAll(state) {
   rundownUi.render(state);
   shotboxUi.render(state);
   studyUi.render(state);
+  textUi.render(state);
   layoutDockUi.render(state.layout, state.popouts);
   await Promise.all([renderMonitor('pvw', state.pvw, state), renderMonitor('pgm', state.pgm, state)]);
   monitorInteractUi.render(state);
@@ -275,7 +282,7 @@ document.querySelectorAll('.dock-tab-btn').forEach((btn) => {
   btn.onclick = () => {
     const tab = btn.dataset.tab;
     document.querySelectorAll('.dock-tab-btn').forEach((b) => b.classList.toggle('btn-dark', b === btn));
-    ['library', 'ppt', 'study', 'dsk', 'ai'].forEach((name) => {
+    ['library', 'ppt', 'study', 'text', 'dsk', 'ai'].forEach((name) => {
       const pane = document.getElementById(`tab-${name}`);
       if (pane) pane.hidden = name !== tab;
     });
@@ -293,15 +300,11 @@ btnBlackbox.onclick = async () => {
   }
 };
 
+const stepCmdFor = (t) => (t === 'pdf' || t === 'word' ? 'DOC_STEP' : t === 'text' ? 'TEXT_PAGE' : 'PPT_STEP');
+
 for (const slot of ['pvw', 'pgm']) {
-  document.getElementById(`btn-${slot}-prev`).onclick = () => {
-    const t = appState?.[slot]?.type;
-    sendCmd({ cmd: t === 'pdf' || t === 'word' ? 'DOC_STEP' : 'PPT_STEP', slot, dir: 'prev' });
-  };
-  document.getElementById(`btn-${slot}-next`).onclick = () => {
-    const t = appState?.[slot]?.type;
-    sendCmd({ cmd: t === 'pdf' || t === 'word' ? 'DOC_STEP' : 'PPT_STEP', slot, dir: 'next' });
-  };
+  document.getElementById(`btn-${slot}-prev`).onclick = () => sendCmd({ cmd: stepCmdFor(appState?.[slot]?.type), slot, dir: 'prev' });
+  document.getElementById(`btn-${slot}-next`).onclick = () => sendCmd({ cmd: stepCmdFor(appState?.[slot]?.type), slot, dir: 'next' });
   document.getElementById(`btn-${slot}-play`).onclick = () => sendCmd({ cmd: 'MEDIA_CONTROL', slot, action: 'toggle' });
   document.getElementById(`btn-${slot}-zoom-out`).onclick = () => {
     const s = appState?.[slot];

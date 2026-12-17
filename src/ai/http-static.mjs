@@ -1,4 +1,4 @@
-/**
+﻿/**
  * OneStage (壹舞台) — AI 控制伺服器 HTTP 輔助模組
  * - JSON 回應／請求體解析、HTTP 206 防 OOM 本地影音串流（2MB 步長硬鎖）
  * - /core/*.mjs 前端可讀白名單（含遞迴依賴）、靜態檔案服務與遠端 Bearer Token 驗證
@@ -32,6 +32,8 @@ export const MIME_MAP = {
 
 export const CORE_WHITELIST = new Set([
   'doc-deck-logic.mjs',
+  'text-deck-style.mjs',
+  'schema-text-specs.mjs',
   'shotbox-logic.mjs',
   'amrtf-series-catalog.mjs',
   'amrtf-lesson-logic.mjs',
