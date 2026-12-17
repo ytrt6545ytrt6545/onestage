@@ -343,11 +343,12 @@ describe('🌟 OneStage (壹舞台) Live Reality E2E 真機全路徑閉環驗收
         debugPort,
         '唯一合成舞台',
         `(() => {
-          const f = document.getElementById('layer-web');
-          return f && f.classList.contains('active') && f.dataset.loaded === '1' && getComputedStyle(f).opacity === '1' ? f.src : null;
+          const f = ['web-webA', 'web-webB'].map((id) => document.getElementById(id))
+            .find((v) => v && v.classList.contains('active'));
+          return f && f.videoWidth > 0 && getComputedStyle(f).opacity === '1' ? f.id : null;
         })()`
       );
-    }, { timeoutMs: 8000, label: 'Stage iframe loaded and opacity 1' });
+    }, { timeoutMs: 12000, label: 'Stage web deck video (captured window) active, videoWidth > 0, opacity 1' });
     await sleep(350);
     const webSnap = Buffer.from(await (await fetch(`${baseUrl}/api/ai/screenshot?target=stage`)).arrayBuffer());
     fs.writeFileSync(path.join(ARTIFACTS_DIR, 'e2e-stage-4-webview-plus-dsk.png'), webSnap);

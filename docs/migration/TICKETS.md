@@ -19,6 +19,10 @@
 
 ---
 
+> **後續修復（2026-12-18）**：`e2e-live-reality` 鐵律 A 與 `e2e-phase1b` #2 原等待舊 `#layer-web` iframe，但網頁槽現走「擷取視窗 ➔ `web-webA/B` `<video>`」路徑；兩測試已改為斷言舞台作用中的 web 視訊層 `videoWidth > 0` 且 `opacity === 1`（phase1b 另以 state 驗 `pgm.source` 含 `/merged-player`）。兩檔共 6/6 通過，舞台截圖已親眼檢視。上文各工單「既存 2 項失敗」之說明至此已失效。
+
+---
+
 ## 📋 各工單詳細施工規格與舊版原碼行號索引
 
 ---

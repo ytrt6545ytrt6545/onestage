@@ -222,10 +222,13 @@ describe('📖 Phase 1B 真機閉環驗收：大慈恩 12 系列目錄 ＋ 零�
 
     await waitFor(() =>
       cdpEval(debugPort, '唯一合成舞台', `(() => {
-        const f = document.getElementById('layer-web');
-        return f && f.classList.contains('active') && f.dataset.loaded === '1' && f.src.includes('/merged-player');
+        const f = ['web-webA', 'web-webB'].map((id) => document.getElementById(id))
+          .find((v) => v && v.classList.contains('active'));
+        return Boolean(f && f.videoWidth > 0);
       })()`)
-    , { label: 'Stage iframe merged-player active and loaded' });
+    , { timeoutMs: 15000, label: 'Stage web deck video (captured merged-player window) active' });
+    const pgmWeb = (await apiGet(baseUrl, '/api/ai/state')).data.state.pgm;
+    assert.ok(String(pgmWeb.source).includes('/merged-player'), 'PGM 來源必須為廣論 merged-player 網址');
     await sleep(300);
 
     const stageSnap = Buffer.from(await (await fetch(`${baseUrl}/api/ai/screenshot?target=stage`)).arrayBuffer());
