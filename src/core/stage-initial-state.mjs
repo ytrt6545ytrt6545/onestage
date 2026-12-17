@@ -41,6 +41,7 @@ export function createInitialState({
   initialLibrary = [],
   initialShotbox = null,
   initialDskFavorites = null,
+  initialDskAssets = null,
   initialRundown = [],
   initialLayout = null,
   initialStudyPrefs = null
@@ -95,7 +96,9 @@ export function createInitialState({
         theme: 'dark-glass',
         fontId: 'sans',
         clearOnCut: false
-      }
+      },
+      // T-05：自訂背景圖／字型清單（由主進程 dsk-assets 卡匣提供，含 /dsk-assets/ 載入網址）
+      assets: initialDskAssets?.fonts && initialDskAssets?.backdrops ? structuredClone(initialDskAssets) : { fonts: [], backdrops: [] }
     },
     pptDecks: {
       deckA: { filePath: '', hwnd: 0, mediaSourceId: '', slideIndex: 1, slideCount: 0, clickIndex: 0, clickCount: 0 },

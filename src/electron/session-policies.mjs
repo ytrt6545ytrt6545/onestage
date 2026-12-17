@@ -21,6 +21,8 @@ export function loadProjectEnv(projectRoot) {
 export const PICK_FILE_FILTERS = Object.freeze({
   ppt: [{ name: 'PowerPoint 簡報', extensions: ['pptx', 'pptm', 'ppt', 'ppsx'] }],
   doc: [{ name: 'PDF / Word 文件', extensions: ['pdf', 'docx', 'doc'] }],
+  dskImage: [{ name: 'DSK 背景圖', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+  dskFont: [{ name: 'DSK 字型', extensions: ['ttf', 'otf'] }],
   audio: [{ name: '背景音訊', extensions: ['mp3', 'wav', 'm4a', 'ogg'] }],
   media: [{ name: '影音與圖片素材', extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg', 'webp'] }],
   library: [{

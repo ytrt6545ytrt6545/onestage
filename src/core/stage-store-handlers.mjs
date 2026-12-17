@@ -7,6 +7,7 @@
 import { handleMediaRenameCommand } from './shotbox-logic.mjs';
 import { handleStudyCommand } from './study-command-handlers.mjs';
 import { handleDskCommand } from './dsk-command-handlers.mjs';
+import { handleDskAssetCommand } from './dsk-asset-handlers.mjs';
 import { handlePopoutCommand } from './layout-dock-logic.mjs';
 import { handleDocCommand } from './doc-command-handlers.mjs';
 import { handleLibraryCommand } from './library-command-handlers.mjs';
@@ -70,6 +71,16 @@ export async function handleExtendedCommand({
     case 'DSK_APPLY_TEMPLATE':
     case 'DSK_SAVE_FAVORITE':
       return handleDskCommand({ cmd, payload, state, onEffect, now });
+
+    case 'DSK_ASSET_IMPORT_IMAGE':
+    case 'DSK_ASSET_IMPORT_FONT':
+    case 'DSK_ASSET_WEBFONT':
+    case 'DSK_ASSET_REMOVE':
+    case 'DSK_ASSET_APPLY':
+    case 'DSK_ASSET_LIST':
+    case 'DSK_ASSET_CATALOG':
+    case 'DSK_ASSET_LOCAL_FONTS':
+      return handleDskAssetCommand({ cmd, payload, state, onEffect });
 
     default:
       return { handled: false };

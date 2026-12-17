@@ -25,6 +25,7 @@ export function createAiControlServer({
   publicDir,
   coreDir,
   pdfjsDir,
+  dskAssetsDir,
   amrtfRegistry,
   lamrimQueryService,
   voiceStore,
@@ -177,6 +178,11 @@ export function createAiControlServer({
 
       if (req.method === 'GET' && url.pathname.startsWith('/vendor/pdfjs/')) {
         if (serveStaticFile(res, pdfjsDir, url.pathname.slice('/vendor/pdfjs/'.length))) return;
+      }
+
+      if (req.method === 'GET' && url.pathname.startsWith('/dsk-assets/')) {
+        // 只服務使用者匯入的 DSK 字型／背景圖；serveStaticFile 已擋 ../ 路徑穿越
+        if (serveStaticFile(res, dskAssetsDir, decodeURIComponent(url.pathname.slice('/dsk-assets/'.length)))) return;
       }
 
       if (req.method === 'GET' && url.pathname.startsWith('/core/')) {

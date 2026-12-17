@@ -56,6 +56,33 @@ export function mountDskElements(container) {
   };
 }
 
+// ── T-05：自訂字型（@font-face 以 FontFace API 動態掛載，舞台與主控台各自載入，免重啟）──
+const loadedUserFonts = new Set();
+export function ensureUserFonts(assets) {
+  for (const f of assets?.fonts || []) {
+    const key = `${f.cssFamily}|${f.url}`;
+    if (loadedUserFonts.has(key) || typeof FontFace === 'undefined') continue;
+    loadedUserFonts.add(key);
+    new FontFace(f.cssFamily, `url("${f.url}")`).load()
+      .then((face) => document.fonts.add(face))
+      .catch(() => loadedUserFonts.delete(key));
+  }
+}
+
+// 內建背景走 CSS data-backdrop；自訂背景圖（img:*）統一標成 data-backdrop="image" 並以 inline background-image 帶入
+function applyBackdrop(el, layout, backdropId, assets) {
+  const img = backdropId && layout !== 'box' ? (assets?.backdrops || []).find((b) => b.id === backdropId) : null;
+  if (img) {
+    el.dataset.backdrop = 'image';
+    const css = `url("${img.url}")`;
+    if (el.style.backgroundImage !== css) el.style.backgroundImage = css;
+  } else {
+    el.style.backgroundImage = '';
+    if (backdropId && layout !== 'box' && !backdropId.startsWith('img:')) el.dataset.backdrop = backdropId;
+    else el.removeAttribute('data-backdrop');
+  }
+}
+
 function formatClock(nowMs) {
   const d = new Date(nowMs);
   return [d.getHours(), d.getMinutes(), d.getSeconds()].map((v) => String(v).padStart(2, '0')).join(':');
@@ -71,6 +98,7 @@ function formatRemain(remainMs) {
 
 export function updateDskElements(refs, dskState, nowMs = Date.now()) {
   if (!refs || !dskState) return;
+  ensureUserFonts(dskState.assets);
 
   // 1. 現在時間角標 / 版面
   const clock = dskState.clock || {};
@@ -80,8 +108,7 @@ export function updateDskElements(refs, dskState, nowMs = Date.now()) {
     refs.clockEl.dataset.layout = layout;
     refs.clockEl.dataset.theme = normalizeThemeId(clock.theme);
     refs.clockEl.dataset.pos = clock.position || 'top-right';
-    if (clock.backdrop && layout !== 'box') refs.clockEl.dataset.backdrop = clock.backdrop;
-    else refs.clockEl.removeAttribute('data-backdrop');
+    applyBackdrop(refs.clockEl, layout, clock.backdrop, dskState.assets);
 
     refs.clockDotEl.hidden = layout !== 'box';
     const showHeading = layout !== 'box' && Boolean(clock.heading);
@@ -107,8 +134,7 @@ export function updateDskElements(refs, dskState, nowMs = Date.now()) {
     const layout = cd.layout || 'box';
     refs.cdEl.dataset.layout = layout;
     refs.cdEl.dataset.theme = normalizeThemeId(cd.theme);
-    if (cd.backdrop && layout !== 'box') refs.cdEl.dataset.backdrop = cd.backdrop;
-    else refs.cdEl.removeAttribute('data-backdrop');
+    applyBackdrop(refs.cdEl, layout, cd.backdrop, dskState.assets);
 
     refs.cdRingSvg.classList.toggle('is-hidden', layout !== 'ring');
     const headingTxt = cd.heading || cd.label || '倒數計時';

@@ -24,6 +24,8 @@ export const MIME_MAP = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -50,6 +52,7 @@ export const CORE_WHITELIST = new Set([
   'schema-enums.mjs',
   'schema-stage-specs.mjs',
   'schema-dsk-specs.mjs',
+  'schema-dsk-asset-specs.mjs',
   'schema-doc-specs.mjs',
   'schema-library-specs.mjs',
   'schema-system-specs.mjs'

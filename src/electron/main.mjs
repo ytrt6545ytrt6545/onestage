@@ -13,6 +13,7 @@ import { createStageStore } from '../core/stage-store.mjs';
 import { createBlackboxRing } from '../core/blackbox-ring.mjs';
 import { createLibraryStore } from '../core/library-store.mjs';
 import { createDskFavoritesStore } from '../core/dsk-favorites-store.mjs';
+import { createDskAssetsStore } from '../cartridges/dsk-assets/dsk-assets-store.mjs';
 import { AmrtfLessonRegistry } from '../core/amrtf-lesson-registry.mjs';
 import { createPptDriver } from '../native/ppt-driver.mjs';
 import { createWordDriver } from '../native/word-driver.mjs';
@@ -62,6 +63,7 @@ const pptDriver = createPptDriver({ stageWidth: 1280, stageHeight: 720, cacheDir
 const webDeckDriver = createWebDeckDriver({ BrowserWindow, stageWidth: 1280, stageHeight: 720 });
 const libraryStore = createLibraryStore({ dataDir: DATA_DIR });
 const dskFavStore = createDskFavoritesStore({ dataDir: DATA_DIR });
+const dskAssets = createDskAssetsStore({ dir: path.join(DATA_DIR, 'dsk-assets') });
 const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
 const amrtfRegistry = new AmrtfLessonRegistry({
   storePath: path.join(DATA_DIR, 'series-latest.json'),
@@ -89,6 +91,7 @@ const store = createStageStore({
   initialLibrary: initialPersisted.items,
   initialShotbox: initialPersisted.shotbox,
   initialDskFavorites: dskFavStore.load(),
+  initialDskAssets: dskAssets.snapshot(),
   initialRundown: libraryStore.loadRundown(),
   initialLayout: libraryStore.loadUiLayout(),
   initialStudyPrefs: libraryStore.loadStudyPrefs(),
@@ -99,6 +102,7 @@ const store = createStageStore({
     wordDriver,
     libraryStore,
     dskFavStore,
+    dskAssets,
     resolveWindowMediaSourceId,
     exportBlackboxToDisk,
     getWebMediaBridge: () => webMediaBridge,
@@ -187,6 +191,7 @@ app.whenReady().then(async () => {
     publicDir: PUBLIC_DIR,
     coreDir: CORE_DIR,
     pdfjsDir: PDFJS_DIR,
+    dskAssetsDir: dskAssets.dir,
     amrtfRegistry,
     lamrimQueryService,
     voiceStore,

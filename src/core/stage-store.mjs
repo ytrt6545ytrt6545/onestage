@@ -21,11 +21,12 @@ export function createStageStore({
   initialLibrary = [],
   initialShotbox = null,
   initialDskFavorites = null,
+  initialDskAssets = null,
   initialRundown = [],
   initialLayout = null,
   initialStudyPrefs = null
 } = {}) {
-  let state = createInitialState({ initialLibrary, initialShotbox, initialDskFavorites, initialRundown, initialLayout, initialStudyPrefs });
+  let state = createInitialState({ initialLibrary, initialShotbox, initialDskFavorites, initialDskAssets, initialRundown, initialLayout, initialStudyPrefs });
   let cueCounter = state.rundown.reduce((max, c) => {
     const m = /^cue-(\d+)$/.exec(String(c.id || ''));
     return m ? Math.max(max, Number(m[1]) + 1) : max;

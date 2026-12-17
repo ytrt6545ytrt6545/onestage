@@ -59,13 +59,24 @@ const DEFAULT_PICKS = {
   card: { template: ['capsule', 'dharma', 'course', 'digital'], font: ['sans', 'serif', 'kai', 'round'], backdrop: ['', '', '', ''] }
 };
 
+// 自訂素材 ID（T-05）：字型 user:<slug>、背景圖 img:<hash>；實檔由 dsk-assets 卡匣管理
+const USER_FONT_ID = /^user:[a-z0-9-]{1,48}$/;
+const USER_BACKDROP_ID = /^img:[a-f0-9]{6,32}$/;
+export const isUserFontId = (id) => USER_FONT_ID.test(String(id || ''));
+export const isUserBackdropId = (id) => USER_BACKDROP_ID.test(String(id || ''));
+
 export function normalizeFontId(fontId) {
   const id = String(fontId || '').trim();
+  if (isUserFontId(id)) return id;
   return OVERLAY_FONTS.some((f) => f.id === id) ? id : 'system';
 }
 
 export function findOverlayFont(fontId) {
   const id = normalizeFontId(fontId);
+  if (isUserFontId(id)) {
+    // @font-face 名稱與 dsk-assets-store 的 cssFamily 同規則：os-user-<slug>
+    return { id, category: '自訂', label: id.slice(5), family: `"os-user-${id.slice(5)}", "Noto Sans TC", "Microsoft JhengHei UI", sans-serif`, emWidth: 0.6 };
+  }
   return OVERLAY_FONTS.find((f) => f.id === id) || OVERLAY_FONTS[0];
 }
 
@@ -92,7 +103,7 @@ export function normalizeOverlayDesign(raw, kind = 'clock') {
   const timed = kind === 'clock' || kind === 'countdown';
   const layout = timed && Object.hasOwn(OVERLAY_LAYOUTS, src.layout) ? src.layout : 'box';
   const backdropId = String(src.backdrop || '').trim();
-  const knownBackdrop = OVERLAY_BACKDROPS.some((b) => b.id === backdropId);
+  const knownBackdrop = OVERLAY_BACKDROPS.some((b) => b.id === backdropId) || isUserBackdropId(backdropId);
   return {
     fontId: normalizeFontId(src.fontId),
     theme: normalizeThemeId(src.theme),

@@ -9,6 +9,7 @@ import {
   OVERLAY_BACKDROPS,
   OVERLAY_TEMPLATES
 } from '/core/overlay-design.mjs';
+import { createDskAssetsUi } from './console-dsk-assets-ui.js';
 
 export function createConsoleDskUi({ getState, sendCmd }) {
   const chClkBtn = document.getElementById('btn-dsk-ch-clk');
@@ -37,6 +38,7 @@ export function createConsoleDskUi({ getState, sendCmd }) {
   const btnSaveFav = document.getElementById('btn-dsk-save-fav');
 
   let activeChannel = 'tmr'; // 'clk' | 'tmr'
+  const assetsUi = createDskAssetsUi({ getState, sendCmd, selects: { font: selFont, cardFont: selCardFont, backdrop: selBackdrop } });
 
   function populateSelects() {
     if (selLayout) {
@@ -208,7 +210,9 @@ export function createConsoleDskUi({ getState, sendCmd }) {
       if (btnDskCd) btnDskCd.textContent = state.dsk.countdown.visible ? '撤下倒數' : '啟動倒數';
       btnDskCard?.classList.toggle('btn-active-red', Boolean(state.dsk.card.visible));
       if (btnDskCard) btnDskCard.textContent = state.dsk.card.visible ? '撤下字卡' : '上字卡';
+      assetsUi.render(state);
       renderTemplatesAndFavorites(state);
+      if (selCardFont) selCardFont.value = state.dsk.card.fontId || 'sans';
     }
   };
 }

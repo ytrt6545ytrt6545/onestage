@@ -9,6 +9,7 @@ export function createEffectRouter({
   wordDriver,
   libraryStore,
   dskFavStore,
+  dskAssets,
   resolveWindowMediaSourceId,
   exportBlackboxToDisk,
   getWebMediaBridge,
@@ -75,6 +76,8 @@ export function createEffectRouter({
       case 'DSK_FAVORITES_PERSIST':
         dskFavStore.save(eff.favorites);
         return null;
+      case 'DSK_ASSET_OP':
+        return dskAssets.run(eff);
       case 'BLACKBOX_CAPTURE':
         return exportBlackboxToDisk(eff.reason);
       case 'VOICE_SYNC_SETTINGS':

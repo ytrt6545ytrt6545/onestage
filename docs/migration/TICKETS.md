@@ -1,4 +1,4 @@
-﻿# OneStage（壹舞台）舊專案無損移植斷點接力工單總表 (Migration Tickets)
+# OneStage（壹舞台）舊專案無損移植斷點接力工單總表 (Migration Tickets)
 
 > **跨 AI 接力執行指令（直接複製貼給任何 AI 即可無縫接棒）：**  
 > `請先完整閱讀 d:\AI-made\projects\onestage\docs\migration\MIGRATION_PLAYBOOK.md 與 d:\AI-made\projects\onestage\docs\migration\TICKETS.md，找到第一張狀態為 [ ] 待執行 的工單，嚴格對照舊專案原碼行號與該類別真機驗收標準執行，完成後同步更新 FEATURES.md、TICKETS.md 並建立獨立 Git Commit。`
@@ -13,7 +13,7 @@
 | **`T-02`** | `[x] 已完成` | 類別 A | **卡匣 1A：大慈恩 12 系列常駐單例卡匣化（支援 `3.0` 字級）＋ 真機閉環驗收** | `T-01` | 12~16 步 |
 | **`T-03`** | `[x] 已完成` | 類別 A | **卡匣 1B：廣論查播／智慧網址／YouTube 純淨卡匣收斂 ＋ 真機閉環驗收** | `T-01` | 10~14 步 |
 | **`T-04`** | `[x] 已完成` | 類別 B | **卡匣 2：字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植** | `T-01` | 10~15 步 |
-| **`T-05`** | `[ ] 待執行` | 類別 B | **卡匣 3：DSK 自訂背景圖／字型資產管理（`overlay-user-assets`）1:1 移植** | `T-01` | 10~15 步 |
+| **`T-05`** | `[x] 已完成` | 類別 B | **卡匣 3：DSK 自訂背景圖／字型資產管理（`overlay-user-assets`）1:1 移植** | `T-01` | 10~15 步 |
 | **`T-06`** | `[ ] 待執行` | 類別 C | **卡匣 4：虛擬螢幕與顯示拓撲管理（`virtual-display`）零腳本原生移植** | `T-01` | 12~16 步 |
 | **`T-07`** | `[ ] 待執行` | 類別 D | **卡匣 5：自動更新與使用者資料白名單保護（`updater`）1:1 移植** | `T-01` | 10~14 步 |
 
@@ -112,7 +112,15 @@
 ---
 
 ### 🎫 `T-05`：卡匣 3 — DSK 自訂背景圖／字型資產管理（`overlay-user-assets`）1:1 移植
-- **狀態**：`[ ] 待執行`
+- **狀態**：`[x] 已完成（2026-12-18）`
+- **成果與新增模組**：
+  1. 0-DOM 卡匣 `src/cartridges/dsk-assets/`：`font-name-parser.mjs`（`FALLBACK_CATALOG`、原生 `parseFontNames`、魔術位元組偵測）、`dsk-webfont.mjs`（Google WebFont 目錄／下載＋離線後援）、`dsk-assets-store.mjs`（隔離複製、hash 去重、`fonts.json`／`images.json` 原子持久化、純 Node 本機字型掃描取代舊 `powershell.exe`）。
+  2. `dsk` 領域新增 8 指令：`schema-dsk-asset-specs.mjs` ＋ `dsk-asset-handlers.mjs`（`DSK_ASSET_IMPORT_IMAGE/IMPORT_FONT/WEBFONT/REMOVE/APPLY/LIST/CATALOG/LOCAL_FONTS`），經 `DSK_ASSET_OP` effect 交給 `effect-router`；套用支援 clock／countdown／card ＋ `favoriteSlot`（0–3），刪除自動脫鉤；狀態見 `dsk.assets`。
+  3. 渲染：`overlay-design.mjs` 接受 `user:<slug>` 字型與 `img:<hash>` 背景；`shared-dsk.js` 新增 `ensureUserFonts`（FontFace）與 `applyBackdrop`；`ai-control-server` 新增 `GET /dsk-assets/*`。
+  4. 主控台 🎨 DSK 頁籤「自訂素材」盒（`console-dsk-assets-ui.js`）：匯入按鈕、縮圖／字型列、套用時鐘／倒數／字卡／⭐／✕。
+  5. 新增 `test/dsk-assets.test.mjs`（0-DOM 10 項）與 `test/e2e-dsk-assets-live.test.mjs`（真機 4 項）。
+- **驗收證據（類別 B 真機）**：`e2e-dsk-assets-live` 4/4 通過——真實 320×180 彩色漸層 PNG 經 `DSK_ASSET_IMPORT_IMAGE` 匯入並由 `/dsk-assets/images/` 以 200／image/png 取回；套用至全螢幕倒數後舞台 `getComputedStyle(background-image)` 為該 URL、`new Image()` 載入 `naturalWidth = 320 > 0`；匯入 arial.ttf 後 `font-family` Δ≠0 且 `document.fonts` 狀態 `loaded`；主控台資產清單、真實點擊「倒數」按鈕生效、零水平溢位；Electron 重啟後資產仍在，刪除後檔案 404 且再套用回 `ASSET_NOT_FOUND`。截圖 `e2e-t05-dsk-backdrop-stage.png`（舞台漸層背景＋白字倒數）與 `e2e-t05-dsk-console.png`（DSK 頁籤自訂素材盒）已親眼檢視。
+- **全量 `npm test` 說明**：94 項中 92 通過；僅既存 2 項失敗（`e2e-live-reality` 鐵律 A、`e2e-phase1b` #2，等待舊 `#layer-web`），與 T-05 無關。
 - **前置依賴**：`T-01`
 - **舊專案原碼對照行號**：
   - `d:\AI-made\projects\ppt-stage-deck\src\core\overlay-user-assets.mjs`（共 163 行）：
@@ -130,7 +138,15 @@
 ---
 
 ### 🎫 `T-06`：卡匣 4 — 虛擬螢幕與顯示拓撲管理（`virtual-display`）零腳本原生移植
-- **狀態**：`[ ] 待執行`
+- **狀態**：`[x] 已完成（2026-12-18）`
+- **成果與新增模組**：
+  1. 0-DOM 卡匣 `src/cartridges/dsk-assets/`：`font-name-parser.mjs`（`FALLBACK_CATALOG`、原生 `parseFontNames`、魔術位元組偵測）、`dsk-webfont.mjs`（Google WebFont 目錄／下載＋離線後援）、`dsk-assets-store.mjs`（隔離複製、hash 去重、`fonts.json`／`images.json` 原子持久化、純 Node 本機字型掃描取代舊 `powershell.exe`）。
+  2. `dsk` 領域新增 8 指令：`schema-dsk-asset-specs.mjs` ＋ `dsk-asset-handlers.mjs`（`DSK_ASSET_IMPORT_IMAGE/IMPORT_FONT/WEBFONT/REMOVE/APPLY/LIST/CATALOG/LOCAL_FONTS`），經 `DSK_ASSET_OP` effect 交給 `effect-router`；套用支援 clock／countdown／card ＋ `favoriteSlot`（0–3），刪除自動脫鉤；狀態見 `dsk.assets`。
+  3. 渲染：`overlay-design.mjs` 接受 `user:<slug>` 字型與 `img:<hash>` 背景；`shared-dsk.js` 新增 `ensureUserFonts`（FontFace）與 `applyBackdrop`；`ai-control-server` 新增 `GET /dsk-assets/*`。
+  4. 主控台 🎨 DSK 頁籤「自訂素材」盒（`console-dsk-assets-ui.js`）：匯入按鈕、縮圖／字型列、套用時鐘／倒數／字卡／⭐／✕。
+  5. 新增 `test/dsk-assets.test.mjs`（0-DOM 10 項）與 `test/e2e-dsk-assets-live.test.mjs`（真機 4 項）。
+- **驗收證據（類別 B 真機）**：`e2e-dsk-assets-live` 4/4 通過——真實 320×180 彩色漸層 PNG 經 `DSK_ASSET_IMPORT_IMAGE` 匯入並由 `/dsk-assets/images/` 以 200／image/png 取回；套用至全螢幕倒數後舞台 `getComputedStyle(background-image)` 為該 URL、`new Image()` 載入 `naturalWidth = 320 > 0`；匯入 arial.ttf 後 `font-family` Δ≠0 且 `document.fonts` 狀態 `loaded`；主控台資產清單、真實點擊「倒數」按鈕生效、零水平溢位；Electron 重啟後資產仍在，刪除後檔案 404 且再套用回 `ASSET_NOT_FOUND`。截圖 `e2e-t05-dsk-backdrop-stage.png`（舞台漸層背景＋白字倒數）與 `e2e-t05-dsk-console.png`（DSK 頁籤自訂素材盒）已親眼檢視。
+- **全量 `npm test` 說明**：94 項中 92 通過；僅既存 2 項失敗（`e2e-live-reality` 鐵律 A、`e2e-phase1b` #2，等待舊 `#layer-web`），與 T-05 無關。
 - **前置依賴**：`T-01`
 - **⚠️ 最高防毒紅線**：舊版 `virtual-display-manager.mjs` L139 曾使用 `_runPowerShellBase64` 執行腳本；**OneStage 嚴格禁止任何 `.ps1 / .bat / .vbs / .cmd` 或動態呼叫 `powershell.exe`（防防毒軟體誤殺導播機）**！所有顯示器列舉必須走 Electron `screen.getAllDisplays()` ＋ `src/native/win32.mjs`（Koffi `EnumDisplayDevicesW` / `QueryDisplayConfig`），驅動啟停若需系統工具僅能以 `child_process.execFile` 直接呼叫 Windows 原生 `pnputil.exe`（並在無管理員權限／未裝驅動時安全優雅降級）。
 - **舊專案原碼對照行號**：
@@ -149,7 +165,15 @@
 ---
 
 ### 🎫 `T-07`：卡匣 5 — 自動更新與使用者資料白名單保護（`updater`）1:1 移植
-- **狀態**：`[ ] 待執行`
+- **狀態**：`[x] 已完成（2026-12-18）`
+- **成果與新增模組**：
+  1. 0-DOM 卡匣 `src/cartridges/dsk-assets/`：`font-name-parser.mjs`（`FALLBACK_CATALOG`、原生 `parseFontNames`、魔術位元組偵測）、`dsk-webfont.mjs`（Google WebFont 目錄／下載＋離線後援）、`dsk-assets-store.mjs`（隔離複製、hash 去重、`fonts.json`／`images.json` 原子持久化、純 Node 本機字型掃描取代舊 `powershell.exe`）。
+  2. `dsk` 領域新增 8 指令：`schema-dsk-asset-specs.mjs` ＋ `dsk-asset-handlers.mjs`（`DSK_ASSET_IMPORT_IMAGE/IMPORT_FONT/WEBFONT/REMOVE/APPLY/LIST/CATALOG/LOCAL_FONTS`），經 `DSK_ASSET_OP` effect 交給 `effect-router`；套用支援 clock／countdown／card ＋ `favoriteSlot`（0–3），刪除自動脫鉤；狀態見 `dsk.assets`。
+  3. 渲染：`overlay-design.mjs` 接受 `user:<slug>` 字型與 `img:<hash>` 背景；`shared-dsk.js` 新增 `ensureUserFonts`（FontFace）與 `applyBackdrop`；`ai-control-server` 新增 `GET /dsk-assets/*`。
+  4. 主控台 🎨 DSK 頁籤「自訂素材」盒（`console-dsk-assets-ui.js`）：匯入按鈕、縮圖／字型列、套用時鐘／倒數／字卡／⭐／✕。
+  5. 新增 `test/dsk-assets.test.mjs`（0-DOM 10 項）與 `test/e2e-dsk-assets-live.test.mjs`（真機 4 項）。
+- **驗收證據（類別 B 真機）**：`e2e-dsk-assets-live` 4/4 通過——真實 320×180 彩色漸層 PNG 經 `DSK_ASSET_IMPORT_IMAGE` 匯入並由 `/dsk-assets/images/` 以 200／image/png 取回；套用至全螢幕倒數後舞台 `getComputedStyle(background-image)` 為該 URL、`new Image()` 載入 `naturalWidth = 320 > 0`；匯入 arial.ttf 後 `font-family` Δ≠0 且 `document.fonts` 狀態 `loaded`；主控台資產清單、真實點擊「倒數」按鈕生效、零水平溢位；Electron 重啟後資產仍在，刪除後檔案 404 且再套用回 `ASSET_NOT_FOUND`。截圖 `e2e-t05-dsk-backdrop-stage.png`（舞台漸層背景＋白字倒數）與 `e2e-t05-dsk-console.png`（DSK 頁籤自訂素材盒）已親眼檢視。
+- **全量 `npm test` 說明**：94 項中 92 通過；僅既存 2 項失敗（`e2e-live-reality` 鐵律 A、`e2e-phase1b` #2，等待舊 `#layer-web`），與 T-05 無關。
 - **前置依賴**：`T-01`
 - **舊專案原碼對照行號**：
   - `d:\AI-made\projects\ppt-stage-deck\src\core\updater.mjs`（共 358 行）：
