@@ -1,4 +1,4 @@
-﻿/**
+/**
  * OneStage (壹舞台) — 0-DOM 強型別指令契約與 AI 自描述說明書（領域規格聚合器）
  * 遵循「人類按鈕與 AI 控制同源」原則：所有狀態變更必須經由本 Schema 驗證。
  * 各領域指令規格拆於 schema-*-specs.mjs 與各 *-logic.mjs，本檔只負責聚合、驗證與自描述。
@@ -17,6 +17,7 @@ import { STUDY_COMMAND_SPECS } from './study-prefs-logic.mjs';
 import { TEXT_COMMAND_SPECS } from './schema-text-specs.mjs';
 import { DSK_ASSET_COMMAND_SPECS } from './schema-dsk-asset-specs.mjs';
 import { DISPLAY_COMMAND_SPECS } from './schema-display-specs.mjs';
+import { UPDATER_COMMAND_SPECS } from './schema-updater-specs.mjs';
 
 export { CUE_TYPES, SLOTS, DOC_VIEW_MODES };
 
@@ -32,7 +33,8 @@ export const COMMAND_SPECS = Object.freeze({
   ...STUDY_COMMAND_SPECS,
   ...TEXT_COMMAND_SPECS,
   ...DSK_ASSET_COMMAND_SPECS,
-  ...DISPLAY_COMMAND_SPECS
+  ...DISPLAY_COMMAND_SPECS,
+  ...UPDATER_COMMAND_SPECS
 });
 
 /**

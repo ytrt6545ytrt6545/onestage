@@ -11,6 +11,7 @@ export function createEffectRouter({
   dskFavStore,
   dskAssets,
   displayManager,
+  updater,
   resolveWindowMediaSourceId,
   exportBlackboxToDisk,
   getWebMediaBridge,
@@ -84,6 +85,8 @@ export function createEffectRouter({
         if (out?.ok && (eff.op === 'setTarget' || eff.op === 'enable' || eff.op === 'disable')) windowCoordinator?.refreshStagePlacement?.();
         return out;
       }
+      case 'UPDATER_OP':
+        return updater.run(eff);
       case 'BLACKBOX_CAPTURE':
         return exportBlackboxToDisk(eff.reason);
       case 'VOICE_SYNC_SETTINGS':

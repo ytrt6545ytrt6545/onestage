@@ -8,3 +8,10 @@
 .display-pill[data-tone='virtual']::before { background: #2563eb; }
 .display-pill[data-tone='standby']::before { background: #d97706; }
 .display-pill[data-tone='single']::before { background: #9ca3af; }
+
+/* T-07 低調版本檢查／更新入口 */
+.btn-updater { opacity: 0.75; font-size: 12px; }
+.btn-updater[data-tone="available"] { opacity: 1; border-color: #f5a524; color: #f5a524; }
+.btn-updater[data-tone="done"] { opacity: 1; border-color: #3ddc84; color: #3ddc84; }
+.btn-updater[data-tone="error"] { border-color: #888; }
+.btn-updater[data-tone="busy"] { opacity: 1; }

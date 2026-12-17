@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-Hant-TW">
 <head>
   <meta charset="UTF-8" />
@@ -55,6 +55,7 @@
         <span id="display-pill" class="display-pill" data-tone="single">🖥️ 偵測中…</span>
         <button id="btn-display-virtual" class="btn btn-outline" type="button" hidden>🖥️ 虛擬副螢幕</button>
         <button id="btn-display-target" class="btn btn-outline" type="button" title="切換舞台輸出目標：自動（有副螢幕就全螢幕送出）／強制主螢幕右下角 PiP">🎯 輸出: 自動</button>
+        <button id="btn-updater" class="btn btn-outline btn-updater" type="button" data-tone="idle" title="點擊檢查是否有新版本">🔄 版本</button>
         <button id="btn-blackbox" class="btn btn-outline" type="button" title="打包最近 60 秒問題診斷錄影與日誌">🩺 抓問題</button>
         <button id="btn-blackout" class="btn btn-blackout" type="button" title="立即開啟／關閉舞台黑屏遮罩">⬛ 黑屏</button>
       </div>
@@ -355,5 +356,6 @@
   <script type="module" src="./console.js"></script>
   <script type="module" src="./console-ui-scale.js"></script>
   <script type="module" src="./console-display-ui.js"></script>
+  <script type="module" src="./console-updater-ui.js"></script>
 </body>
 </html>

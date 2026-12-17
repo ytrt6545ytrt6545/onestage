@@ -15,7 +15,7 @@
 | **`T-04`** | `[x] 已完成` | 類別 B | **卡匣 2：字卡進階排版與字幕分頁引擎（`text-deck-logic`）1:1 移植** | `T-01` | 10~15 步 |
 | **`T-05`** | `[x] 已完成` | 類別 B | **卡匣 3：DSK 自訂背景圖／字型資產管理（`overlay-user-assets`）1:1 移植** | `T-01` | 10~15 步 |
 | **`T-06`** | `[x] 已完成` | 類別 C | **卡匣 4：虛擬螢幕與顯示拓撲管理（`virtual-display`）零腳本原生移植** | `T-01` | 12~16 步 |
-| **`T-07`** | `[ ] 待執行` | 類別 D | **卡匣 5：自動更新與使用者資料白名單保護（`updater`）1:1 移植** | `T-01` | 10~14 步 |
+| **`T-07`** | `[x] 已完成` | 類別 D | **卡匣 5：自動更新與使用者資料白名單保護（`updater`）1:1 移植** | `T-01` | 10~14 步 |
 
 ---
 
@@ -161,10 +161,11 @@
 ---
 
 ### 🎫 `T-07`：卡匣 5 — 自動更新與使用者資料白名單保護（`updater`）1:1 移植
-- **狀態**：`[ ] 待執行`
-  5. 新增 `test/dsk-assets.test.mjs`（0-DOM 10 項）與 `test/e2e-dsk-assets-live.test.mjs`（真機 4 項）。
-- **驗收證據（類別 B 真機）**：`e2e-dsk-assets-live` 4/4 通過——真實 320×180 彩色漸層 PNG 經 `DSK_ASSET_IMPORT_IMAGE` 匯入並由 `/dsk-assets/images/` 以 200／image/png 取回；套用至全螢幕倒數後舞台 `getComputedStyle(background-image)` 為該 URL、`new Image()` 載入 `naturalWidth = 320 > 0`；匯入 arial.ttf 後 `font-family` Δ≠0 且 `document.fonts` 狀態 `loaded`；主控台資產清單、真實點擊「倒數」按鈕生效、零水平溢位；Electron 重啟後資產仍在，刪除後檔案 404 且再套用回 `ASSET_NOT_FOUND`。截圖 `e2e-t05-dsk-backdrop-stage.png`（舞台漸層背景＋白字倒數）與 `e2e-t05-dsk-console.png`（DSK 頁籤自訂素材盒）已親眼檢視。
-- **全量 `npm test` 說明**：94 項中 92 通過；僅既存 2 項失敗（`e2e-live-reality` 鐵律 A、`e2e-phase1b` #2，等待舊 `#layer-web`），與 T-05 無關。
+- **狀態**：`[x] 已完成`（commit 見 git log：`feat(migration): complete T-07 ...`）
+- **完成摘要**：純邏輯抽至 `src/core/updater-logic.mjs`（`compareSemver`、`shouldCopyInZip`、Release／package.json 解析、`emptyUpdaterState`，0-DOM／0-IO）；IO 卡匣 `src/cartridges/updater/updater.mjs`（`Updater`：`checkUpdate`／`performUpdate`／Git 與 ZIP 雙軌，端點與逾時可注入）與純 Node.js ZIP 解壓 `zip-reader.mjs`（Buffer＋zlib，驗 CRC32，拒 zip-slip／加密／ZIP64）；新增 `UPDATER_CHECK`（`force`、`offline`）、`UPDATER_APPLY` 兩條 CommandBus 指令、`state.updater`、effect `UPDATER_OP`；演出中 `pgm.type !== idle` 時 `UPDATER_APPLY` 回 `UPDATER_BUSY_ON_AIR`；主控台頂列低調按鈕 `#btn-updater`。環境變數 `ONESTAGE_UPDATE_ENDPOINT／REPO／ROOT／TIMEOUT_MS` 供測試與企業內網注入。
+- **驗收證據（類別 D 真機）**：`updater.test.mjs` 14 項（semver、白名單、ZIP 往返與毀損／zip-slip、斷網／500／404 降級／逾時、真實檔案覆蓋時 `data/`、`.env`、`logs/` 完好、CommandBus 與演出中防誤觸、防毒字樣與行數護欄）；`e2e-updater-live` 4/4——真實 Electron 指向本地臨時 HTTP 更新伺服器 Fixture（安裝根目錄為臨時目錄，不碰真實專案）：啟動期間對更新伺服器 0 請求；主控台真實點擊 `#btn-updater` 檢查後出現「⬆ v9.9.9」（邊框色 Δ≠0）；再點擊下載 ZIP 並覆蓋，`package.json`＝9.9.9、新檔已寫入，`data/library.json`、`data/dsk-assets/images/user.png`、`.env`、`logs/run.log` 即使 ZIP 內含惡意同名檔仍 SHA-256 位元組級完好，`.tmp_update` 已清除，行程存活不自動重啟；500 於 8ms、逾時於 1528ms、斷網（連線被拒）皆回 `degraded`、行程 0 崩潰且仍可操作 `TEXT_LOAD`；PGM 載入字卡後 `UPDATER_APPLY` 回 `UPDATER_BUSY_ON_AIR`，Fixture 的 `/zip` 零請求、檔案雜湊不變。截圖 `test/artifacts/t07-console-update-available.png` 與 `t07-console-update-done.png` 已親眼檢視（頂列無溢位）。
+- **誠實聲明**：(1) OneStage 目前沒有 git remote，預設儲存庫 `ytrt6545ytrt6545/onestage` 是沿用舊專案作者命名的佔位值，正式發布前須以 `ONESTAGE_UPDATE_REPO` 或修改 `DEFAULT_UPDATE_REPO` 指向真實儲存庫，未設定時請求 404 會靜默降級；(2) Git 軌以 `execFile(git)` 實作，僅以單元層與程式碼對照覆蓋，真機只跑 ZIP 軌（臨時目錄無 `.git`），且 `package.json` 變動時不自動執行 `npm install`（避免經 shell 呼叫 npm.cmd），改為回報 `needsDependencyInstall`；(3) 更新完成後只標記 `needsRestart`，不自動重啟，需操作員在節目空檔自行重啟。
+- **全量 `npm test` 說明**：128 項中 126 通過；僅既存 2 項失敗（`e2e-live-reality` 鐵律 A、`e2e-phase1b` #2，等待舊 `#layer-web`），與 T-07 無關；此輪 `e2e-amrtf-live` 通過（先前的逾時為外部串流波動）。
 - **前置依賴**：`T-01`
 - **舊專案原碼對照行號**：
   - `d:\AI-made\projects\ppt-stage-deck\src\core\updater.mjs`（共 358 行）：

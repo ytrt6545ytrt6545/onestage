@@ -16,6 +16,7 @@ import { createDskFavoritesStore } from '../core/dsk-favorites-store.mjs';
 import { createDskAssetsStore } from '../cartridges/dsk-assets/dsk-assets-store.mjs';
 import { createVirtualDisplayManager } from '../cartridges/display/virtual-display-manager.mjs';
 import { enumDisplayAdapters } from '../native/win32-display.mjs';
+import { createUpdater } from '../cartridges/updater/updater.mjs';
 import { AmrtfLessonRegistry } from '../core/amrtf-lesson-registry.mjs';
 import { createPptDriver } from '../native/ppt-driver.mjs';
 import { createWordDriver } from '../native/word-driver.mjs';
@@ -67,6 +68,7 @@ const libraryStore = createLibraryStore({ dataDir: DATA_DIR });
 const dskFavStore = createDskFavoritesStore({ dataDir: DATA_DIR });
 const dskAssets = createDskAssetsStore({ dir: path.join(DATA_DIR, 'dsk-assets') });
 const displayManager = createVirtualDisplayManager({ screen, enumAdapters: enumDisplayAdapters });
+const updater = createUpdater({ projectRoot: PROJECT_ROOT }); // 根目錄／儲存庫／端點可由 ONESTAGE_UPDATE_* 環境變數覆寫
 const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
 const amrtfRegistry = new AmrtfLessonRegistry({
   storePath: path.join(DATA_DIR, 'series-latest.json'),
@@ -76,7 +78,6 @@ const amrtfRegistry = new AmrtfLessonRegistry({
 });
 const lamrimQueryService = createLamrimQueryService();
 const initialPersisted = libraryStore.loadAll();
-
 
 const resolveWindowMediaSourceId = createMediaSourceResolver({ desktopCapturer });
 const { captureWindowPng, exportBlackboxToDisk } = createBlackboxExporter({
@@ -107,6 +108,7 @@ const store = createStageStore({
     dskFavStore,
     dskAssets,
     displayManager,
+    updater,
     resolveWindowMediaSourceId,
     exportBlackboxToDisk,
     getWebMediaBridge: () => webMediaBridge,
@@ -217,7 +219,7 @@ app.whenReady().then(async () => {
   }
 
   createWindows();
-  store.dispatch({ cmd: 'DISPLAY_TOPOLOGY' }).catch(() => {});
+  store.dispatch({ cmd: 'DISPLAY_TOPOLOGY' }).then(() => store.dispatch({ cmd: 'UPDATER_CHECK', offline: true })).catch(() => {});
   refreshMemoryTelemetry();
   telemetryTimer = setInterval(refreshMemoryTelemetry, 3000);
 

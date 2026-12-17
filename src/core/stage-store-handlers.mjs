@@ -1,4 +1,4 @@
-﻿/**
+/**
  * OneStage (壹舞台) — 0-DOM 擴充指令分派器
  * 依指令前綴轉發至文件／素材庫／研習／DSK／彈出視窗各領域處理器。
  * 嚴格遵守「介面與邏輯物理解耦」鐵律：零 DOM、零 Electron 依賴。
@@ -9,6 +9,7 @@ import { handleStudyCommand } from './study-command-handlers.mjs';
 import { handleDskCommand } from './dsk-command-handlers.mjs';
 import { handleDskAssetCommand } from './dsk-asset-handlers.mjs';
 import { handleDisplayCommand } from './display-handlers.mjs';
+import { handleUpdaterCommand } from './updater-handlers.mjs';
 import { handlePopoutCommand } from './layout-dock-logic.mjs';
 import { handleDocCommand } from './doc-command-handlers.mjs';
 import { handleLibraryCommand } from './library-command-handlers.mjs';
@@ -88,6 +89,10 @@ export async function handleExtendedCommand({
     case 'DISPLAY_VIRTUAL_DISABLE':
     case 'DISPLAY_SET_TARGET':
       return handleDisplayCommand({ cmd, payload, state, onEffect });
+
+    case 'UPDATER_CHECK':
+    case 'UPDATER_APPLY':
+      return handleUpdaterCommand({ cmd, payload, state, onEffect });
 
     default:
       return { handled: false };
