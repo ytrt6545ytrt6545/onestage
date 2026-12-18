@@ -114,7 +114,11 @@ export function getAiCapabilitySchema() {
       voiceAlias: 'POST /api/voice/alias',
       voiceLearnMiss: 'POST /api/voice/learn-miss',
       voiceWakeRecord: 'POST /api/voice/wake/record',
-      voiceSettings: 'POST /api/voice/settings'
+      voiceSettings: 'POST /api/voice/settings',
+      amrtfCatalog: 'GET /api/amrtf/catalog',
+      amrtfCheck: 'GET /api/amrtf/check',
+      lamrimCourses: 'GET /api/lamrim/courses',
+      lamrimQuery: 'POST /api/lamrim/query'
     },
     commands: COMMAND_SPECS
   };
