@@ -91,3 +91,101 @@
 ## 9. 🤖 AI 原生控制與安全遠端通道
 - **人類 UI 與 AI 100% 同源**：所有狀態收斂於單一 JSON 狀態樹（`GET /api/ai/state`），全部操作經由統一強型別指令管線（`POST /api/ai/dispatch`）與自描述手冊（`GET /api/ai/schema`），並支援即時舞台／主控台截圖（`GET /api/ai/screenshot`）。
 - **對外通道安全隔離**：本機直連免 Token；開啟 Tailscale Funnel 對外 HTTPS 通道僅限本機操作，外部請求強制 Bearer Token 驗證。
+
+---
+
+## 附錄. 🤖 AI 指令速查（補登）
+
+> 以下為尚未在上述白話章節提及的 CommandBus 指令，由 `test/feature-registry.test.mjs` 護欄強制：新增指令必須登記、移除指令必須刪除。完整參數請見 `GET /api/ai/schema`。
+
+**RUNDOWN**
+- `RUNDOWN_ADD`：新增素材卡片至今日流程隊列（支援 ppt / video / image / web / text）
+- `RUNDOWN_REMOVE`：從課程流程移除指定卡片
+- `RUNDOWN_REORDER`：調整課程流程卡片順序（拖曳排序）
+- `RUNDOWN_CLEAR`：清空所有課程流程項目
+- `RUNDOWN_RENAME`：修改課程流程項目的顯示名稱（僅改顯示標題，不動硬碟原始檔名）
+
+**DECK**
+- `DECK_LOAD_SLOT`：將流程隊列中的指定素材載入預覽 (pvw) 或現場播出 (pgm) 槽位
+- `DECK_CUT`：0 毫秒無縫交換 PVW（預覽）與 PGM（現場播出）槽位畫面
+- `DECK_BLACKOUT`：切換或設定舞台緊急全黑遮罩（Blackout）
+
+**PPT**
+- `PPT_STEP`：推進或倒退指定槽位的原生 PowerPoint（100% 觸發頁內逐點擊動畫）
+- `PPT_GOTO`：將指定槽位的原生 PowerPoint 直接跳至第 N 張投影片
+- `PPT_CLICK`：依歸一化比例座標 (0~1, 0~1) 直接點擊指定槽位 PowerPoint 畫面上的按鈕、超連結或動畫區域（不移動系統滑鼠）
+- `PPT_GET_TEXTS`：讀取指定槽位當前投影片之所有可編輯文字框（供現場改研討時間、倒數分鐘數或問題）
+- `PPT_SET_TEXT`：即時修改指定槽位投影片文字框內容並寫回刷新放映畫面（如更改倒數分鐘數或研討題目）
+- `PPT_GET_THUMBS`：匯出並取得指定槽位 PPT 各頁縮圖清單，供文件預覽助手快速跳頁
+- `PPT_OPEN_NATIVE`：於系統原生 PowerPoint 視窗中開啟當前簡報指定頁碼進行進階編輯
+
+**LASER**
+- `LASER_SET`：控制舞台虛擬紅點雷射筆開關與位置（僅在 PGM 預覽指點時顯示於大舞台）
+
+**MEDIA**
+- `MEDIA_CONTROL`：控制影片或內嵌網頁之播放、暫停、時間軸跳轉、相對加減秒與倍速
+
+**WEB**
+- `WEB_ZOOM`：獨立調整指定槽位內嵌網頁（大慈恩／廣論）之縮放字級倍率
+- `WEB_INTERACT`：依歸一化比例座標 (0~1, 0~1) 直接點擊或滾輪捲動指定槽位的真實背景網頁（支援廣論播放器、大慈恩手抄稿、YouTube）
+- `WEB_PARSE_ADD`：智慧解析廣論範圍播放器 (lamrimlink / lamrim.xyz) 或 YouTube 連結（支援多行標題配對），加入今日流程
+- `WEB_TEXT_SIZE`：調整指定槽位廣論網頁字級（小/中/大 或 ± 微調，適配 lamrimlink 與 lamrim.xyz）
+- `WEB_SET_AUTOPLAY`：開關網頁（廣論／大慈恩）經 CUT 切上 PGM 時是否自動播放
+
+**DSK**
+- `DSK_SET_CLOCK`：開關頂層疊加（DSK）「現在時間」（支援 4 版式 / 7 字型 / 4 主題 / 5 背景）
+- `DSK_SET_COUNTDOWN`：開關頂層疊加（DSK）「倒數計時器」（支援固定秒數／目標時刻／歸零自動撤下／4 版式）
+- `DSK_SET_CARD`：開關頂層疊加（DSK）「下三分之一標題字卡 / 公告條」
+- `DSK_APPLY_TEMPLATE`：一鍵將 8 款內建或自訂視覺版型套用至時鐘或倒數計時器
+- `DSK_SAVE_FAVORITE`：保存或覆寫 DSK 4 格視覺最愛收藏（支援將當前設計存為自訂版型）
+- `DSK_ASSET_IMPORT_FONT`：匯入一個本機字型檔（TTF/OTF，≤60MB）到 DSK 自訂素材庫；回傳素材 ID user:*，可直接作為 fontId 使用
+- `DSK_ASSET_WEBFONT`：從 Google Fonts 下載指定字族並存入自訂素材庫（需連網；離線時回傳錯誤）
+- `DSK_ASSET_REMOVE`：刪除一個自訂素材；已套用該素材的時鐘／倒數／字卡自動退回預設字型或無背景
+- `DSK_ASSET_APPLY`：把自訂素材一鍵套用到時鐘／倒數／字卡（字型 user:* 三者皆可；背景圖 img:* 僅時鐘與倒數且需非小膠囊版式），可同時存入 4 格最愛
+- `DSK_ASSET_LIST`：重新讀取並回傳 DSK 自訂素材清單（字型與背景圖，含可載入網址）；同時刷新 state.dsk.assets
+- `DSK_ASSET_CATALOG`：查詢 Google Fonts 可下載字族清單（離線時回傳內建繁中字型名單）
+- `DSK_ASSET_LOCAL_FONTS`：列出本機 Windows 已安裝的 TTF/OTF 字型（純檔案解析，不執行腳本），可再用 DSK_ASSET_IMPORT_FONT 匯入
+
+**BLACKBOX**
+- `BLACKBOX_CAPTURE`：一鍵觸發黑盒子打包（最近 60 秒舞台畫面錄影 ＋ 最近 5 分鐘完整操作與異常事件）
+
+**DOC**
+- `DOC_STEP`：推進或倒退指定槽位的 PDF / Word 文件（滿寬模式下先上下分段，超界自動換頁並復位 100%）
+- `DOC_GOTO`：將指定槽位的 PDF / Word 文件直接跳至第 N 頁與分段（自動復位 100%）
+- `DOC_VIEW_MODE`：切換指定槽位文件的顯示模式（整頁 fit-page / 滿寬分段 fit-width / 全滿版 fit-full）
+- `DOC_ZOOM`：控制指定槽位 PDF / Word 之無損向量局部放大（1.0~4.0x，支援指哪放大哪與重置）
+- `DOC_SYNC_META`：回報 PDF 載入後偵測到的總頁數與首頁尺寸（自動套用智慧預設模式）
+
+**LIBRARY**
+- `LIBRARY_ADD`：將素材（含檔案／網址／字卡）永久匯入並隔離保存至跨場次素材庫
+- `LIBRARY_REMOVE`：從永久素材庫刪除素材並自動清理失效的 Shotbox 綁定
+- `LIBRARY_LOAD`：從永久素材庫觸發載入（主畫面素材冪等加入今日流程；純音訊直切背景純放音不蓋畫面）
+- `LIBRARY_RENAME`：修改永久素材庫項目的顯示名稱（僅改顯示標題，不動硬碟原始檔名）
+
+**SHOTBOX**
+- `SHOTBOX_ASSIGN`：將素材或流程項目放入「常用」6 格（皆空或傳空字串可清空該格）
+- `SHOTBOX_MODE`：切換 6-Pad Shotbox 觸發目標模式（送 PVW 或 直上 PGM）
+- `SHOTBOX_TRIGGER`：觸發 6-Pad Shotbox 指定按鍵（不塞流程隊列；純音檔直接切換背景純放音）
+- `SHOTBOX_RENAME`：修改「常用」6 格的自訂顯示短名（不影響原素材或硬碟檔名；空字串恢復原名）
+
+**BG**
+- `BG_AUDIO_PLAY`：播放背景純音訊（不影響舞台目前畫面；可指定流程 cueId 或直接給 source）
+- `BG_AUDIO_STOP`：立即停止當前背景純音訊播放（不影響舞台畫面）
+
+**AMRTF**
+- `AMRTF_ADD`：依大慈恩 12 大系列規則建構手抄稿/開示網頁卡片，加入今日流程並可選載入 PVW/PGM 或存永久素材庫
+- `AMRTF_SET_PREFS`：即時調整指定槽位大慈恩手抄稿閱讀外觀（主題/字級/自動捲動/語音高亮/全文字或全影像/倍速）
+- `AMRTF_SAVE_DEFAULT`：將指定槽位目前的大慈恩閱讀外觀設為未來新講次的預設值（純音檔不覆蓋 YouTube 全影像偏好）
+- `AMRTF_INTERVAL`：控制大慈恩手抄稿黃金段落 A-B 區間播放（20ms 精準輪詢，提早 0.25 秒急煞不吃下段首音，支援循環）
+
+**VOICE**
+- `VOICE_CONTROL`：控制與同步離線語音控場開關、引導詞模式、收音靈敏度與引導詞清單
+
+**STAGE**
+- `STAGE_WINDOW`：開關單螢幕模式下的「唯一合成舞台」視窗顯示／隱藏（供 Zoom 分享或單螢幕檢視；外接第二螢幕時自動全螢幕）
+
+**UI**
+- `UI_LAYOUT_SET`：調整主控台 4 大區磁吸格線位置與分隔線比例（rundown/shotbox/monitors/dock 互換、調寬高、或一鍵重設）
+
+**PANEL**
+- `PANEL_POPOUT`：控制 4 大區塊（課程流程/常用/雙監視器/功能塢）獨立彈出視窗、收合歸位或切換置頂（人類與 AI 同源）
