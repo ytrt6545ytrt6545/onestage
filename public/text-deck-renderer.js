@@ -6,9 +6,10 @@
 
 import { TEXT_THEMES, CANVAS_BASE_WIDTH, CANVAS_BASE_HEIGHT } from '/core/text-deck-style.mjs';
 
-function deckSignature(deck) {
+function deckSignature(deck, bgUrl = '') {
   return [deck.id, deck.theme, deck.fontSize, deck.contentWidthPct, deck.lineHeight, deck.align, deck.displayMode,
-    deck.currentPage, deck.currentSentence, deck.hasAudio, deck.text.length, deck.totalPages].join('|');
+    deck.currentPage, deck.currentSentence, deck.hasAudio, deck.text.length, deck.totalPages,
+    deck.bgImageId || '', deck.bgDim !== false ? '1' : '0', bgUrl].join('|');
 }
 
 function fitScale(host) {
@@ -35,9 +36,11 @@ function buildSentenceNode(text, deck, index, firstIndex, theme) {
 }
 
 /** 將 deck 畫進 host（host 需為 position:relative/absolute 且 overflow:hidden）；回傳是否有重繪 */
-export function renderTextDeck(host, deck) {
+export function renderTextDeck(host, deck, opts = {}) {
   if (!host || !deck) return false;
-  const sig = deckSignature(deck);
+  const resolveUrl = typeof opts.mediaUrlFor === 'function' ? opts.mediaUrlFor : (p) => p;
+  const bgUrl = deck.bgImagePath ? resolveUrl(deck.bgImagePath) : '';
+  const sig = deckSignature(deck, bgUrl);
   if (host.dataset.tdSig === sig && host.firstElementChild) {
     fitScale(host);
     return false;
@@ -48,6 +51,12 @@ export function renderTextDeck(host, deck) {
   const canvas = document.createElement('div');
   canvas.className = 'td-canvas';
   canvas.style.cssText = `width:${CANVAS_BASE_WIDTH}px;height:${CANVAS_BASE_HEIGHT}px;background:${theme.bg};`;
+  if (bgUrl) {
+    canvas.style.backgroundImage = `url("${bgUrl.replace(/"/g, '%22')}")`;
+    canvas.style.backgroundSize = 'cover';
+    canvas.style.backgroundPosition = 'center';
+    canvas.style.backgroundRepeat = 'no-repeat';
+  }
 
   const card = document.createElement('div');
   card.className = 'td-card';
@@ -67,7 +76,13 @@ export function renderTextDeck(host, deck) {
   badge.textContent = `${deck.currentPage + 1} / ${deck.totalPages}`;
   badge.style.color = theme.color;
 
-  canvas.append(card, badge);
+  if (bgUrl && deck.bgDim !== false) {
+    const dim = document.createElement('div');
+    dim.className = 'td-bg-dim';
+    canvas.append(dim, card, badge);
+  } else {
+    canvas.append(card, badge);
+  }
   host.replaceChildren(canvas);
   fitScale(host);
   if (!host._tdObserver && typeof ResizeObserver !== 'undefined') {

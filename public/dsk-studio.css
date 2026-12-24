@@ -1,0 +1,325 @@
+/* OneStage (壹舞台) — 舊版雙欄 DSK 疊加素材工作台 ＋ ATEM DSK 通道控台 */
+
+.dsk-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 1fr);
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.dsk-editor-pane,
+.dsk-atem-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  background: var(--card-bg);
+  border: 1px solid var(--line-200);
+  border-radius: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.dsk-ch-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.dsk-ch-tab {
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 999px;
+  border: 1px solid var(--line-200);
+  background: var(--bg-stone);
+  color: var(--ink-600);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dsk-ch-tab.is-active {
+  background: var(--ink-900);
+  border-color: var(--ink-900);
+  color: #fff;
+}
+
+.dsk-field-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.dsk-field-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-600);
+  width: 30px;
+  flex-shrink: 0;
+}
+
+.dsk-card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dsk-visual-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line-200);
+  background: #fff;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.dsk-visual-card:hover {
+  border-color: #a1a1aa;
+}
+
+.dsk-visual-card.is-selected {
+  border-color: var(--ink-900);
+  box-shadow: 0 0 0 1px var(--ink-900);
+}
+
+.dsk-tpl-thumb {
+  width: 100%;
+  height: 36px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.dsk-tpl-thumb[data-preview="dark"] { background: #18181b; color: #f8fafc; }
+.dsk-tpl-thumb[data-preview="gold"] { background: #18181b; color: #fcd34d; }
+.dsk-tpl-thumb[data-preview="paper"] { background: #faf5e8; color: #1f2937; border-color: #e5dcc5; }
+.dsk-tpl-thumb[data-preview="ring"] { background: #111827; color: #fff; }
+.dsk-tpl-thumb[data-preview="ring"] > span {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 999px; border: 2px solid #fff; font-size: 9px;
+}
+.dsk-tpl-thumb[data-preview="capsule"] > span {
+  padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.65); font-size: 10px;
+}
+.dsk-tpl-thumb[data-preview="digital"] { background: #0f172a; color: #fde047; font-family: monospace; letter-spacing: 0.08em; }
+
+.dsk-font-sample {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.dsk-card-name {
+  font-size: 10.5px;
+  color: var(--ink-600);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.dsk-pill-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  background: var(--bg-stone);
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+
+.dsk-pill-btn {
+  border: 0;
+  background: transparent;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-600);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dsk-pill-btn.is-active {
+  background: var(--ink-900);
+  color: #fff;
+}
+
+.dsk-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--line-200);
+  margin-top: auto;
+}
+
+.dsk-coord-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-stone);
+  border: 1px solid var(--line-200);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-600);
+}
+
+/* 右側 ATEM DSK 通道控台 */
+.dsk-atem-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dsk-atem-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink-900);
+}
+
+.dsk-atem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dsk-atem-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line-200);
+  background: #fff;
+  cursor: pointer;
+}
+
+.dsk-atem-row.is-selected {
+  border-color: var(--ink-900);
+}
+
+.dsk-atem-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsk-atem-tag {
+  min-width: 44px;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--ink-900);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.dsk-atem-val {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsk-atem-val.is-empty {
+  color: #71717a;
+  font-weight: 500;
+}
+
+.dsk-atem-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.dsk-atem-btn {
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line-200);
+  background: #fff;
+  color: var(--ink-900);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dsk-atem-btn.is-tie {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.dsk-atem-btn.is-onair {
+  background: var(--pgm-red);
+  border-color: var(--pgm-red);
+  color: #fff;
+}
+
+.dsk-atem-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-left: 50px;
+}
+
+.dsk-atem-sub .unit-txt {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dsk-tmr-adj {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dsk-hidden-selects {
+  display: none !important;
+}
+
+.dsk-assets-compact {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-200);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

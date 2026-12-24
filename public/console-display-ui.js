@@ -11,6 +11,9 @@ function initDisplayUi() {
   const btnVirtual = document.getElementById('btn-display-virtual');
   const btnTarget = document.getElementById('btn-display-target');
   if (!pill || !btnVirtual || !btnTarget || !window.onestage) return;
+  const btnExtend = document.getElementById('btn-display-extend');
+  const btnRetract = document.getElementById('btn-display-retract');
+  const hintBox = document.getElementById('display-hint');
   let topo = null;
   let busy = false;
 
@@ -27,6 +30,22 @@ function initDisplayUi() {
     btnVirtual.classList.toggle('btn-active-green', Boolean(t.buttonActive));
     btnVirtual.title = t.tooltip;
     btnTarget.textContent = TARGET_LABEL[t.targetMode] || TARGET_LABEL.auto;
+    if (btnExtend) {
+      btnExtend.hidden = !t.canExtend;
+      btnExtend.disabled = busy;
+      btnExtend.textContent = busy ? '⏳ 處理中…' : '🖥️ 延伸螢幕';
+    }
+    if (btnRetract) {
+      btnRetract.hidden = !(t.isVirtualActive && !t.hasPhysicalSecondary);
+      btnRetract.disabled = busy;
+      btnRetract.textContent = busy ? '⏳ 處理中…' : '↩️ 收回延伸（Ctrl+Alt+F12）';
+    }
+    if (hintBox) {
+      hintBox.hidden = !t.hint;
+      hintBox.textContent = t.hint || '';
+    }
+    const trigger = document.getElementById('btn-topbar-display-menu');
+    if (trigger) trigger.dataset.hint = t.hint ? '1' : '0';
   }
 
   async function run(cmd) {
@@ -45,6 +64,8 @@ function initDisplayUi() {
   btnVirtual.addEventListener('click', () => {
     run({ cmd: topo?.isVirtualActive ? 'DISPLAY_VIRTUAL_DISABLE' : 'DISPLAY_VIRTUAL_ENABLE' });
   });
+  btnExtend?.addEventListener('click', () => run({ cmd: 'DISPLAY_EXTEND' }));
+  btnRetract?.addEventListener('click', () => run({ cmd: 'DISPLAY_RETRACT' }));
   btnTarget.addEventListener('click', () => {
     run({ cmd: 'DISPLAY_SET_TARGET', mode: topo?.targetMode === 'primary' ? 'auto' : 'primary' });
   });

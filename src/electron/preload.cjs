@@ -4,7 +4,7 @@ contextBridge.exposeInMainWorld('onestage', {
   getBootContext: () => ipcRenderer.invoke('onestage:boot-context'),
   acquireWindowStreamId: (hwnd) => ipcRenderer.invoke('onestage:acquire-stream-id', hwnd),
   dispatch: (command) => ipcRenderer.invoke('onestage:dispatch', command),
-  pickFile: (kind) => ipcRenderer.invoke('onestage:pick-file', kind),
+  pickFile: (kind, bucket) => ipcRenderer.invoke('onestage:pick-file', kind, bucket),
   getPathForFile: (file) => {
     try {
       return webUtils?.getPathForFile?.(file) || file?.path || '';

@@ -1,0 +1,120 @@
+/* OneStage (壹舞台) — 頂欄狀態膠囊與 Popover 下拉面板樣式 (方案 A) */
+
+.topbar {
+  position: relative;
+  z-index: 40;
+}
+
+.topbar-popover-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.topbar-menu-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.topbar-menu-btn[aria-expanded="true"] {
+  background: var(--bg-stone);
+  border-color: var(--ink-900);
+}
+
+#btn-topbar-display-menu[data-tone="dual"] {
+  border-color: #6ee7b7;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+#btn-topbar-display-menu[data-tone="virtual"] {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+#btn-topbar-voice-menu.voice-red {
+  background: var(--pgm-red);
+  color: #fff;
+  border-color: var(--pgm-red);
+  font-weight: 800;
+}
+
+#btn-topbar-voice-menu.voice-green {
+  background: var(--pvw-green);
+  color: #fff;
+  border-color: var(--pvw-green);
+  font-weight: 800;
+}
+
+.topbar-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--pgm-red);
+  border: 1.5px solid var(--card-bg);
+}
+
+.topbar-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 90;
+  min-width: 236px;
+  padding: 10px 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--line-200);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(24, 24, 27, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.topbar-popover[hidden] {
+  display: none !important;
+}
+
+.popover-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-600);
+  letter-spacing: 0.04em;
+}
+
+.popover-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.popover-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.popover-full-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.popover-divider {
+  height: 1px;
+  background: var(--line-200);
+  margin: 2px 0;
+}
+
+.popover-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}

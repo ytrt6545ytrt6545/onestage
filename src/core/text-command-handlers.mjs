@@ -1,4 +1,4 @@
-﻿/**
+/**
  * OneStage (壹舞台) — 0-DOM 文字速投字卡指令處理（TEXT_LOAD / TEXT_PAGE / TEXT_STYLE / TEXT_IMPORT / TEXT_SAVE_DEFAULT）
  * 字卡資料存於槽位 textDeck（含 pages），PVW 與 PGM 走同一份投影；CUT 整槽對調，零重算。
  */
@@ -7,11 +7,22 @@ import { normalizeTextDeckPayload, normalizeTextDeckDefaultStyle, parseSrtOrLrc 
 import { normalizeStudyPrefs } from './study-prefs-logic.mjs';
 import { fail, clampInt } from './stage-handler-utils.mjs';
 
-const STYLE_KEYS = ['fontSize', 'contentWidthPct', 'lineHeight', 'align', 'theme', 'splitMode', 'displayMode'];
+const STYLE_KEYS = ['fontSize', 'contentWidthPct', 'lineHeight', 'align', 'theme', 'splitMode', 'displayMode', 'bgImageId', 'bgDim'];
 
-function pickStyle(payload) {
+function pickStyle(payload, state) {
   const out = {};
   for (const k of STYLE_KEYS) if (payload[k] !== undefined) out[k] = payload[k];
+  if (out.bgImageId !== undefined) {
+    const cleanId = String(out.bgImageId || '').trim();
+    if (!cleanId || cleanId === 'none') {
+      out.bgImageId = null;
+      out.bgImagePath = null;
+    } else {
+      const libImg = (state?.library || []).find((it) => it && it.id === cleanId && it.type === 'image');
+      out.bgImageId = cleanId;
+      out.bgImagePath = libImg?.source || null;
+    }
+  }
   return out;
 }
 
@@ -42,7 +53,10 @@ export async function handleTextCommand({ cmd, payload, state, onEffect, createE
   switch (cmd) {
     case 'TEXT_LOAD': {
       const defaults = normalizeStudyPrefs(state.studyPrefs).textDefaultStyle;
-      const style = normalizeTextDeckDefaultStyle(pickStyle(payload), defaults);
+      const style = { ...normalizeTextDeckDefaultStyle(pickStyle(payload, state), defaults) };
+      const bgPicked = pickStyle(payload, state);
+      if (bgPicked.bgImageId !== undefined) { style.bgImageId = bgPicked.bgImageId; style.bgImagePath = bgPicked.bgImagePath; }
+      if (bgPicked.bgDim !== undefined) style.bgDim = bgPicked.bgDim;
       const deck = normalizeTextDeckPayload({ ...style, text: payload.text, title: payload.title, id: `text-${payload.slot}` });
       const slotObj = createEmptySlotState();
       applyDeckToSlot(slotObj, deck);
@@ -69,7 +83,7 @@ export async function handleTextCommand({ cmd, payload, state, onEffect, createE
       const deck = target.textDeck;
       // 保持閱讀位置：以目前頁首句為錨點，重新分頁後落在包含該句的頁面
       const anchor = deck.pageFirstSentence[deck.currentPage] ?? 0;
-      const relaid = normalizeTextDeckPayload({ ...deck, ...pickStyle(payload), currentPage: 0 });
+      const relaid = normalizeTextDeckPayload({ ...deck, ...pickStyle(payload, state), currentPage: 0 });
       let page = 0;
       for (let i = 0; i < relaid.pageFirstSentence.length; i++) if (relaid.pageFirstSentence[i] <= anchor) page = i;
       const nextDeck = normalizeTextDeckPayload({ ...relaid, currentPage: page, currentSentence: relaid.pageFirstSentence[page] ?? 0 });

@@ -265,6 +265,14 @@ export function resolveShotboxPadAction({ padId, shotboxConfig, libraryItems = [
       item: structuredClone(item)
     };
   }
+  if (item.type === 'dsk') {
+    return {
+      action: 'DSK_TOGGLE',
+      padId: safePad,
+      fromLibrary,
+      item: structuredClone(item)
+    };
+  }
   return {
     action: norm.triggerMode === 'pgm' ? 'TRIGGER_PGM' : 'TRIGGER_PVW',
     padId: safePad,
@@ -357,11 +365,19 @@ export function computeShotboxPadStatus({ item, state } = {}) {
   const matchesSlot = (slotState) => {
     if (!slotState || slotState.type === 'idle') return false;
     if (slotState.libraryId && slotState.libraryId === item.id) return true;
-    if (slotState.cueId && (slotState.cueId === item.id || slotState.cueId === `lib_${item.id}`)) return true;
+    if (slotState.cueId && (slotState.cueId === item.id || slotState.cueId === `lib_${item.id}` || slotState.cueId.endsWith(`_${item.id}`))) return true;
     if (slotState.source && item.source && slotState.source === item.source && slotState.type === item.type) return true;
     return false;
   };
   if (matchesSlot(s.pgm)) return 'pgm';
   if (matchesSlot(s.pvw)) return 'pvw';
   return 'ready';
+}
+
+export function isShotboxItemActiveInSlot(item, slotState) {
+  if (!item || !slotState || slotState.type === 'idle') return false;
+  if (slotState.libraryId && slotState.libraryId === item.id) return true;
+  if (slotState.cueId && (slotState.cueId === item.id || slotState.cueId === `lib_${item.id}` || slotState.cueId.endsWith(`_${item.id}`))) return true;
+  if (slotState.source && item.source && slotState.source === item.source && slotState.type === item.type) return true;
+  return false;
 }

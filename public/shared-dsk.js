@@ -9,19 +9,20 @@ import {
   resolveFontCssFamily,
   ringFraction
 } from '/core/overlay-design.mjs';
+import { applyKeyModeToRgbaBuffer } from '/core/dsk-keying.mjs';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 52; // 326.7256
 
 export function mountDskElements(container) {
   container.innerHTML = `
-    <div class="dsk-clock dsk-timed" data-layout="box" data-theme="dark-glass" data-pos="top-right" hidden>
+    <div class="dsk-clock dsk-timed" data-dsk-ch="clk" data-layout="box" data-theme="dark-glass" data-pos="top-right" hidden>
       <div class="dsk-heading" hidden></div>
       <div class="dsk-clock-row" style="display:flex;align-items:center;gap:0.55em;">
         <span class="dsk-clock-dot"></span>
-        <span class="dsk-clock-time dsk-main-val">--:--:--</span>
+        <span class="dsk-clock-time dsk-main-val">--:--</span>
       </div>
     </div>
-    <div class="dsk-countdown dsk-timed" data-layout="box" data-theme="dark-glass" hidden>
+    <div class="dsk-countdown dsk-timed" data-dsk-ch="tmr" data-layout="box" data-theme="dark-glass" hidden>
       <svg class="dsk-ring-svg is-hidden" viewBox="0 0 120 120">
         <circle class="dsk-ring-bg" cx="60" cy="60" r="52"></circle>
         <circle class="dsk-ring-fg" cx="60" cy="60" r="52"></circle>
@@ -30,12 +31,21 @@ export function mountDskElements(container) {
       <span class="dsk-cd-label">倒數計時</span>
       <span class="dsk-cd-value dsk-main-val">05:00</span>
     </div>
-    <div class="dsk-card" data-theme="dark-glass" hidden>
+    <div class="dsk-card" data-dsk-ch="dsk1" data-theme="dark-glass" hidden>
       <div class="dsk-card-accent"></div>
       <div class="dsk-card-body">
         <div class="dsk-card-title"></div>
         <div class="dsk-card-subtitle"></div>
       </div>
+      <canvas class="dsk-key-canvas" hidden></canvas>
+    </div>
+    <div class="dsk-card dsk-badge" data-dsk-ch="dsk2" data-theme="dark-glass" hidden>
+      <div class="dsk-card-accent"></div>
+      <div class="dsk-card-body">
+        <div class="dsk-card-title"></div>
+        <div class="dsk-card-subtitle"></div>
+      </div>
+      <canvas class="dsk-key-canvas" hidden></canvas>
     </div>
   `;
 
@@ -50,9 +60,12 @@ export function mountDskElements(container) {
     cdHeadingEl: container.querySelector('.dsk-cd-heading'),
     cdLabelEl: container.querySelector('.dsk-cd-label'),
     cdValueEl: container.querySelector('.dsk-cd-value'),
-    cardEl: container.querySelector('.dsk-card'),
-    cardTitleEl: container.querySelector('.dsk-card-title'),
-    cardSubEl: container.querySelector('.dsk-card-subtitle')
+    cardEl: container.querySelector('.dsk-card:not(.dsk-badge)'),
+    cardTitleEl: container.querySelector('.dsk-card:not(.dsk-badge) .dsk-card-title'),
+    cardSubEl: container.querySelector('.dsk-card:not(.dsk-badge) .dsk-card-subtitle'),
+    badgeEl: container.querySelector('.dsk-badge'),
+    badgeTitleEl: container.querySelector('.dsk-badge .dsk-card-title'),
+    badgeSubEl: container.querySelector('.dsk-badge .dsk-card-subtitle')
   };
 }
 
@@ -83,9 +96,37 @@ function applyBackdrop(el, layout, backdropId, assets) {
   }
 }
 
-function formatClock(nowMs) {
+const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+
+function formatClock(nowMs, fmt = 'HH:mm:ss', showDate = false) {
   const d = new Date(nowMs);
-  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((v) => String(v).padStart(2, '0')).join(':');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  const timeStr = fmt === 'HH:mm' ? `${hh}:${mm}` : `${hh}:${mm}:${ss}`;
+  if (!showDate) return timeStr;
+  return `${d.getMonth() + 1}/${d.getDate()} (${WEEKDAYS_ZH[d.getDay()]}) ${timeStr}`;
+}
+
+function applyFreeTransform(el, layer, isHero = false) {
+  if (!el || !layer || isHero) {
+    if (el) { el.style.scale = ''; el.style.setProperty('--dsk-s', '1'); }
+    return;
+  }
+  const scale = typeof layer.scale === 'number' && Number.isFinite(layer.scale) ? layer.scale : 1;
+  el.style.scale = '';
+  el.style.setProperty('--dsk-s', String(scale));
+  const hasPos = typeof layer.posX === 'number' && typeof layer.posY === 'number';
+  if (hasPos) {
+    el.dataset.freePos = '1';
+    el.style.left = `${layer.posX}%`;
+    el.style.top = `${layer.posY}%`;
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+    el.style.transform = scale === 1 ? 'translate(-50%, -50%)' : `translate(-50%, -50%) scale(${scale})`;
+  } else {
+    el.style.transform = scale === 1 ? '' : `scale(${scale})`;
+  }
 }
 
 function formatRemain(remainMs) {
@@ -96,13 +137,50 @@ function formatRemain(remainMs) {
   return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
 }
 
+function applyAutoFade(el, visible, fadeMs = 0) {
+  if (!el) return;
+  const ms = Number(fadeMs) > 0 ? Math.min(2000, Number(fadeMs)) : 0;
+  clearTimeout(el._dskFadeTimer);
+  if (visible) {
+    const wasHidden = el.hidden;
+    el.hidden = false;
+    el.style.transition = ms ? `opacity ${ms}ms ease` : '';
+    if (ms && wasHidden) {
+      el.style.opacity = '0';
+      requestAnimationFrame(() => { el.style.opacity = '1'; });
+    } else {
+      el.style.opacity = '1';
+    }
+  } else if (ms && !el.hidden) {
+    el.style.transition = `opacity ${ms}ms ease`;
+    el.style.opacity = '0';
+    el._dskFadeTimer = setTimeout(() => { el.hidden = true; el.style.opacity = ''; }, ms);
+  } else {
+    el.hidden = true;
+    el.style.transition = '';
+    el.style.opacity = '';
+  }
+}
+
+export function buildPvwDskPreviewState(dsk) {
+  if (!dsk) return dsk;
+  const flip = (layer) => (layer && layer.tie ? { ...layer, visible: !layer.visible } : layer);
+  return {
+    ...dsk,
+    card: flip(dsk.card),
+    badge: flip(dsk.badge),
+    clock: flip(dsk.clock),
+    countdown: flip(dsk.countdown)
+  };
+}
+
 export function updateDskElements(refs, dskState, nowMs = Date.now()) {
   if (!refs || !dskState) return;
   ensureUserFonts(dskState.assets);
 
   // 1. 現在時間角標 / 版面
   const clock = dskState.clock || {};
-  refs.clockEl.hidden = !clock.visible;
+  applyAutoFade(refs.clockEl, Boolean(clock.visible), clock.fadeMs || 0);
   if (clock.visible) {
     const layout = clock.layout || 'box';
     refs.clockEl.dataset.layout = layout;
@@ -119,8 +197,9 @@ export function updateDskElements(refs, dskState, nowMs = Date.now()) {
     refs.clockTimeEl.style.fontFamily = resolveFontCssFamily(clock.fontId, false);
     refs.clockHeadingEl.style.fontFamily = resolveFontCssFamily(clock.fontId, true);
 
-    const txt = formatClock(nowMs);
+    const txt = formatClock(nowMs, clock.clockFormat || 'HH:mm', Boolean(clock.showDate));
     if (refs.clockTimeEl.textContent !== txt) refs.clockTimeEl.textContent = txt;
+    applyFreeTransform(refs.clockEl, clock, layout === 'hero');
   }
 
   // 2. 倒數計時器（支援 SVG 環形、全螢幕 Hero、歸零 3 秒自動撤下）
@@ -128,9 +207,10 @@ export function updateDskElements(refs, dskState, nowMs = Date.now()) {
   const endAt = cd.endAtMs || 0;
   const expiredMs = endAt > 0 ? nowMs - endAt : 0;
   const autoHidden = Boolean(cd.visible && cd.autoHideOnExpire && expiredMs >= OVERLAY_AUTO_HIDE_DELAY_MS);
-  refs.cdEl.hidden = !cd.visible || autoHidden;
+  const cdShow = Boolean(cd.visible && !autoHidden);
+  applyAutoFade(refs.cdEl, cdShow, cd.fadeMs || 0);
 
-  if (cd.visible && !autoHidden) {
+  if (cdShow) {
     const layout = cd.layout || 'box';
     refs.cdEl.dataset.layout = layout;
     refs.cdEl.dataset.theme = normalizeThemeId(cd.theme);
@@ -151,7 +231,7 @@ export function updateDskElements(refs, dskState, nowMs = Date.now()) {
     refs.cdHeadingEl.style.fontFamily = resolveFontCssFamily(cd.fontId, true);
     refs.cdLabelEl.style.fontFamily = resolveFontCssFamily(cd.fontId, true);
 
-    const remainMs = Math.max(0, endAt - nowMs);
+    const remainMs = cd.paused ? Math.max(0, cd.pausedRemainMs || 0) : Math.max(0, endAt - nowMs);
     const totalMs = Math.max(1000, (cd.endAtMs || 0) - (cd.startedAtMs || 0) || (cd.durationSec || 300) * 1000);
     if (layout === 'ring') {
       const frac = ringFraction(remainMs, totalMs);
@@ -171,22 +251,82 @@ export function updateDskElements(refs, dskState, nowMs = Date.now()) {
       valTxt = formatRemain(remainMs);
     }
     if (refs.cdValueEl.textContent !== valTxt) refs.cdValueEl.textContent = valTxt;
+    applyFreeTransform(refs.cdEl, cd, layout === 'hero');
   }
 
-  // 3. 下三分之一標題字卡
-  const card = dskState.card || {};
-  refs.cardEl.hidden = !card.visible;
-  if (card.visible) {
-    const theme = normalizeThemeId(card.theme);
-    if (refs.cardEl.dataset.theme !== theme) refs.cardEl.dataset.theme = theme;
-    refs.cardEl.style.fontFamily = resolveFontCssFamily(card.fontId, true);
-    if (refs.cardTitleEl.textContent !== (card.title || '')) {
-      refs.cardTitleEl.textContent = card.title || '';
+  const renderKeyedCanvas = (canvas, src, keyMode) => {
+    if (!canvas || !src) return;
+    const sig = `${src}|${keyMode || 'alpha'}`;
+    if (canvas.dataset.keySig === sig) return;
+    canvas.dataset.keySig = sig;
+    const url = /^https?:\/\//i.test(src) || src.startsWith('/') ? src : `/media?path=${encodeURIComponent(src)}`;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      canvas.width = img.naturalWidth || 1;
+      canvas.height = img.naturalHeight || 1;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
+      if (keyMode && keyMode !== 'alpha') {
+        const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        applyKeyModeToRgbaBuffer(id.data, keyMode);
+        ctx.putImageData(id, 0, 0);
+      }
+    };
+    img.src = url;
+  };
+
+  // 3. DSK 1 下三分之一標題字卡 & DSK 2 左上角標（獨立雙層，支援打字／圖片／PPT 去背）
+  const renderCardLayer = (layer, el, titleEl, subEl, isBadge) => {
+    if (!el) return;
+    applyAutoFade(el, Boolean(layer?.visible), layer?.fadeMs || 0);
+    if (!layer?.visible) return;
+    const accent = el.querySelector('.dsk-card-accent');
+    const body = el.querySelector('.dsk-card-body');
+    const canvas = el.querySelector('.dsk-key-canvas');
+    const isMedia = (layer.sourceType === 'image' || layer.sourceType === 'ppt') && Boolean(layer.sourcePath);
+    if (accent) accent.hidden = isMedia;
+    if (body) body.hidden = isMedia;
+    if (canvas) canvas.hidden = !isMedia;
+    if (isMedia && canvas) {
+      el.dataset.mediaMode = '1';
+      el.style.background = 'transparent';
+      el.style.border = 'none';
+      el.style.boxShadow = 'none';
+      renderKeyedCanvas(canvas, layer.sourcePath, layer.keyMode || 'alpha');
+    } else {
+      delete el.dataset.mediaMode;
+      el.style.background = '';
+      el.style.border = '';
+      el.style.boxShadow = '';
     }
-    const sub = card.subtitle || '';
-    refs.cardSubEl.hidden = !sub;
-    if (refs.cardSubEl.textContent !== sub) {
-      refs.cardSubEl.textContent = sub;
+    const theme = normalizeThemeId(layer.theme);
+    if (el.dataset.theme !== theme) el.dataset.theme = theme;
+    el.style.fontFamily = resolveFontCssFamily(layer.fontId, true);
+    if (layer.align) el.style.textAlign = layer.align;
+    if (isBadge) {
+      applyFreeTransform(el, layer, false);
+    } else {
+      const s = typeof layer.scale === 'number' && Number.isFinite(layer.scale) ? layer.scale : 1;
+      el.style.scale = '';
+      el.style.setProperty('--dsk-s', String(s));
+      if (layer.posX !== undefined && layer.posY !== undefined && (layer.posX !== 50 || layer.posY !== 86)) {
+        el.style.left = `${layer.posX}%`;
+        el.style.top = `${layer.posY}%`;
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        el.style.width = '88%';
+        el.style.transform = s === 1 ? 'translate(-50%, -50%)' : `translate(-50%, -50%) scale(${s})`;
+      } else {
+        el.style.transform = s === 1 ? '' : `scale(${s})`;
+      }
     }
-  }
+    if (titleEl.textContent !== (layer.title || '')) titleEl.textContent = layer.title || '';
+    const sub = layer.subtitle || '';
+    subEl.hidden = !sub;
+    if (subEl.textContent !== sub) subEl.textContent = sub;
+  };
+  renderCardLayer(dskState.card, refs.cardEl, refs.cardTitleEl, refs.cardSubEl, false);
+  renderCardLayer(dskState.badge, refs.badgeEl, refs.badgeTitleEl, refs.badgeSubEl, true);
 }

@@ -36,6 +36,8 @@ const TEXT_TAB_HTML = `
       <button id="btn-tx-center" class="btn btn-xs" type="button">置中</button>
     </div>
     <select id="sel-tx-split" class="input-ctl st-mini-sel" title="斷句方式"><option value="punctuation">標點斷句</option><option value="newline">換行斷句</option></select>
+    <select id="sel-tx-bg-img" class="input-ctl st-mini-sel" title="從素材庫選擇字卡背景圖片"><option value="">無背景圖（純色）</option></select>
+    <label class="dsk-chk" title="使用背景圖片時加上暗化遮罩，提升文字對比"><input id="chk-tx-bg-dim" type="checkbox" checked /> 暗化遮罩</label>
     <button id="btn-tx-save-def" class="btn btn-xs" type="button" title="將目前樣式存為永久預設">📌 設為預設</button>
   </div>
 </div>`;
@@ -50,6 +52,7 @@ export function createConsoleTextUi({ getState, sendCmd, setStatusBanner }) {
     load: $('btn-tx-load'), importBtn: $('btn-tx-import'), file: $('file-tx-import'), prev: $('btn-tx-prev'),
     next: $('btn-tx-next'), page: $('lbl-tx-page'), theme: $('sel-tx-theme'), font: $('rng-tx-font'),
     width: $('rng-tx-width'), left: $('btn-tx-left'), center: $('btn-tx-center'), split: $('sel-tx-split'),
+    bgImg: $('sel-tx-bg-img'), bgDim: $('chk-tx-bg-dim'),
     saveDef: $('btn-tx-save-def')
   };
   let slot = 'pvw';
@@ -62,7 +65,9 @@ export function createConsoleTextUi({ getState, sendCmd, setStatusBanner }) {
     fontSize: Number(els.font.value),
     contentWidthPct: Number(els.width.value),
     align: els.center.classList.contains('btn-dark') ? 'center' : 'left',
-    splitMode: els.split.value
+    splitMode: els.split.value,
+    bgImageId: els.bgImg.value || 'none',
+    bgDim: Boolean(els.bgDim.checked)
   });
   const say = (txt) => setStatusBanner?.(txt);
 
@@ -106,6 +111,8 @@ export function createConsoleTextUi({ getState, sendCmd, setStatusBanner }) {
   els.font.onchange = () => pushStyle({ fontSize: Number(els.font.value) });
   els.width.onchange = () => pushStyle({ contentWidthPct: Number(els.width.value) });
   els.split.onchange = () => pushStyle({ splitMode: els.split.value });
+  els.bgImg.onchange = () => pushStyle({ bgImageId: els.bgImg.value || 'none', bgDim: Boolean(els.bgDim.checked) });
+  els.bgDim.onchange = () => pushStyle({ bgDim: Boolean(els.bgDim.checked) });
   els.left.onclick = () => { setAlign('left'); pushStyle({ align: 'left' }); };
   els.center.onclick = () => { setAlign('center'); pushStyle({ align: 'center' }); };
 
@@ -114,7 +121,28 @@ export function createConsoleTextUi({ getState, sendCmd, setStatusBanner }) {
     els.center.classList.toggle('btn-dark', a === 'center');
   }
 
+  function syncBgOptions() {
+    const imgs = (getState()?.library || []).filter((it) => it && it.type === 'image');
+    const sig = imgs.map((i) => `${i.id}:${i.title}`).join('|');
+    if (els.bgImg.dataset.sig === sig) return;
+    const prev = els.bgImg.value;
+    els.bgImg.dataset.sig = sig;
+    els.bgImg.replaceChildren();
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = '無背景圖（純色）';
+    els.bgImg.appendChild(noneOpt);
+    for (const img of imgs) {
+      const opt = document.createElement('option');
+      opt.value = img.id;
+      opt.textContent = `🖼️ ${img.title}`;
+      els.bgImg.appendChild(opt);
+    }
+    if (prev && imgs.some((i) => i.id === prev)) els.bgImg.value = prev;
+  }
+
   function syncControls(force) {
+    syncBgOptions();
     const deck = targetDeck();
     els.page.textContent = deck ? `${deck.currentPage + 1} / ${deck.totalPages}` : '— / —';
     if (!deck) return;
@@ -124,6 +152,8 @@ export function createConsoleTextUi({ getState, sendCmd, setStatusBanner }) {
     els.font.value = deck.fontSize;
     els.width.value = deck.contentWidthPct;
     els.split.value = deck.splitMode;
+    els.bgImg.value = deck.bgImageId || '';
+    els.bgDim.checked = deck.bgDim !== false;
     setAlign(deck.align);
   }
 

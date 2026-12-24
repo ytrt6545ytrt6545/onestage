@@ -8,10 +8,22 @@ import {
   setShotboxTriggerMode,
   applyShotboxAssign,
   pruneDeletedLibraryFromShotbox,
-  resolveShotboxPadAction
+  resolveShotboxPadAction,
+  isShotboxItemActiveInSlot
 } from './shotbox-logic.mjs';
 import { fail, toggleBgAudio } from './stage-handler-utils.mjs';
 import { loadItemIntoSlot } from './stage-slot-loader.mjs';
+
+const recallStore = new WeakMap();
+
+function getRecallMap(state) {
+  let map = recallStore.get(state);
+  if (!map) {
+    map = { pvw: null, pgm: null };
+    recallStore.set(state, map);
+  }
+  return map;
+}
 
 export async function handleLibraryCommand({ cmd, payload, state, onEffect, createEmptySlotState, allocatePptDeckKey }) {
   switch (cmd) {
@@ -110,10 +122,29 @@ export async function handleLibraryCommand({ cmd, payload, state, onEffect, crea
       const decision = resolveShotboxPadAction({ padId: payload.padId, shotboxConfig: state.shotbox, libraryItems: state.library, bgAudio: state.bgAudio });
       if (decision.action === 'NOOP') return fail(decision.reason || 'PAD_EMPTY', `Shotbox pad ${payload.padId} is empty`, state);
       if (decision.action === 'PURE_AUDIO_TOGGLE') return { handled: true, result: toggleBgAudio(state, decision.item) };
+      if (decision.action === 'DSK_TOGGLE') {
+        const meta = decision.item.meta?.dsk || {};
+        const ch = meta.channel || 'dsk1';
+        const layer = ch === 'dsk2' ? state.dsk.badge : ch === 'clk' ? state.dsk.clock : ch === 'tmr' ? state.dsk.countdown : state.dsk.card;
+        const nextVis = !layer.visible;
+        if (meta.snapshot && nextVis) Object.assign(layer, structuredClone(meta.snapshot), { visible: true });
+        else layer.visible = nextVis;
+        return { handled: true, result: { padId: payload.padId, dskChannel: ch, visible: layer.visible } };
+      }
       const targetSlot = decision.action === 'TRIGGER_PGM' ? 'pgm' : 'pvw';
       const libId = decision.fromLibrary ? decision.item.id : (decision.item.libraryId || null);
+      const recalls = getRecallMap(state);
+      if (isShotboxItemActiveInSlot(decision.item, state[targetSlot])) {
+        const saved = recalls[targetSlot];
+        state[targetSlot] = (saved && saved.padId === payload.padId && saved.prevSlot)
+          ? structuredClone(saved.prevSlot)
+          : createEmptySlotState();
+        recalls[targetSlot] = null;
+        return { handled: true, result: { padId: payload.padId, slot: targetSlot, libraryId: libId, recalled: true } };
+      }
+      recalls[targetSlot] = { padId: payload.padId, prevSlot: structuredClone(state[targetSlot]) };
       await loadItemIntoSlot({ state, slotName: targetSlot, item: { ...decision.item, cueId: `pad_${payload.padId}_${decision.item.id}`, libraryId: libId }, createEmptySlotState, allocatePptDeckKey, onEffect });
-      return { handled: true, result: { padId: payload.padId, slot: targetSlot, libraryId: libId } };
+      return { handled: true, result: { padId: payload.padId, slot: targetSlot, libraryId: libId, recalled: false } };
     }
 
     case 'BG_AUDIO_STOP': {

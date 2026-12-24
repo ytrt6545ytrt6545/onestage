@@ -289,3 +289,111 @@ test('防毒紅線：顯示卡匣與原生層不含任何 PowerShell／腳本呼
   }
   assert.match(fs.readFileSync(path.join(ROOT, 'src/cartridges/display/virtual-display-manager.mjs'), 'utf8'), /execFile\('pnputil\.exe'/);
 });
+
+test('單螢幕舞台為主螢幕右下角可見 PiP（比例縮放），有副螢幕則全螢幕上副螢幕', async () => {
+  const { createWindowCoordinator } = await import('../src/electron/window-coordinator.mjs');
+  const calls = [];
+  class FakeWin {
+    constructor(o) { this.o = o; this.visible = !!o.show; this.full = !!o.fullscreen; }
+    loadURL() {} maximize() {} on() {} isDestroyed() { return false; }
+    isVisible() { return this.visible; } isFullScreen() { return this.full; }
+    setFullScreen(v) { this.full = v; } hide() { this.visible = false; }
+    setBounds(b) { calls.push(['setBounds', b]); this.b = b; }
+    show() { calls.push(['show']); this.visible = true; }
+    showInactive() { calls.push(['showInactive']); this.visible = true; }
+    moveTop() { calls.push(['moveTop']); }
+  }
+  const mk = (all) => {
+    const screen = { getPrimaryDisplay: () => all[0], getAllDisplays: () => all, on() {}, removeListener() {} };
+    const store = { updateStageWindow() {} };
+    const ppt = { setParkBoundsProvider() {}, repositionAllDecks() {} };
+    return createWindowCoordinator({ BrowserWindow: FakeWin, screen, preloadPath: 'x', aiPort: 1, pptDriver: ppt, store });
+  };
+  const d1 = { id: 1, bounds: { x: 0, y: 0, width: 1536, height: 864 }, workArea: { x: 0, y: 0, width: 1536, height: 824 }, scaleFactor: 1.25 };
+  const single = mk([d1]);
+  single.createWindows();
+  calls.length = 0;
+  single.setStageVisible(true);
+  const sb = calls.find((c) => c[0] === 'setBounds')[1];
+  assert.ok(sb.width >= 400 && sb.width <= 640, `PiP 寬度應在 400–640，實得 ${sb.width}`);
+  assert.equal(sb.height, Math.round((sb.width * 9) / 16), '16:9');
+  assert.ok(sb.x >= 0 && sb.y >= 0 && sb.x + sb.width <= 1536 && sb.y + sb.height <= 824, 'PiP 必須完整落在主螢幕工作區內（不再停泊於螢幕外）');
+  assert.ok(calls.some((c) => c[0] === 'showInactive') && !calls.some((c) => c[0] === 'moveTop'), '不得搶焦點或置頂蓋住主控台');
+  const d2 = { id: 2, bounds: { x: 1536, y: 0, width: 1920, height: 1080 }, workArea: { x: 1536, y: 0, width: 1920, height: 1040 }, scaleFactor: 1 };
+  const dual = mk([d1, d2]);
+  dual.createWindows();
+  calls.length = 0;
+  dual.setStageVisible(true);
+  assert.deepEqual(calls.find((c) => c[0] === 'setBounds')[1], d2.bounds);
+});
+
+test('DISPLAY_EXTEND 管理器：待命時延伸成功、已有副螢幕為 noop、無驅動/失敗/仍單螢幕各回明確錯誤碼', async () => {
+  const mk = (env, sw) => createVirtualDisplayManager({ screen: env.screen, enumAdapters: env.enumAdapters, runPnp: env.runPnp, runSwitch: sw, settleMs: 50 });
+  // 成功：假 DisplaySwitch 讓虛擬螢幕出現
+  const env = fakeEnv({ virtualOn: false });
+  const sw = [];
+  const ok = await mk(env, async (a) => { sw.push(a.join(' ')); env.virtualOn = true; return { code: 0, stdout: '', stderr: '' }; }).extend();
+  assert.equal(ok.ok, true); assert.deepEqual(sw, ['/extend']); assert.equal(ok.hasAnySecondary, true);
+  // 已有副螢幕：不得再呼叫
+  const env2 = fakeEnv({ physical: true }); let n = 0;
+  const noop = await mk(env2, async () => { n++; return { code: 0, stdout: '', stderr: '' }; }).extend();
+  assert.equal(noop.noop, true); assert.equal(n, 0);
+  // 無驅動
+  const r1 = await mk(fakeEnv({ driver: false }), async () => ({ code: 0, stdout: '', stderr: '' })).extend();
+  assert.equal(r1.code, 'DISPLAY_DRIVER_MISSING');
+  // 指令失敗
+  const r2 = await mk(fakeEnv(), async () => ({ code: 1, stdout: '', stderr: 'boom' })).extend();
+  assert.equal(r2.code, 'DISPLAY_EXTEND_FAILED');
+  // 成功執行但仍單螢幕
+  const r3 = await mk(fakeEnv(), async () => ({ code: 0, stdout: '', stderr: '' })).extend();
+  assert.equal(r3.code, 'DISPLAY_EXTEND_NO_SCREEN');
+});
+
+test('DISPLAY_EXTEND：schema 登記、canExtend/hint 僅待命模式、auto 於演出中或無需延伸時略過', async () => {
+  const { handleDisplayCommand } = await import('../src/core/display-handlers.mjs');
+  assert.ok(COMMAND_SPECS.DISPLAY_EXTEND, 'schema 須含 DISPLAY_EXTEND');
+  const standby = classifyDisplayTopology({ screens: [PRIMARY], driverInstalled: true, targets: [T_INTERNAL] });
+  assert.equal(standby.canExtend, true); assert.match(standby.hint, /延伸螢幕/);
+  const un = classifyDisplayTopology({ screens: [PRIMARY], driverInstalled: false, targets: [T_INTERNAL] });
+  assert.equal(un.canExtend, false); assert.equal(un.hint, '');
+  const fx = []; const onEffect = async (e) => { fx.push(e); return { ok: true, mode: 'virtual_active' }; };
+  const onAir = await handleDisplayCommand({ cmd: 'DISPLAY_EXTEND', payload: { auto: true }, state: { pgm: { type: 'video' }, displayTopology: { canExtend: true } }, onEffect });
+  assert.equal(onAir.result.skipped, true);
+  const noNeed = await handleDisplayCommand({ cmd: 'DISPLAY_EXTEND', payload: { auto: true }, state: { pgm: { type: 'idle' }, displayTopology: { canExtend: false } }, onEffect });
+  assert.equal(noNeed.result.skipped, true); assert.equal(fx.length, 0);
+  await handleDisplayCommand({ cmd: 'DISPLAY_EXTEND', payload: { auto: true }, state: { pgm: { type: 'idle' }, displayTopology: { canExtend: true } }, onEffect });
+  assert.equal(fx[0]?.op, 'extend');
+});
+
+test('舞台外送螢幕：實體副螢幕優先於虛擬螢幕，無副螢幕回 null，標籤不明時取面積大者', async () => {
+  const { pickExternalDisplay } = await import('../src/core/stage-display-picker.mjs');
+  const P = { id: 1, label: 'Built-in', bounds: { width: 1536, height: 864 } };
+  const V = { id: 4, label: 'Virtual Display Driver', bounds: { width: 800, height: 600 } };
+  const H = { id: 2, label: 'DELL U2720Q', bounds: { width: 1920, height: 1080 } };
+  assert.equal(pickExternalDisplay([P], P), null);
+  assert.equal(pickExternalDisplay([P, V], P).id, 4);
+  assert.equal(pickExternalDisplay([P, V, H], P).id, 2, '虛擬在前也要選實體');
+  assert.equal(pickExternalDisplay([P, H, V], P).id, 2);
+  const unknownSmall = { id: 5, label: '', bounds: { width: 800, height: 600 } };
+  assert.equal(pickExternalDisplay([P, unknownSmall, H], P).id, 2, '標籤皆不明時取面積大者');
+});
+
+test('DISPLAY_RETRACT：虛擬延伸時切 /internal 收回、單螢幕 noop、實體副螢幕拒絕、失敗/仍延伸回明確錯誤碼、schema 登記', async () => {
+  assert.ok(COMMAND_SPECS.DISPLAY_RETRACT, 'schema 須含 DISPLAY_RETRACT');
+  const mk = (env, sw) => createVirtualDisplayManager({ screen: env.screen, enumAdapters: env.enumAdapters, runPnp: env.runPnp, runSwitch: sw, settleMs: 50 });
+  const env = fakeEnv({ virtualOn: true }); const sw = [];
+  const ok = await mk(env, async (a) => { sw.push(a.join(' ')); env.virtualOn = false; return { code: 0, stdout: '', stderr: '' }; }).retract();
+  assert.equal(ok.ok, true); assert.deepEqual(sw, ['/internal']); assert.equal(ok.hasAnySecondary, false);
+  let n = 0; const spy = async () => { n++; return { code: 0, stdout: '', stderr: '' }; };
+  const noop = await mk(fakeEnv({ virtualOn: false }), spy).retract();
+  assert.equal(noop.noop, true); assert.equal(n, 0);
+  const phys = await mk(fakeEnv({ physical: true }), spy).retract();
+  assert.equal(phys.code, 'DISPLAY_PHYSICAL_PROTECTED'); assert.equal(n, 0);
+  const bad = await mk(fakeEnv({ virtualOn: true }), async () => ({ code: 1, stdout: '', stderr: 'boom' })).retract();
+  assert.equal(bad.code, 'DISPLAY_RETRACT_FAILED');
+  const still = await mk(fakeEnv({ virtualOn: true }), async () => ({ code: 0, stdout: '', stderr: '' })).retract();
+  assert.equal(still.code, 'DISPLAY_RETRACT_STILL_EXTENDED');
+  const { handleDisplayCommand } = await import('../src/core/display-handlers.mjs');
+  const fx = []; await handleDisplayCommand({ cmd: 'DISPLAY_RETRACT', payload: {}, state: {}, onEffect: async (e) => { fx.push(e); return { ok: true, mode: 'single_screen' }; } });
+  assert.equal(fx[0]?.op, 'retract');
+});

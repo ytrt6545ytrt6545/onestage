@@ -42,6 +42,9 @@ export function normalizeTextDeckPayload(raw = {}) {
   const theme = TEXT_THEMES[safe.theme] ? safe.theme : DEFAULT_TEXT_DECK_CONFIG.theme;
   const splitMode = safe.splitMode === 'newline' ? 'newline' : 'punctuation';
   const focusBoxOffsetPct = clampNumber(safe.focusBoxOffsetPct, 0, 40, DEFAULT_TEXT_DECK_CONFIG.focusBoxOffsetPct);
+  const bgImageId = optionalString(safe.bgImageId);
+  const bgImagePath = optionalString(safe.bgImagePath);
+  const bgDim = safe.bgDim !== false;
 
   const audioId = optionalString(safe.audioId);
   const audioUrl = optionalString(safe.audioUrl);
@@ -79,6 +82,9 @@ export function normalizeTextDeckPayload(raw = {}) {
     splitMode,
     displayMode,
     focusBoxOffsetPct,
+    bgImageId: bgImageId === 'none' ? null : bgImageId,
+    bgImagePath: bgImageId === 'none' ? null : bgImagePath,
+    bgDim,
     audioId,
     audioUrl,
     audioFileName,

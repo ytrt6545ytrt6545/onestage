@@ -19,3 +19,5 @@ test/artifacts/*.zip
 *.exe
 *.msi
 *.msix
+.omc/
+public/.omc/

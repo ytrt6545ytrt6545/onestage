@@ -1,11 +1,14 @@
 /**
  * OneStage (壹舞台) — 視窗協調器
- * 1. 單螢幕預設隱藏 Stage 視窗，支援指令/按鈕即時開關（供 Zoom 視窗分享）；接上第二螢幕則自動全螢幕顯示。
+ * 1. 單螢幕預設隱藏 Stage 視窗，開啟時為右下角可見 PiP；接上（含虛擬）第二螢幕則自動全螢幕顯示。
  * 2. 將 PowerPoint 放映視窗停泊於全域最下方螢幕之右下角 3x3 物理像素處 (HWND_BOTTOM)：
  *    - 保留 DWM 60fps 滿幀 1280x720 合成，不黑屏、不降畫質
  *    - 桌面上完全不可見（主控台任意縮小或搬移皆不探頭，且絕不穿幫至其他副螢幕）
  *    - 物理隔離主控台滑鼠座標，徹底杜絕 Chromium DesktopAndCursorComposer 將游標錄進舞台畫面
  */
+
+import { computeSingleScreenPipBounds } from '../core/virtual-display-logic.mjs';
+import { pickExternalDisplay } from '../core/stage-display-picker.mjs';
 
 function toPhysicalRect(display) {
   const sf = Number(display?.scaleFactor) > 0 ? Number(display.scaleFactor) : 1;
@@ -59,17 +62,8 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
     const primary = screen.getPrimaryDisplay();
     const all = screen.getAllDisplays();
     // T-06：目標模式 primary＝強制舞台留在主螢幕 PiP，即使有副螢幕也不外送
-    const external = getStageTargetMode() === 'primary' ? null : (all.find((d) => d.id !== primary.id) || null);
+    const external = getStageTargetMode() === 'primary' ? null : pickExternalDisplay(all, primary);
     return { primary, all, external };
-  }
-
-  function getSingleScreenStageBounds(primary) {
-    return {
-      x: primary.workArea.x + Math.max(20, primary.workArea.width - 980),
-      y: primary.workArea.y + Math.max(20, primary.workArea.height - 580),
-      width: 960,
-      height: 540
-    };
   }
 
   function getCornerParkBounds() {
@@ -78,6 +72,22 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
       return computeHiddenCornerParkBounds(all, primary, 1280, 720);
     } catch {
       return { x: 1917, y: 1077, width: 1280, height: 720 };
+    }
+  }
+
+  /** 單螢幕備援：主螢幕右下角依比例縮放的可見 PiP（400–640px、16:9、不蓋工作列） */
+  function getPipBounds() {
+    try {
+      const { primary } = getDisplays();
+      const b = primary.bounds || {};
+      const w = primary.workArea || {};
+      const r = computeSingleScreenPipBounds({
+        x: b.x, y: b.y, width: b.width, height: b.height,
+        workX: w.x, workY: w.y, workWidth: w.width, workHeight: w.height
+      });
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    } catch {
+      return { x: 1200, y: 700, width: 640, height: 360 };
     }
   }
 
@@ -92,9 +102,10 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
         stageWin.showInactive();
       } else {
         stageWin.setFullScreen(false);
-        stageWin.setBounds(getSingleScreenStageBounds(primary));
-        stageWin.show();
-        stageWin.moveTop();
+        // 單螢幕備援：右下角可見 PiP。實測停泊於螢幕外會讓 Zoom「分享已暫停」，故不採用；
+        // 建議改用虛擬螢幕（DISPLAY_EXTEND）讓舞台全螢幕到第二螢幕後分享該螢幕。
+        stageWin.setBounds(getPipBounds());
+        stageWin.showInactive();
       }
     } else {
       if (stageWin.isFullScreen()) stageWin.setFullScreen(false);
@@ -130,7 +141,7 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
 
   function createWindows() {
     const { primary, external } = getDisplays();
-    const stageBounds = external ? external.bounds : getSingleScreenStageBounds(primary);
+    const stageBounds = external ? external.bounds : getPipBounds();
 
     stageWin = new BrowserWindow({
       title: 'OneStage — 唯一合成舞台',

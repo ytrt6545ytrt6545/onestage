@@ -137,6 +137,21 @@ export function createWebDeckDriver({ BrowserWindow, stageWidth = 1280, stageHei
     return true;
   }
 
+  function setVolume(deckKey, gain) {
+    const entry = decks.get(deckKey);
+    if (!entry || !entry.win || entry.win.isDestroyed()) return false;
+    const g = Math.max(0, Math.min(1, Number(gain) || 0));
+    entry.win.webContents.setAudioMuted(g <= 0.001);
+    if (g > 0.001) {
+      const pct = Math.round(g * 100);
+      entry.win.webContents.executeJavaScript(
+        `(() => { document.querySelectorAll('audio,video').forEach((el) => { try { el.volume = ${g}; } catch {} }); try { window.player?.setVolume?.(${pct}); } catch {} })();`,
+        true
+      ).catch(() => {});
+    }
+    return true;
+  }
+
   function setZoom(deckKey, zoomFactor) {
     const entry = decks.get(deckKey);
     if (!entry || !entry.win || entry.win.isDestroyed()) return false;
@@ -194,6 +209,7 @@ export function createWebDeckDriver({ BrowserWindow, stageWidth = 1280, stageHei
     openDeck,
     getDeckEntry,
     setMuted,
+    setVolume,
     setZoom,
     sendInteract,
     setParkBoundsProvider,

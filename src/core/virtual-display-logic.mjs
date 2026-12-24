@@ -289,6 +289,11 @@ export function classifyDisplayTopology(rawProbe = {}) {
     hasAnySecondary: hasExtendedSecondary,
     canEnable: mode === VIRTUAL_DISPLAY_MODES.VIRTUAL_STANDBY,
     canDisable: mode === VIRTUAL_DISPLAY_MODES.VIRTUAL_ACTIVE,
+    // 驅動已就緒但 Windows 尚未把虛擬螢幕「延伸」到桌面（等同 Win+P ➔ 延伸）
+    canExtend: mode === VIRTUAL_DISPLAY_MODES.VIRTUAL_STANDBY,
+    hint: mode === VIRTUAL_DISPLAY_MODES.VIRTUAL_STANDBY
+      ? '💡 偵測到虛擬螢幕驅動，但目前仍是單螢幕。按「延伸螢幕」後，Zoom 可直接分享虛擬螢幕 2（觀眾看不到主控台）'
+      : '',
     needsSetup: mode === VIRTUAL_DISPLAY_MODES.UNINSTALLED,
     primaryScreen,
     secondaryScreen,

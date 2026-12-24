@@ -1,0 +1,131 @@
+/* OneStage (壹舞台) — DSK 監視器拖曳／磁吸線／快撤膠囊／更換挑選彈窗樣式 */
+
+#pvw-dsk-preview.is-dsk-editable [data-dsk-ch],
+#pgm-dsk-preview.is-dsk-editable [data-dsk-ch] {
+  pointer-events: auto !important;
+  cursor: move;
+  outline: 1px dashed rgba(255, 255, 255, 0.55);
+  outline-offset: 2px;
+}
+
+#pvw-dsk-preview.is-dsk-editable [data-dsk-ch][data-layout="hero"],
+#pgm-dsk-preview.is-dsk-editable [data-dsk-ch][data-layout="hero"] {
+  cursor: default;
+  outline: none;
+}
+
+.dsk-snap-guide {
+  position: absolute;
+  pointer-events: none;
+  z-index: 95;
+  background: transparent;
+}
+
+.dsk-snap-guide.is-v {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  border-left: 1px dashed #38bdf8;
+}
+
+.dsk-snap-guide.is-h {
+  left: 0;
+  right: 0;
+  height: 1px;
+  border-top: 1px dashed #38bdf8;
+}
+
+.dsk-quick-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+}
+
+.dsk-quick-pill {
+  border: 1px solid #fda4af;
+  background: #fff1f2;
+  color: #be123c;
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dsk-quick-pill.is-all-off {
+  background: var(--pgm-red);
+  border-color: var(--pgm-red);
+  color: #fff;
+}
+
+.dsk-card-slot-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dsk-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.dsk-card-act-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-600);
+  font-size: 10px;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.dsk-card-act-btn:hover {
+  color: var(--ink-900);
+  text-decoration: underline;
+}
+
+.dsk-picker-dlg {
+  width: min(560px, 92vw);
+  max-height: 78vh;
+}
+
+.dsk-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.dsk-key-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.dsk-resize-handle {
+  display: none;
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 10px;
+  height: 10px;
+  transform-origin: 100% 100%;
+  transform: scale(calc(1 / var(--dsk-s, 1)));
+  border-radius: 999px;
+  background: #38bdf8;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: nwse-resize;
+  z-index: 40;
+}
+
+.is-dsk-editable [data-dsk-ch]:not([data-layout="hero"]) .dsk-resize-handle {
+  display: block;
+}

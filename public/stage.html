@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-Hant-TW">
 <head>
   <meta charset="UTF-8" />
@@ -10,11 +10,8 @@
 </head>
 <body>
   <div id="stage-root" class="stage-canvas">
-    <!-- 空槽主視覺待機底層 -->
-    <div id="layer-idle" class="stage-layer stage-idle active">
-      <div class="idle-emblem">ONESTAGE</div>
-      <div class="idle-sub">壹舞台 · 單一合成純淨畫布待命中</div>
-    </div>
+    <!-- 空槽純黑待機底層（無主視覺時保持純黑無字） -->
+    <div id="layer-idle" class="stage-layer stage-idle active"></div>
 
     <!-- 雙槽原生 PowerPoint WGC 60fps 視訊圖層（常駐零搬移，CUT 直接光學疊化） -->
     <video id="ppt-deckA" class="stage-layer stage-ppt" autoplay muted playsinline></video>

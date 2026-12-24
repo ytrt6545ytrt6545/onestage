@@ -1,4 +1,4 @@
-﻿* {
+* {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -13,7 +13,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #09090b;
+  background: #000000;
   font-family: "Microsoft JhengHei UI", "Noto Sans TC", system-ui, sans-serif;
 }
 
@@ -21,7 +21,7 @@ html, body {
   position: relative;
   width: 100vw;
   height: 100vh;
-  background: #09090b;
+  background: #000000;
   overflow: hidden;
 }
 
@@ -46,7 +46,7 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 42%, #1f242d 0%, #09090b 75%);
+  background: #000000;
   color: #f4f4f0;
 }
 

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * OneStage (壹舞台) — 唯一合成舞台畫布驅動器
  * - WGC 60fps 視訊流綁定雙槽 PowerPoint (deckA / deckB)
  * - HTTP 206 本地影音、圖片、文字速投與內嵌 <webview> 無縫疊化切換
@@ -8,6 +8,9 @@
 import { mountDskElements, updateDskElements } from './shared-dsk.js';
 import { renderTextDeck } from './text-deck-renderer.js';
 import { renderDocToCanvas, clearDocCanvas } from './doc-renderer.js';
+import { createStageAudioMixer } from './stage-audio-mixer.js';
+
+const audioMixer = createStageAudioMixer();
 
 const layerIdle = document.getElementById('layer-idle');
 const pptVideos = {
@@ -138,9 +141,7 @@ async function applyState(state) {
 
   // 2. 切換舞台主節目圖層 (PGM)
   const pgm = state.pgm || { type: 'idle' };
-  if (pgm.type !== 'video' && !layerVideo.paused) {
-    layerVideo.pause();
-  }
+  const pgmVideoShouldPlay = pgm.type === 'video' && Boolean(pgm.playing);
 
   if (pgm.type === 'ppt' && pgm.pptDeckKey && pptVideos[pgm.pptDeckKey]) {
     setActiveLayer(pptVideos[pgm.pptDeckKey], state.transitionMs);
@@ -156,21 +157,13 @@ async function applyState(state) {
         layerVideo.currentTime = pgm.seekTime;
       } catch {}
     }
-    if (pgm.playing) {
-      await layerVideo.play().catch(() => {
-        layerVideo.muted = true;
-        return layerVideo.play().catch(() => {});
-      });
-    } else {
-      layerVideo.pause();
-    }
     setActiveLayer(layerVideo, state.transitionMs);
   } else if (pgm.type === 'image') {
     const url = mediaUrlFor(pgm.source);
     if (layerImage.src !== url) layerImage.src = url;
     setActiveLayer(layerImage, state.transitionMs);
   } else if (pgm.type === 'text') {
-    if (pgm.textDeck) renderTextDeck(layerText, pgm.textDeck);
+    if (pgm.textDeck) renderTextDeck(layerText, pgm.textDeck, { mediaUrlFor });
     setActiveLayer(layerText, state.transitionMs);
   } else if (pgm.type === 'web') {
     const webHwnd = pgm.webDeckKey ? state.webDecks?.[pgm.webDeckKey]?.hwnd : 0;
@@ -208,24 +201,24 @@ async function applyState(state) {
     setActiveLayer(layerIdle, state.transitionMs);
   }
 
-  // 2.5 背景純音訊獨立放音控制（不蓋掉舞台畫面）
+  // 2.5 背景純音訊獨立放音控制（不蓋掉舞台畫面）與 150ms 平滑混音安全艙
   const bg = state.bgAudio || { playing: false };
-  if (bg.playing && bg.source) {
+  const bgShouldPlay = Boolean(bg.playing && bg.source);
+  if (bgShouldPlay) {
     const audioUrl = mediaUrlFor(bg.source);
     if (lastBgAudioSrc !== audioUrl) {
       lastBgAudioSrc = audioUrl;
       layerBgAudio.src = audioUrl;
       layerBgAudio.loop = true;
     }
-    if (layerBgAudio.paused) {
-      layerBgAudio.play().catch(() => {});
-    }
-  } else {
-    if (!layerBgAudio.paused) {
-      layerBgAudio.pause();
-      layerBgAudio.currentTime = 0;
-    }
   }
+  audioMixer.syncMedia({
+    layerVideo,
+    layerBgAudio,
+    stageAudio: state.stageAudio,
+    pgmShouldPlay: pgmVideoShouldPlay,
+    bgShouldPlay
+  });
 
   // 3. 更新頂層 DSK 疊加層（不重建 DOM，0 閃爍）
   updateDskElements(dskRefs, state.dsk);

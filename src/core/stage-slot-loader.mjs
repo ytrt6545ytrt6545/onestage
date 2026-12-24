@@ -1,4 +1,4 @@
-﻿/**
+/**
  * OneStage (壹舞台) — 0-DOM 素材載入至 PVW / PGM 槽位（PPT 雙槽、PDF/Word 文件、網頁引擎）
  */
 
@@ -13,6 +13,15 @@ import { buildTextDeckForSlot } from './text-command-handlers.mjs';
 import { clampInt, resetSlotDocZoom } from './stage-handler-utils.mjs';
 
 export async function loadItemIntoSlot({ state, slotName, item, createEmptySlotState, allocatePptDeckKey, onEffect }) {
+  if (item.type === 'dsk') {
+    const meta = item.meta?.dsk || {};
+    const ch = meta.channel || 'dsk1';
+    const layer = ch === 'dsk2' ? state.dsk.badge : ch === 'clk' ? state.dsk.clock : ch === 'tmr' ? state.dsk.countdown : state.dsk.card;
+    const nextVis = !layer.visible;
+    if (meta.snapshot && nextVis) Object.assign(layer, structuredClone(meta.snapshot), { visible: true });
+    else layer.visible = nextVis;
+    return;
+  }
   const slotObj = {
     ...createEmptySlotState(),
     cueId: item.cueId || item.id,

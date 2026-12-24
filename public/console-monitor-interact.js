@@ -87,11 +87,32 @@ export function createConsoleMonitorInteract({ getState, sendCmd, setStatusBanne
         if (res?.ok && res.result?.kind === 'run_macro' && res.result?.macroName) {
           setStatusBanner?.(`⚡ 已觸發 PPT 巨集：${res.result.macroName}`);
         }
+      } else if (slotState.type === 'pdf' || slotState.type === 'word') {
+        await sendCmd({ cmd: 'DOC_STEP', slot, dir: 'next' });
+      } else if (slotState.type === 'text') {
+        await sendCmd({ cmd: 'TEXT_PAGE', slot, dir: 'next' });
       } else if (slotState.type === 'web') {
         const { x, y } = getRelativeCoords(screen, ev);
         await sendCmd({ cmd: 'WEB_INTERACT', slot, action: 'click', x, y });
       } else if (slotState.type === 'video') {
         await sendCmd({ cmd: 'MEDIA_CONTROL', slot, action: 'toggle' });
+      }
+    });
+
+    screen?.addEventListener('contextmenu', async (ev) => {
+      if (!interactEnabled[slot]) return;
+      if (ev.target.closest('.mon-seekbar')) return;
+      const slotState = getState?.()?.[slot];
+      if (!slotState) return;
+      if (slotState.type === 'ppt') {
+        ev.preventDefault();
+        await sendCmd({ cmd: 'PPT_STEP', slot, dir: 'prev' });
+      } else if (slotState.type === 'pdf' || slotState.type === 'word') {
+        ev.preventDefault();
+        await sendCmd({ cmd: 'DOC_STEP', slot, dir: 'prev' });
+      } else if (slotState.type === 'text') {
+        ev.preventDefault();
+        await sendCmd({ cmd: 'TEXT_PAGE', slot, dir: 'prev' });
       }
     });
 

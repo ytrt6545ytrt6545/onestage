@@ -15,7 +15,9 @@ const STYLE_PARAMS = {
   align: { type: 'string', required: false, enum: ['left', 'center'], desc: '對齊方式' },
   theme: { type: 'string', required: false, enum: THEME_IDS, desc: '主題色票：dark 深黑 / warm 暖黃 / paper 宣紙 / kv-overlay 疊加主視覺' },
   splitMode: { type: 'string', required: false, enum: ['punctuation', 'newline'], desc: '斷句方式：標點 / 換行' },
-  displayMode: { type: 'string', required: false, enum: ['page', 'focus'], desc: '顯示模式（有音檔時才可 focus）' }
+  displayMode: { type: 'string', required: false, enum: ['page', 'focus'], desc: '顯示模式（有音檔時才可 focus）' },
+  bgImageId: { type: 'string', required: false, desc: '素材庫背景圖片 ID（空字串或 none 為純色）' },
+  bgDim: { type: 'boolean', required: false, desc: '背景圖片是否啟用暗化遮罩' }
 };
 
 export const TEXT_COMMAND_SPECS = Object.freeze({

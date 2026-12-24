@@ -5,6 +5,7 @@
 
 import {
   OVERLAY_TEMPLATES,
+  OVERLAY_AUTO_HIDE_DELAY_MS,
   FAVORITE_SLOTS,
   FAVORITE_KINDS,
   normalizeFontId,
@@ -14,6 +15,11 @@ import {
   normalizeFavorites,
   computeTargetTimeEndsAtMs
 } from './overlay-design.mjs';
+
+import { normalizeKeyMode } from './dsk-keying.mjs';
+const clampPct = (v, fb = 50) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.max(2, Math.min(98, v)) * 10) / 10 : fb);
+const clampScale = (v, fb = 1) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.max(0.5, Math.min(2.5, v)) * 100) / 100 : fb);
+const chKeyFor = (ch) => (ch === 'dsk1' ? 'card' : ch === 'dsk2' ? 'badge' : ch === 'clk' ? 'clock' : 'countdown');
 
 function fail(code, error, state) {
   return { handled: true, error: { ok: false, code, error, stateRev: state.stateRev } };
@@ -25,6 +31,10 @@ export async function handleDskCommand({ cmd, payload, state, onEffect, now }) {
       const c = state.dsk.clock;
       c.visible = payload.visible;
       if (payload.position) c.position = payload.position;
+      if (payload.clockFormat === 'HH:mm' || payload.clockFormat === 'HH:mm:ss') c.clockFormat = payload.clockFormat;
+      if (typeof payload.showDate === 'boolean') c.showDate = payload.showDate;
+      if (typeof payload.tie === 'boolean') c.tie = payload.tie;
+      if (typeof payload.fadeMs === 'number' && Number.isFinite(payload.fadeMs)) c.fadeMs = Math.max(0, Math.min(2000, payload.fadeMs));
       if (typeof payload.layout === 'string' || typeof payload.fontId === 'string' || typeof payload.theme === 'string' || typeof payload.backdrop === 'string' || typeof payload.heading === 'string') {
         const merged = normalizeOverlayDesign(
           {
@@ -44,7 +54,10 @@ export async function handleDskCommand({ cmd, payload, state, onEffect, now }) {
     case 'DSK_SET_COUNTDOWN': {
       const cd = state.dsk.countdown;
       cd.visible = payload.visible;
+      if (payload.timerMode === 'duration' || payload.timerMode === 'targetTime') cd.timerMode = payload.timerMode;
       if (typeof payload.label === 'string') cd.label = payload.label;
+      if (typeof payload.tie === 'boolean') cd.tie = payload.tie;
+      if (typeof payload.fadeMs === 'number' && Number.isFinite(payload.fadeMs)) cd.fadeMs = Math.max(0, Math.min(2000, payload.fadeMs));
       if (typeof payload.expiredText === 'string') cd.expiredText = payload.expiredText;
       if (typeof payload.autoHideOnExpire === 'boolean') cd.autoHideOnExpire = payload.autoHideOnExpire;
 
@@ -81,15 +94,96 @@ export async function handleDskCommand({ cmd, payload, state, onEffect, now }) {
       return { handled: true, result: { countdown: structuredClone(cd) } };
     }
 
+    case 'DSK_SET_TRANSFORM': {
+      const target = state.dsk[chKeyFor(payload.channel)];
+      if (!target) return fail('INVALID_CHANNEL', `Unknown DSK channel "${payload.channel}"`, state);
+      if (payload.posX !== undefined) target.posX = clampPct(payload.posX, target.posX ?? 50);
+      if (payload.posY !== undefined) target.posY = clampPct(payload.posY, target.posY ?? 50);
+      if (payload.scale !== undefined) target.scale = clampScale(payload.scale, target.scale ?? 1);
+      return { handled: true, result: { channel: payload.channel, posX: target.posX, posY: target.posY, scale: target.scale } };
+    }
+
+    case 'DSK_TICK_PRUNE': {
+      const cd = state.dsk.countdown;
+      const cur = now();
+      const expired = Boolean(cd.visible && !cd.paused && cd.autoHideOnExpire && cd.endAtMs > 0 && cur - cd.endAtMs >= OVERLAY_AUTO_HIDE_DELAY_MS);
+      if (expired) cd.visible = false;
+      return { handled: true, result: { pruned: expired } };
+    }
+
     case 'DSK_SET_CARD': {
-      const card = state.dsk.card;
+      const isBadge = payload.channel === 'dsk2';
+      const card = isBadge ? state.dsk.badge : state.dsk.card;
       card.visible = payload.visible;
       if (typeof payload.title === 'string') card.title = payload.title;
       if (typeof payload.subtitle === 'string') card.subtitle = payload.subtitle;
       if (typeof payload.theme === 'string') card.theme = normalizeThemeId(payload.theme);
       if (typeof payload.fontId === 'string') card.fontId = normalizeFontId(payload.fontId);
+      if (payload.align === 'left' || payload.align === 'center' || payload.align === 'right') card.align = payload.align;
+      if (typeof payload.posX === 'number' && Number.isFinite(payload.posX)) card.posX = Math.max(0, Math.min(100, payload.posX));
+      if (typeof payload.posY === 'number' && Number.isFinite(payload.posY)) card.posY = Math.max(0, Math.min(100, payload.posY));
+      if (typeof payload.tie === 'boolean') card.tie = payload.tie;
+      if (typeof payload.fadeMs === 'number' && Number.isFinite(payload.fadeMs)) card.fadeMs = Math.max(0, Math.min(2000, payload.fadeMs));
+      if (payload.sourceType === 'text' || payload.sourceType === 'image' || payload.sourceType === 'ppt') card.sourceType = payload.sourceType;
+      if (typeof payload.sourcePath === 'string') card.sourcePath = payload.sourcePath;
+      if (typeof payload.keyMode === 'string') card.keyMode = normalizeKeyMode(payload.keyMode);
       if (typeof payload.clearOnCut === 'boolean') card.clearOnCut = payload.clearOnCut;
-      return { handled: true, result: { card: structuredClone(card) } };
+      return { handled: true, result: isBadge ? { channel: 'dsk2', badge: structuredClone(card) } : { channel: 'dsk1', card: structuredClone(card) } };
+    }
+
+    case 'DSK_ALL_OFF': {
+      state.dsk.card.visible = false;
+      state.dsk.badge.visible = false;
+      state.dsk.clock.visible = false;
+      state.dsk.countdown.visible = false;
+      return { handled: true, result: { allOff: true } };
+    }
+
+    case 'DSK_TIMER_ADJUST': {
+      const cd = state.dsk.countdown;
+      const cur = now();
+      if (payload.reset) {
+        cd.paused = false;
+        cd.pausedRemainMs = 0;
+        cd.startedAtMs = cur;
+        cd.endAtMs = cur + (cd.durationSec || 300) * 1000;
+      } else if (payload.togglePause) {
+        if (cd.paused) {
+          const rem = Math.max(1000, cd.pausedRemainMs || 0);
+          cd.paused = false;
+          cd.pausedRemainMs = 0;
+          cd.endAtMs = cur + rem;
+        } else {
+          cd.paused = true;
+          cd.pausedRemainMs = Math.max(0, (cd.endAtMs || cur) - cur);
+        }
+      } else if (typeof payload.deltaSec === 'number' && Number.isFinite(payload.deltaSec)) {
+        const deltaMs = Math.round(payload.deltaSec) * 1000;
+        if (cd.paused) {
+          cd.pausedRemainMs = Math.max(0, (cd.pausedRemainMs || 0) + deltaMs);
+        } else {
+          const nextEnd = Math.max(cur, (cd.endAtMs || cur) + deltaMs);
+          cd.endAtMs = nextEnd;
+        }
+      }
+      return { handled: true, result: { countdown: structuredClone(cd) } };
+    }
+
+    case 'DSK_SET_TRANSFORM': {
+      const target = state.dsk[chKeyFor(payload.channel)];
+      if (!target) return fail('INVALID_CHANNEL', `Unknown DSK channel "${payload.channel}"`, state);
+      if (payload.posX !== undefined) target.posX = clampPct(payload.posX, target.posX ?? 50);
+      if (payload.posY !== undefined) target.posY = clampPct(payload.posY, target.posY ?? 50);
+      if (payload.scale !== undefined) target.scale = clampScale(payload.scale, target.scale ?? 1);
+      return { handled: true, result: { channel: payload.channel, posX: target.posX, posY: target.posY, scale: target.scale } };
+    }
+
+    case 'DSK_TICK_PRUNE': {
+      const cd = state.dsk.countdown;
+      const cur = now();
+      const expired = Boolean(cd.visible && !cd.paused && cd.autoHideOnExpire && cd.endAtMs > 0 && cur - cd.endAtMs >= OVERLAY_AUTO_HIDE_DELAY_MS);
+      if (expired) cd.visible = false;
+      return { handled: true, result: { pruned: expired } };
     }
 
     case 'DSK_APPLY_TEMPLATE': {

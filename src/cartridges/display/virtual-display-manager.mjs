@@ -30,6 +30,17 @@ export function runPnpUtil(args, timeoutMs = 15000) {
   });
 }
 
+/** 直接呼叫 Windows 內建 DisplaySwitch.exe（等同 Win+P；不經 shell、不跑腳本） */
+export function runDisplaySwitch(args, timeoutMs = 10000) {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve({ code: -1, stdout: '', stderr: 'unsupported_platform' });
+    execFile('DisplaySwitch.exe', args, { windowsHide: true, timeout: timeoutMs, encoding: 'utf8' }, (err, stdout, stderr) => {
+      const code = err ? (typeof err.code === 'number' ? err.code : -1) : 0;
+      resolve({ code, stdout: String(stdout || ''), stderr: String(stderr || err?.message || '') });
+    });
+  });
+}
+
 /** 解析 pnputil /enum-devices 輸出；以欄位順序而非語系標籤判讀（第 1 欄實例 ID、第 2 欄描述） */
 export function parsePnpDisplayDevices(text = '') {
   const devices = [];
@@ -53,6 +64,7 @@ export function createVirtualDisplayManager({
   screen,
   enumAdapters = () => [],
   runPnp = runPnpUtil,
+  runSwitch = runDisplaySwitch,
   resolution = DEFAULT_VIRTUAL_RESOLUTION,
   settleMs = 4000
 } = {}) {
@@ -180,8 +192,47 @@ export function createVirtualDisplayManager({
     });
   }
 
+  /** 把虛擬螢幕延伸到桌面（DisplaySwitch /extend，不需系統管理員）；已有第二螢幕則不動作 */
+  function extend() {
+    return enqueue(async () => {
+      const raw = await probe();
+      const topo = finalize(raw);
+      if (topo.hasAnySecondary) return { ok: true, noop: true, ...topo };
+      if (!raw.driverInstalled) {
+        return { ok: false, code: 'DISPLAY_DRIVER_MISSING', error: '尚未安裝虛擬螢幕驅動（Virtual Display Driver），無法延伸出第二螢幕', ...topo };
+      }
+      const out = await runSwitch(['/extend']);
+      if (out.code !== 0) {
+        return { ok: false, code: 'DISPLAY_EXTEND_FAILED', error: `切換為「延伸」模式失敗（${String(out.stderr || out.code).trim()}）`, ...topo };
+      }
+      const after = await waitUntil((t) => t.hasAnySecondary);
+      if (after.hasAnySecondary) return { ok: true, ...after };
+      return { ok: false, code: 'DISPLAY_EXTEND_NO_SCREEN', error: '已切換為延伸模式，但仍只偵測到一個螢幕，請到 Windows 螢幕設定確認虛擬螢幕是否已啟用', ...after };
+    });
+  }
+
+  /** 收回延伸（DisplaySwitch /internal＝僅電腦螢幕）：讓看不見的虛擬螢幕消失，分享即可在主螢幕結束；有實體副螢幕時拒絕 */
+  function retract() {
+    return enqueue(async () => {
+      const topo = finalize(await probe());
+      if (topo.hasPhysicalSecondary) {
+        return { ok: false, code: 'DISPLAY_PHYSICAL_PROTECTED', error: '偵測到實體外接螢幕／投影機，為避免誤關現場投影，不執行收回', ...topo };
+      }
+      if (!topo.hasAnySecondary) return { ok: true, noop: true, ...topo };
+      const out = await runSwitch(['/internal']);
+      if (out.code !== 0) {
+        return { ok: false, code: 'DISPLAY_RETRACT_FAILED', error: `切換為「僅電腦螢幕」失敗（${String(out.stderr || out.code).trim()}）`, ...topo };
+      }
+      const after = await waitUntil((t) => !t.hasAnySecondary);
+      if (!after.hasAnySecondary) return { ok: true, ...after };
+      return { ok: false, code: 'DISPLAY_RETRACT_STILL_EXTENDED', error: '已送出切換，但仍偵測到第二螢幕，請按 Win+P 手動選「僅電腦螢幕」', ...after };
+    });
+  }
+
   return {
     getStatus,
+    extend,
+    retract,
     enable: () => toggle('enable'),
     disable: () => toggle('disable'),
     async setTargetMode(mode) {
@@ -201,6 +252,8 @@ export function createVirtualDisplayManager({
         case 'status': return getStatus();
         case 'enable': return toggle('enable');
         case 'disable': return toggle('disable');
+        case 'extend': return extend();
+        case 'retract': return retract();
         case 'setTarget': return this.setTargetMode(eff.mode);
         default: return { ok: false, code: 'DISPLAY_BAD_OP', error: `未知顯示操作：${eff.op}` };
       }

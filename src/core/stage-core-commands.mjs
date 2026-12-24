@@ -38,8 +38,13 @@ export async function handleCoreStageCommand({ cmd, payload, state, onEffect, cr
       state.pgm = prevPvw;
       state.pvw = prevPgm;
 
-      if (state.dsk.card.visible && state.dsk.card.clearOnCut) {
-        state.dsk.card.visible = false;
+      for (const layer of [state.dsk.card, state.dsk.badge, state.dsk.clock, state.dsk.countdown]) {
+        if (!layer) continue;
+        if (layer.tie) {
+          layer.visible = !layer.visible;
+        } else if (layer.visible && layer.clearOnCut) {
+          layer.visible = false;
+        }
       }
       if (onEffect) {
         await onEffect({ type: 'DECK_CUT_EFFECT', pgm: structuredClone(state).pgm, pvw: structuredClone(state).pvw });
@@ -49,6 +54,13 @@ export async function handleCoreStageCommand({ cmd, payload, state, onEffect, cr
 
     case 'DECK_BLACKOUT': {
       state.blackout = payload.active;
+      if (payload.active) {
+        if (state.pgm?.type === 'video' && state.pgm.playing) state.pgm.playing = false;
+        if (state.bgAudio?.playing) state.bgAudio.playing = false;
+        if (state.pgm?.type === 'web' && state.pgm.webDeckKey && onEffect) {
+          await onEffect({ type: 'WEB_MEDIA_CONTROL', slot: 'pgm', deckKey: state.pgm.webDeckKey, action: 'pause' });
+        }
+      }
       break;
     }
 
