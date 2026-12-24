@@ -31,9 +31,20 @@ export async function handleUpdaterCommand({ cmd, payload, state, onEffect }) {
     u.status = out.updated ? 'done' : 'idle';
     u.method = out.method || '';
     u.needsRestart = Boolean(out.needsRestart);
-    u.hasUpdate = out.updated ? false : u.hasUpdate;
+    u.hasUpdate = out.openedExternal ? true : (out.updated ? false : u.hasUpdate);
     u.message = out.message || '';
-    return { handled: true, result: { updated: Boolean(out.updated), alreadyLatest: Boolean(out.alreadyLatest), method: u.method, needsRestart: u.needsRestart, latestVersion: u.latestVersion } };
+    return {
+      handled: true,
+      result: {
+        updated: Boolean(out.updated),
+        openedExternal: Boolean(out.openedExternal),
+        openedUrl: out.openedUrl || '',
+        alreadyLatest: Boolean(out.alreadyLatest),
+        method: u.method,
+        needsRestart: u.needsRestart,
+        latestVersion: u.latestVersion
+      }
+    };
   }
 
   if (payload.offline) {
@@ -59,6 +70,9 @@ export async function handleUpdaterCommand({ cmd, payload, state, onEffect }) {
   u.error = '';
   u.hasUpdate = Boolean(out.hasUpdate);
   u.releaseNotes = out.releaseNotes || '';
+  u.releaseUrl = out.releaseUrl || '';
+  u.installerUrl = out.installerUrl || '';
+  u.installerName = out.installerName || '';
   u.message = out.hasUpdate ? `發現新版 v${out.latestVersion}` : '已是最新版本';
   return { handled: true, result: { checked: true, hasUpdate: u.hasUpdate, currentVersion: u.currentVersion, latestVersion: u.latestVersion } };
 }

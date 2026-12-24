@@ -119,6 +119,8 @@ export function getAiCapabilitySchema() {
       voiceLearnMiss: 'POST /api/voice/learn-miss',
       voiceWakeRecord: 'POST /api/voice/wake/record',
       voiceSettings: 'POST /api/voice/settings',
+      voiceModelStatus: 'GET /api/voice/model/status',
+      voiceModelDownload: 'POST /api/voice/model/download',
       amrtfCatalog: 'GET /api/amrtf/catalog',
       amrtfCheck: 'GET /api/amrtf/check',
       lamrimCourses: 'GET /api/lamrim/courses',

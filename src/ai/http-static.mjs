@@ -24,6 +24,7 @@ export const MIME_MAP = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
   '.ttf': 'font/ttf',
   '.otf': 'font/otf',
   '.html': 'text/html; charset=utf-8',

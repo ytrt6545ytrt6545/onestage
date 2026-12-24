@@ -203,8 +203,14 @@ export function createVoiceSttService({ modelsDir }) {
     return buf;
   }
 
+  function resetCache() {
+    recognizer = null;
+  }
+
   return {
     isAvailable,
+    resetCache,
+    getModelsDir: () => modelsDir,
     transcribeWavBuffer,
     encodePcm16Wav
   };

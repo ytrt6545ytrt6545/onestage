@@ -118,3 +118,57 @@
   flex-wrap: wrap;
   gap: 5px;
 }
+
+.brand-logo {
+  width: 22px;
+  height: 22px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.btn-updater-pill {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  padding: 4px 8px;
+}
+
+.btn-updater-pill:hover {
+  background: #dbeafe;
+}
+
+.voice-model-banner {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.voice-model-banner[hidden] {
+  display: none !important;
+}
+
+.voice-model-text {
+  font-size: 12px;
+  color: #92400e;
+  font-weight: 700;
+}
+
+.voice-model-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #fde68a;
+  overflow: hidden;
+}
+
+.voice-model-progress-fill {
+  height: 100%;
+  background: #d97706;
+  transition: width 0.2s ease;
+}

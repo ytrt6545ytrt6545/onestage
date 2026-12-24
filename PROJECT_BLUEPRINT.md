@@ -73,6 +73,12 @@
   - [x] 原「6 宮格救場盤」改名為「常用」，移除「綁 Pad」下拉選單；流程卡片與素材卡片皆可直接滑鼠拖入覆蓋，保留右鍵與 `×` 移除，並隱藏格內 `Ctrl+1~6` 文字。
   - [x] 新增 `RUNDOWN_RENAME`、`LIBRARY_RENAME`、`SHOTBOX_RENAME` 三處 `✏️` 改名功能，僅改顯示名稱並持久化，100% 不動電腦硬碟原始檔名。
   - [x] 操作視窗明確 `resizable: true`（下限放寬至 `760×500`）、字級以原 `90%` 為新 `100%` 基準，並新增開檔中狀態列高亮與 PVW/PGM 監視器讀取遮罩。
+- [x] **v1.0.0 Windows NSIS 安裝版正式發佈（2026-12-24 已交付）**
+  - [x] 導入官方 LOGO 套件（`build/icon.ico` 六解析度 + `public/assets/` SVG/PNG）；打包版資料隔離至 `%APPDATA%\OneStage\`。
+  - [x] NSIS 一鍵極速安裝版（`OneStage-Setup-1.0.0.exe`，124.07 MB，免 UAC、`perMachine: false`、桌面＋開始功能表捷徑、升級保留資料、反安裝白話警告後全清）。
+  - [x] 方案 2 半自動更新（非 ON AIR 啟動延遲檢查 GitHub Releases，頂欄顯示新版膠囊，點擊開啟瀏覽器下載新版 `Setup.exe`）。
+  - [x] 語音模型按需下載（`onestage-voice-model-paraformer-zh-small.zip`，70.76 MB，附 SHA-256 校驗與純 Node `extractZip`，免重啟即刻啟用）。
+  - [x] 公開開源倉庫：`https://github.com/ytrt6545ytrt6545/onestage`（`v1.0.0` GitHub Release 雙資產上線）。
 
 ---
 

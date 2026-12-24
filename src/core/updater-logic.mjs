@@ -68,10 +68,15 @@ export function shouldCopyInZip(relPath) {
   return true;
 }
 
-/** 解析 GitHub Release API JSON 為標準更新資訊。 */
+/** 解析 GitHub Release API JSON 為標準更新資訊（含 NSIS Setup.exe 資產偵測）。 */
 export function parseReleaseJson(data, { repo, currentVersion }) {
   const latestTag = data?.tag_name || `v${currentVersion}`;
   const latestVersion = String(latestTag).replace(/^v/i, '');
+  const assets = Array.isArray(data?.assets) ? data.assets : [];
+  const setupAsset =
+    assets.find((a) => /Setup.*\.exe$/i.test(String(a?.name || '')) && a?.browser_download_url) ||
+    assets.find((a) => /\.exe$/i.test(String(a?.name || '')) && a?.browser_download_url) ||
+    null;
   return {
     ok: true,
     source: 'release',
@@ -83,6 +88,8 @@ export function parseReleaseJson(data, { repo, currentVersion }) {
     releaseName: data?.name || latestTag,
     publishedAt: data?.published_at || '',
     releaseUrl: data?.html_url || `https://github.com/${repo}/releases/latest`,
+    installerUrl: setupAsset ? String(setupAsset.browser_download_url) : '',
+    installerName: setupAsset ? String(setupAsset.name || '') : '',
     zipUrl: data?.zipball_url || `https://github.com/${repo}/archive/refs/tags/${latestTag}.zip`
   };
 }
@@ -122,6 +129,9 @@ export function emptyUpdaterState() {
     message: '',
     error: '',
     releaseNotes: '',
+    releaseUrl: '',
+    installerUrl: '',
+    installerName: '',
     lastCheckedAt: 0
   };
 }

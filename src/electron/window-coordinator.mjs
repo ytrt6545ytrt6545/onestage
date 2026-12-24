@@ -7,6 +7,7 @@
  *    - 物理隔離主控台滑鼠座標，徹底杜絕 Chromium DesktopAndCursorComposer 將游標錄進舞台畫面
  */
 
+import fs from 'node:fs';
 import { computeSingleScreenPipBounds } from '../core/virtual-display-logic.mjs';
 import { pickExternalDisplay } from '../core/stage-display-picker.mjs';
 
@@ -53,7 +54,8 @@ const POPOUT_PRESETS = Object.freeze({
   dock: { title: 'OneStage — 素材與功能塢', width: 720, height: 340, minWidth: 360, minHeight: 220 }
 });
 
-export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, aiPort, pptDriver, webDeckDriver, store, onConsoleClosed, getStageTargetMode = () => 'auto', onDisplayChanged = null }) {
+export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, iconPath = '', aiPort, pptDriver, webDeckDriver, store, onConsoleClosed, getStageTargetMode = () => 'auto', onDisplayChanged = null }) {
+  const validIcon = iconPath && fs.existsSync(iconPath) ? iconPath : undefined;
   let stageWin = null;
   let consoleWin = null;
   const popoutWins = new Map();
@@ -145,6 +147,7 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
 
     stageWin = new BrowserWindow({
       title: 'OneStage — 唯一合成舞台',
+      icon: validIcon,
       x: stageBounds.x,
       y: stageBounds.y,
       width: stageBounds.width,
@@ -171,6 +174,7 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
 
     consoleWin = new BrowserWindow({
       title: 'OneStage — 壹舞台導播控場艙',
+      icon: validIcon,
       x: initX,
       y: initY,
       width: initW,
@@ -250,6 +254,7 @@ export function createWindowCoordinator({ BrowserWindow, screen, preloadPath, ai
     const offset = popoutWins.size * 28;
     const win = new BrowserWindow({
       title: preset.title,
+      icon: validIcon,
       x: wa.x + 40 + offset,
       y: wa.y + 40 + offset,
       width: preset.width,

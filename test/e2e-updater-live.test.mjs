@@ -91,6 +91,7 @@ describe('T-07 自動更新 類別 D 真機閉環', { timeout: 300000 }, () => {
   let proc = null;
   let base = '';
   let hashes0Saved = null;
+  const origPkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
   const api = async (route, body) => {
     const res = await fetch(`${base}${route}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
     return res.json();
@@ -182,7 +183,7 @@ describe('T-07 自動更新 類別 D 真機閉環', { timeout: 300000 }, () => {
     assert.equal(fs.existsSync(path.join(installRoot, '.tmp_update')), false, '暫存目錄已清除');
     assert.equal((await api('/api/health')).ok, true, '行程存活、未自動重啟');
     // 真實專案檔案未被觸碰
-    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.1.0');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, origPkgVersion);
     await sleep(400);
     fs.writeFileSync(path.join(ARTIFACTS_DIR, 't07-console-update-done.png'), Buffer.from(await (await fetch(`${base}/api/ai/screenshot?target=console`)).arrayBuffer()));
   });

@@ -3,6 +3,7 @@
  * 獨立自 main.mjs 拆出，確保主進程維持 < 250 行；藥丸視窗 focusable: false 不搶焦點。
  */
 
+import fs from 'node:fs';
 import { computeTopPillBounds } from '../core/zoom-meeting-logic.mjs';
 
 export function registerZoomShortcuts({ globalShortcut, store }) {
@@ -27,7 +28,8 @@ export function registerZoomShortcuts({ globalShortcut, store }) {
   } catch {}
 }
 
-export function createZoomPillManager({ BrowserWindow, screen, preloadPath, getAiPort }) {
+export function createZoomPillManager({ BrowserWindow, screen, preloadPath, iconPath = '', getAiPort }) {
+  const validIcon = iconPath && fs.existsSync(iconPath) ? iconPath : undefined;
   let pillWin = null;
   let lastVisible = false;
 
@@ -50,6 +52,7 @@ export function createZoomPillManager({ BrowserWindow, screen, preloadPath, getA
       y: b.y,
       width: b.width,
       height: b.height,
+      icon: validIcon,
       useContentSize: true,
       frame: false,
       transparent: true,

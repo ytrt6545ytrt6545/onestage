@@ -30,6 +30,7 @@ export function createAiControlServer({
   lamrimQueryService,
   voiceStore,
   voiceStt,
+  voiceModelDownloader = null,
   captureScreenshot,
   exportBlackboxToDisk,
   onShutdown,
@@ -166,7 +167,7 @@ export function createAiControlServer({
         return;
       }
 
-      if (voiceStore && voiceStt && await handleVoiceRoute({ req, res, url, store, voiceStore, voiceStt, readJsonBody, sendJson })) {
+      if (voiceStore && voiceStt && await handleVoiceRoute({ req, res, url, store, voiceStore, voiceStt, voiceModelDownloader, readJsonBody, sendJson })) {
         return;
       }
 

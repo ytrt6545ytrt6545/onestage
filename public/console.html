@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <title>OneStage — 壹舞台導播控場艙</title>
+  <link rel="icon" href="./assets/favicon.ico" />
   <link rel="stylesheet" href="./stage.css" />
   <link rel="stylesheet" href="./text-deck.css" />
   <link rel="stylesheet" href="./dsk-styles.css" />
@@ -21,6 +22,7 @@
     <!-- 頂部狀態與救場列（方案 A：高頻直達 ＋ 同家族狀態膠囊） -->
     <header class="topbar">
       <div class="brand-group">
+        <img class="brand-logo" src="./assets/logo-icon.svg" alt="OneStage" />
         <span class="brand-mark">ONESTAGE</span>
         <span class="brand-name">壹舞台</span>
         <div class="ws-profile-wrap">
@@ -88,6 +90,7 @@
             <button id="btn-voice-record" class="btn btn-outline popover-full-btn" type="button">🎙️ 錄動作</button>
           </div>
         </div>
+        <button id="btn-updater-pill" class="btn btn-outline btn-updater-pill" type="button" hidden title="發現新版 OneStage，點擊開啟下載"></button>
         <div class="topbar-popover-wrap">
           <button id="btn-topbar-system-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="system" aria-expanded="false" title="字體縮放、排版重設、系統遙測、抓問題與版本更新">⚙️<span id="topbar-sys-dot" class="topbar-dot" hidden></span></button>
           <div id="popover-system" class="topbar-popover" data-popover-panel="system" hidden>
@@ -346,6 +349,7 @@
       <h3>🎙️ 已錄製語音動作清單（同動作覆蓋重錄）</h3>
       <button id="btn-voice-dlg-close" class="btn btn-xs" type="button">關閉</button>
     </div>
+    <div id="voice-model-banner" class="voice-model-banner" hidden></div>
     <div class="voice-wake-bar">
       <label class="dsk-chk" title="現場有聲音時必須先喊引導詞，或按住 Ctrl 鍵直接說指令"><input id="chk-voice-wake" type="checkbox" checked /> 必須引導詞或按 Ctrl</label>
       <input id="inp-voice-wakewords" class="input-ctl" type="text" value="壹舞台, 一舞台, 導播" placeholder="引導詞 (逗號分隔)" />
@@ -375,6 +379,7 @@
   <script type="module" src="./console-display-ui.js"></script>
   <script type="module" src="./console-zoom-ui.js"></script>
   <script type="module" src="./console-updater-ui.js"></script>
+  <script type="module" src="./console-voice-model-ui.js"></script>
   <script type="module" src="./console-topbar-menu.js"></script>
 </body>
 </html>

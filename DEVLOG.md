@@ -1,5 +1,24 @@
 # OneStage (壹舞台) — 開發與踩坑日誌 (DEVLOG)
 
+## [v1.0.0] - 2026-12-24 (Windows NSIS 一鍵極速安裝版、官方 LOGO、方案 2 更新與語音模型按需下載正式發佈)
+
+### 一、 核心成果與發佈資產
+- **NSIS 安裝檔**：`OneStage-Setup-1.0.0.exe`（`124.07 MB` / `130,101,552 bytes`，SHA-256: `bf939c2a39ca1f5da76c36fdbb864eab575bf2a9c24b13ee598c782c308df307`），一鍵極速安裝、免管理員權限（`perMachine: false`）、桌面＋開始功能表捷徑、無簽章（內部場域放行）。
+- **離線語音模型按需下載包**：`onestage-voice-model-paraformer-zh-small.zip`（`70.76 MB` / `74,197,165 bytes`，SHA-256: `f305bb6b7ed54654f8406453290794a2e036ab2d49bc4da34c6c7a927ba7e6a0`），不進安裝檔，由 `src/ai/voice-model-downloader.mjs` 按需下載、SHA-256 校驗與純 Node `extractZip` 解壓至 `%APPDATA%\OneStage\models\`，免重啟即時啟用。
+- **路徑隔離與升級／反安裝分離**：`src/electron/runtime-paths.mjs` 統一在 `app.isPackaged === true` 時將 `data/`、`models/`、`logs/` 隔離至 `%APPDATA%\OneStage\`；`build/installer.nsh`（UTF-8 BOM）透過 `${isUpdated}` 與 `IfSilent` 確保覆蓋升級 100% 保留資料，控制台反安裝時跳繁體中文警告框，確認後全清。
+- **方案 2 更新器**：非 ON AIR 啟動後延遲 4 秒靜默查 GitHub Releases API（`ytrt6545ytrt6545/onestage`），有新版於頂欄亮起 `⬆ 新版 vX.Y.Z` 膠囊，點擊開啟系統瀏覽器下載新版 `Setup.exe`。
+- **官方 LOGO 與雙向登記**：導入 6 解析度 `build/icon.ico` 與 `public/assets/` SVG/PNG，並將 `GET /api/voice/model/status`、`POST /api/voice/model/download` 同步登記進 `command-schema.mjs` 與 `FEATURES.md`。
+
+### 二、 打包真機踩坑與破案
+1. **`koffi@3.5.0` 原生二進制不在 `node_modules/koffi/` 而在 `node_modules/@koromix/koffi-win32-x64/`**：`asarUnpack` 必須同步列入 `node_modules/@koromix/**`。
+2. **`package.json` `build.files` 誤排除 `!node_modules/koffi/src/**`**：`koffi/index.js` 的 ESM 入口直接 `export * from "./src/koffi/index.js"`，打包後啟動觸發 `ERR_MODULE_NOT_FOUND`。移除排除規則（`koffi` 僅 1.76 MB）後立即秒開（冷啟動正常、暖啟動 `838ms`、5 進程獨佔 RAM `206 MB`）。
+
+### 三、 驗證物證
+- 護欄與單元測試：`45/45 PASS`（Exit Code 0，含 `test/e2e-updater-live.test.mjs`、`test/installer-and-voice-model.test.mjs`）。
+- 打包成品 `dist/win-unpacked/OneStage.exe` 真機驗證：0 彈窗、`/api/health` ok、`version: 1.0.0`、`voice/model/status` `available: false`、5 個靜態／PDF.js 端點全 200、`test/artifacts/packaged-v1.0.0-console.png` 截圖親驗 LOGO 清晰且零水平溢位（`docSW === docCW === 1053`）。
+
+---
+
 ## [v0.6.0] - 2026-12-24 (UI/UX 情境式工作台全面升級：啟動 4 卡 × 8 顆積木 × 備課/演出雙模 × 深淺雙主題 × 常駐 DSK 迷你條 · Ticket 01～04)
 
 ### 一、 核心成果與 AI 同源控制

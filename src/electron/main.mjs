@@ -8,7 +8,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, ipcMain, screen, desktopCapturer, dialog, session, globalShortcut } from 'electron';
+import { app, BrowserWindow, ipcMain, screen, desktopCapturer, dialog, session, globalShortcut, shell } from 'electron';
 import { createStageStore } from '../core/stage-store.mjs';
 import { createBlackboxRing } from '../core/blackbox-ring.mjs';
 import { createLibraryStore } from '../core/library-store.mjs';
@@ -27,6 +27,8 @@ import { configureSessionPolicies, PICK_FILE_FILTERS, loadProjectEnv } from './s
 import { createAiControlServer } from '../ai/ai-control-server.mjs';
 import { createVoiceMacroStore } from '../core/voice-macro-store.mjs';
 import { createVoiceSttService } from '../ai/voice-stt-service.mjs';
+import { createVoiceModelDownloader } from '../ai/voice-model-downloader.mjs';
+import { resolveRuntimePaths, schedulePackagedUpdateCheck } from './runtime-paths.mjs';
 import { createWindowCoordinator } from './window-coordinator.mjs';
 import { createWebDeckDriver } from './web-deck-driver.mjs';
 import { createWebDeckMediaBridge } from './web-deck-media-bridge.mjs';
@@ -40,12 +42,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 loadProjectEnv(PROJECT_ROOT);
-const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
-const CORE_DIR = path.join(PROJECT_ROOT, 'src', 'core');
-const PDFJS_DIR = path.join(PROJECT_ROOT, 'node_modules', 'pdfjs-dist', 'build');
-const DATA_DIR = process.env.ONESTAGE_DATA_DIR || path.join(PROJECT_ROOT, 'data');
-const MODELS_DIR = path.join(PROJECT_ROOT, 'models');
-const LOGS_DIR = process.env.ONESTAGE_LOGS_DIR || path.join(PROJECT_ROOT, 'logs');
+const paths = resolveRuntimePaths({ app, projectRoot: PROJECT_ROOT, resourcesPath: process.resourcesPath, env: process.env });
+const { isPackaged: IS_PACKAGED, publicDir: PUBLIC_DIR, coreDir: CORE_DIR, pdfjsDir: PDFJS_DIR, dataDir: DATA_DIR, modelsDir: MODELS_DIR, logsDir: LOGS_DIR, iconPath: ICON_PATH } = paths;
 const AI_PORT = process.env.ONESTAGE_AI_PORT !== undefined ? Number(process.env.ONESTAGE_AI_PORT) : 8892;
 
 // 統一高 DPI 算繪比例，並徹底關閉 Windows 原生視窗遮擋休眠 (CalculateNativeWinOcclusion)，確保單螢幕下舞台在主控台後方仍 100% 滿幀繪製網頁與視訊供 Zoom 分享
@@ -71,7 +69,7 @@ const libraryStore = createLibraryStore({ dataDir: DATA_DIR });
 const dskFavStore = createDskFavoritesStore({ dataDir: DATA_DIR });
 const dskAssets = createDskAssetsStore({ dir: path.join(DATA_DIR, 'dsk-assets') });
 const displayManager = createVirtualDisplayManager({ screen, enumAdapters: enumDisplayAdapters });
-const updater = createUpdater({ projectRoot: PROJECT_ROOT }); // 根目錄／儲存庫／端點可由 ONESTAGE_UPDATE_* 環境變數覆寫
+const updater = createUpdater({ projectRoot: PROJECT_ROOT, isPackaged: IS_PACKAGED, openExternalFn: (url) => shell.openExternal(url) }); // 端點與模式可由 ONESTAGE_UPDATE_* 覆寫
 const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
 const amrtfRegistry = new AmrtfLessonRegistry({
   storePath: path.join(DATA_DIR, 'series-latest.json'),
@@ -130,6 +128,7 @@ function createWindows() {
     BrowserWindow,
     screen,
     preloadPath: path.join(__dirname, 'preload.cjs'),
+    iconPath: ICON_PATH,
     aiPort: actualAiPort,
     pptDriver,
     webDeckDriver,
@@ -185,22 +184,12 @@ app.whenReady().then(async () => {
     macroCount: vSnap.macros.length
   });
   const voiceStt = createVoiceSttService({ modelsDir: MODELS_DIR });
-
+  const voiceModelDownloader = createVoiceModelDownloader({ modelsDir: MODELS_DIR, onModelReady: () => voiceStt.resetCache?.() });
   aiServer = createAiControlServer({
-    store,
-    publicDir: PUBLIC_DIR,
-    coreDir: CORE_DIR,
-    pdfjsDir: PDFJS_DIR,
-    dskAssetsDir: dskAssets.dir,
-    amrtfRegistry,
-    lamrimQueryService,
-    voiceStore,
-    voiceStt,
-    captureScreenshot: captureWindowPng,
-    exportBlackboxToDisk,
-    onShutdown: gracefulShutdown,
-    aiToken: process.env.ONESTAGE_AI_TOKEN || '',
-    port: AI_PORT
+    store, publicDir: PUBLIC_DIR, coreDir: CORE_DIR, pdfjsDir: PDFJS_DIR, dskAssetsDir: dskAssets.dir,
+    amrtfRegistry, lamrimQueryService, voiceStore, voiceStt, voiceModelDownloader,
+    captureScreenshot: captureWindowPng, exportBlackboxToDisk, onShutdown: gracefulShutdown,
+    aiToken: process.env.ONESTAGE_AI_TOKEN || '', port: AI_PORT
   });
   const bound = await aiServer.listen();
   actualAiPort = bound.port;
@@ -210,10 +199,11 @@ app.whenReady().then(async () => {
   }
 
   createWindows();
-  zoomPill = createZoomPillManager({ BrowserWindow, screen, preloadPath: path.join(__dirname, 'preload.cjs'), getAiPort: () => actualAiPort });
+  zoomPill = createZoomPillManager({ BrowserWindow, screen, preloadPath: path.join(__dirname, 'preload.cjs'), iconPath: ICON_PATH, getAiPort: () => actualAiPort });
   store.dispatch({ cmd: 'DISPLAY_TOPOLOGY' })
     .then(() => store.dispatch({ cmd: 'DISPLAY_EXTEND', auto: true }).catch(() => {}))
     .then(() => store.dispatch({ cmd: 'UPDATER_CHECK', offline: true }))
+    .then(() => schedulePackagedUpdateCheck({ isPackaged: IS_PACKAGED, env: process.env, store }))
     .catch(() => {});
   // 全域急停鍵 Ctrl+Alt+F12（收回延伸螢幕）與 Zoom 專屬快捷鍵（Alt+S 停分享／秒切）
   try { globalShortcut.register('Control+Alt+F12', () => { store.dispatch({ cmd: 'DISPLAY_RETRACT' }).catch(() => {}); }); } catch {}

@@ -41,10 +41,30 @@ export async function handleVoiceRoute({
   store,
   voiceStore,
   voiceStt,
+  voiceModelDownloader = null,
   readJsonBody,
   sendJson
 }) {
   if (!url.pathname.startsWith('/api/voice/')) return false;
+
+  if (req.method === 'GET' && url.pathname === '/api/voice/model/status') {
+    if (voiceModelDownloader) {
+      sendJson(res, 200, voiceModelDownloader.getStatus());
+    } else {
+      sendJson(res, 200, { ok: true, available: voiceStt.isAvailable(), phase: voiceStt.isAvailable() ? 'ready' : 'missing', percent: voiceStt.isAvailable() ? 100 : 0 });
+    }
+    return true;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/voice/model/download') {
+    if (!voiceModelDownloader) {
+      sendJson(res, 503, { ok: false, error: '此環境未啟用語音模型按需下載器' });
+      return true;
+    }
+    const status = await voiceModelDownloader.startDownload();
+    sendJson(res, 200, status);
+    return true;
+  }
 
   const syncStoreVoice = () => {
     const snap = voiceStore.getSnapshot();
