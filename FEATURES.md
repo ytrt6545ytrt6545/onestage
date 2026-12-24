@@ -13,8 +13,10 @@
 
 ## 1. 🎬 舞台輸出與雙軌播控（PVW / CUT / PGM）
 - **單一純淨合成舞台**：所有 PPT、PDF、Word、影片、圖片、內嵌網頁與頂層 DSK 全部合成在唯一舞台視窗，零視窗互搶。 `〔UI-ONLY: 底層合成架構特性，狀態見 state.pvw / state.pgm〕`
-- **單／雙螢幕智慧切換**：接上第二螢幕自動全螢幕輸出；單螢幕預設隱藏，點頂部 **「📺 舞台: 開／關」** 即可開關（方便 Zoom 視窗分享）。 `〔CMD: STAGE_WINDOW〕`
-- **虛擬螢幕與顯示拓撲管理**：頂部狀態膠囊即時顯示當前螢幕環境（實體副螢幕就緒／虛擬螢幕運作中／待命／單螢幕），並可一鍵啟停虛擬螢幕、切換舞台輸出目標（自動／副螢幕／主螢幕 PiP）。有實體副螢幕時拒絕停用虛擬螢幕；無管理員權限或未安裝驅動時給友善提示、不崩潰。全程零腳本（僅 Win32 原生列舉與 `pnputil.exe`），狀態見 `state.displayTopology`。 `〔CMD: DISPLAY_TOPOLOGY, DISPLAY_VIRTUAL_ENABLE, DISPLAY_VIRTUAL_DISABLE, DISPLAY_SET_TARGET〕`
+- **單／雙螢幕智慧切換**：接上第二螢幕自動全螢幕輸出；單螢幕預設隱藏；點頂部 **「📺 舞台: 開」** 後，舞台以右下角可見 PiP（依螢幕比例 400–640 px、16:9、不蓋工作列）顯示；「關」則完全隱藏。單螢幕時 Zoom 分享視窗會連同遮蓋它的主控台一起分享，建議改走虛擬螢幕（見下一項）。 `〔CMD: STAGE_WINDOW〕`
+- **虛擬螢幕與顯示拓撲管理**：頂部狀態膠囊即時顯示當前螢幕環境（實體副螢幕就緒／虛擬螢幕運作中／待命／單螢幕），並可一鍵啟停虛擬螢幕、切換舞台輸出目標（自動／副螢幕／主螢幕 PiP）。有實體副螢幕時拒絕停用虛擬螢幕；無管理員權限或未安裝驅動時給友善提示、不崩潰。全程零腳本（僅 Win32 原生列舉與 `pnputil.exe`），狀態見 `state.displayTopology`。**延伸螢幕**：偵測到虛擬螢幕驅動已就緒、但 Windows 仍是單螢幕時，面板顯示 💡 提醒與「🖥️ 延伸螢幕」按鈕（原生 `DisplaySwitch.exe /extend`，等同 Win+P ➔ 延伸，免系統管理員），成功後舞台自動全螢幕到虛擬螢幕，Zoom 直接分享該螢幕即可（觀眾看不到主控台）；程式啟動時若 PGM 空閒會自動延伸一次，演出中絕不自動執行。**多副螢幕挑選**：同時有實體螢幕／投影機與虛擬螢幕時，舞台一律優先全螢幕到實體螢幕（`stage-display-picker.mjs`），標籤不明則取面積大者。**收回延伸（急停）**：Zoom 分享虛擬螢幕後，「停止共享」工具列在看不見的螢幕上，可按面板「↩️ 收回延伸」或全域快速鍵 **Ctrl+Alt+F12**（原生 `DisplaySwitch.exe /internal`，等同 Win+P ➔ 僅電腦螢幕，免系統管理員）讓虛擬螢幕消失、回到主螢幕 PiP；偵測到實體外接螢幕／投影機時拒絕。**真機實測（2026-12-20）**：收回後 Zoom 會自動結束分享，並跳出「由於外部顯示器已經中斷連接，畫面分享已結束」通知，按「確定」即可，會議本身不受影響。Zoom 端建議（OneStage 無法代為設定）：「硬體加速」、「畫面分享幀率限制」保持關閉（該選項最高只能選 15）、勾選「共享電腦音訊」；畫面鈍時先看統計資料的傳送頻寬，實測瓶頸多在上傳網路（建議有線或 5GHz），並可於 Zoom 設定➔鍵盤快速鍵把「開始／停止分享」設為全域（Alt+S）。 `〔CMD: DISPLAY_TOPOLOGY, DISPLAY_VIRTUAL_ENABLE, DISPLAY_VIRTUAL_DISABLE, DISPLAY_EXTEND, DISPLAY_RETRACT, DISPLAY_SET_TARGET〕`
+- **Zoom 會議模式與虛擬螢幕淨空結界**：頂列即時顯示 Zoom 狀態燈（`🔴 分享中` 以 `ZPFloatToolbarClass` 為實機鐵證／`⚪ 人臉中`／`待命`），開啟後每 `800ms` 背景巡檢，自動將落入虛擬螢幕的 `Zoom.exe` / `CptHost.exe` 可見視窗（如「設定」黑塊、浮動工具列、通知窗）搬回主螢幕右上角安全角落，略過純陰影附著層 `ZoomShadowFrameClass`、保護實體副螢幕與 OneStage 自身視窗，並具防 Ping-Pong 冷卻機制；另提供 **雙 100% 滿版主從自動翻轉**、**📺 分享簡報（`Alt+S` 叫出選單由使用者點螢幕 2）**、**👤 切回人臉（`Ctrl+Alt+S` 優雅停分享不拔螢幕、智慧偵測失敗時自動提醒至 Zoom 勾選 `Alt+S` 全域）**、**螢幕頂邊極小懸浮藥丸（單擊 `Ctrl+Alt+Space` / `Ctrl+Alt+P` 專屬秒切、長按 `👁️` 偷瞄）** 與可收合之開會 10 秒防呆提示；狀態見 `state.zoom`。 `〔CMD: ZOOM_MODE_SET, ZOOM_PROBE, ZOOM_EVICT_VIRTUAL, ZOOM_SHARE_TRIGGER, ZOOM_SHARE_STOP, ZOOM_SWITCH_FOCUS〕`
+- **會議音訊安全艙（插話降音／舞台靜音／PVW 絕對靜音鎖）**：統一控管舞台 `<video>`、背景 `<audio>` 與 PGM 網頁音源，支援 **150ms 平滑淡入／淡出** 防爆音、**🗣️ 插話降音（點擊鎖定／長按放開回彈，預設壓低至 15%，全域 `Ctrl+Alt+D`）**、**🔇 舞台總靜音**、**PVW 絕對靜音硬鎖**，並於停分享（`ZOOM_SHARE_STOP`）與開啟黑屏（`DECK_BLACKOUT`）時自動平滑淡出暫停；狀態見 `state.stageAudio`。 `〔CMD: STAGE_AUDIO_DUCK, STAGE_AUDIO_MUTE〕`
 - **自動更新與使用者資料白名單保護（T-07）**：1:1 移植舊專案 `updater.mjs` 的 semver 比對、Release／package.json 雙來源檢查與 Git／ZIP 雙軌更新。純邏輯在 `src/core/updater-logic.mjs`（0-DOM；`shouldCopyInZip` 絕對保護 `data/`、`.env`、`logs/`、`models/`、`node_modules/`、`.git/`，並擋 `..`／磁碟機代號路徑），ZIP 以純 Node.js Buffer+zlib 解壓（`src/cartridges/updater/zip-reader.mjs`，驗 CRC32、拒 zip-slip／加密／ZIP64），先解到暫存再依白名單覆蓋，任一步失敗不動正式檔；斷網／500／逾時一律靜默降級（`ok:false`，不拋錯、不卡啟動）。端點可由 `ONESTAGE_UPDATE_ENDPOINT`／`ONESTAGE_UPDATE_REPO`／`ONESTAGE_UPDATE_ROOT`／`ONESTAGE_UPDATE_TIMEOUT_MS` 注入；結果同步 `state.updater`。演出中（`pgm.type !== idle`）更新回 `UPDATER_BUSY_ON_AIR` 且不下載；更新完成只標記 `needsRestart`，不自動重啟。主控台頂列低調按鈕 `#btn-updater`（🔄 版本／⬆ 新版／✅ 請重啟），啟動時不連網。 `〔CMD: UPDATER_CHECK, UPDATER_APPLY〕`
 - **PVW 預監 ⇄ PGM 現場無縫切換**：中央大顆 **CUT** 按鈕 0ms 無縫交換預覽與現場畫面。 `〔CMD: DECK_LOAD_SLOT, DECK_CUT〕`
 - **緊急全黑遮罩**：頂部 **「⬛ 黑屏」** 一鍵蓋黑／解除黑屏。 `〔CMD: DECK_BLACKOUT〕`
@@ -58,7 +60,7 @@
 ---
 
 ## 6. 🎨 頂層疊加 DSK（時鐘／倒數／標題字卡）
-- **純 Web + SVG 同源渲染與進階控制**：舞台與 PGM 預覽 100% 等比同步，支援 **4 版式（膠囊／匾額／SVG 環形／全螢幕大倒數）**、**8 款一鍵版型**、**4 主題**、**5 美術背景**、**7 字型**；倒數支援固定秒數、目標時刻（自動跨午夜換算）、歸零自動撤下、字卡隨 CUT 自動撤下與 **4 格最愛收藏** 持久化。 `〔CMD: DSK_SET_CLOCK, DSK_SET_COUNTDOWN, DSK_SET_CARD, DSK_APPLY_TEMPLATE, DSK_SAVE_FAVORITE〕`
+- **舊版雙欄 DSK 工作台＋ATEM 4 軌獨立通道控台**：舞台與 PGM 預覽 100% 等比同步，左側 4 分頁（`DSK 1 · 字幕`、`DSK 2 · 角標`、`CLK · 時間`、`TMR · 倒數`）支援 **打字 / 圖片 / PPT 去背來源（透明／去黑／去白／綠幕）**、**4 格視覺縮圖卡（含 `更換 ×` 挑選彈窗：內建／自訂／開源字型／本機字型／背景圖）**、版面與風格膠囊、底部 **`＋ 流程` / `存入素材池` / 6 宮格 Toggle**；右側為 **ATEM DSK 通道控台**（`TIE` 真聯動 `DECK_CUT` / `AUTO` `450ms` 淡入淡出 / `ON AIR` 硬切、`全滅`、倒數 `-1m / +1m / 暫停 / 重置`、即時座標）；PGM 頂欄提供 **救命快撤膠囊** 與監視器內 **自由拖曳 / 滾輪縮放 / 智慧磁吸線**，倒數歸零滿 3 秒由後端真實撤下。 `〔CMD: DSK_SET_CLOCK, DSK_SET_COUNTDOWN, DSK_SET_CARD, DSK_ALL_OFF, DSK_TIMER_ADJUST, DSK_SET_TRANSFORM, DSK_TICK_PRUNE, DSK_APPLY_TEMPLATE, DSK_SAVE_FAVORITE〕`
 - **自訂背景圖／字型資產（🎨 DSK 頁籤「自訂素材」盒，`src/cartridges/dsk-assets`）**：匯入 PNG／JPG／WEBP 背景圖（魔術位元組驗證、≤20MB）與 TTF／OTF 字型（原生解析 name table，≤60MB），一律**隔離複製**至 `data/dsk-assets/`（hash 去重、原子寫入，重啟自動還原）；字型經 `FontFace` API 於舞台與主控台同源動態掛載（零 .ps1/.bat）。可一鍵套用到**時鐘／倒數／字卡**並存入 4 格最愛，刪除時自動脫鉤回預設；另提供繁中 WebFont 目錄下載與本機已安裝字型掃描（純 Node 解析 Fonts 目錄），狀態見 `dsk.assets`。 `〔CMD: DSK_ASSET_IMPORT_IMAGE, DSK_ASSET_IMPORT_FONT, DSK_ASSET_WEBFONT, DSK_ASSET_REMOVE, DSK_ASSET_APPLY, DSK_ASSET_LIST, DSK_ASSET_CATALOG, DSK_ASSET_LOCAL_FONTS〕`
 
 ---
@@ -79,3 +81,10 @@
 ## 9. 🤖 AI 原生控制與安全遠端通道
 - **人類 UI 與 AI 100% 同源**：所有狀態收斂於單一 JSON 狀態樹，全部操作經由統一強型別指令管線與自描述手冊，並支援即時舞台／主控台截圖。 `〔API: GET /api/ai/schema, GET /api/ai/state, POST /api/ai/dispatch, GET /api/ai/screenshot?target=stage|console〕`
 - **對外通道安全隔離**：本機直連免 Token；開啟 Tailscale Funnel 對外 HTTPS 通道僅限本機操作，外部請求強制 Bearer Token 驗證。 `〔LOCAL-ONLY: 憲法安全硬鎖，高風險對外通道開關僅限本機操作〕`
+
+---
+
+## 10. 🗂️ 情境式工作台、備課／演出雙模與單軌順播
+- **4 大情境工作台與 8 顆白話積木自訂**：啟動時呈現「今天要執行哪種任務？」4 張大卡片（簡報放映／研討共學／線上會議／視聽導播，支援勾選記住下次直接進入）；進入後左上角隨時切換情境或開啟自訂彈窗調整卡片名稱、副標題、預設深淺主題與 8 顆功能積木（雙軌預監、PPT 助手、廣海明月／廣論、時間倒數與字幕、Zoom 與插話降音、常用 6 格、字卡排版、進階控場），並可一鍵還原預設；持久化至 `data/workspace-profiles.json`，演出中切換**零中斷舞台輸出**。 `〔CMD: UI_PROFILE_SELECT, UI_PROFILE_UPDATE, UI_PROFILE_RESET〕`
+- **備課／演出雙模式秒切與單軌超大 Next**：頂部中央提供 `[✏️ 備課 | 🎬 演出]` 雙態秒切開關（快捷鍵 `Ctrl+Shift+M`）。演出模式隱藏所有新增／匯入／編輯／刪除／清空與拖曳手把，流程改為緊湊單行並高亮 `NEXT`；單軌直出模式（①②③ 預設）隱藏 PVW 與 CUT，支援單擊直出與超大 **`▶ 下一個 (Next)`** 順播鍵（末項夾限不循環）。 `〔CMD: UI_WORK_MODE_SET, RUNDOWN_NEXT〕`
+- **深／淺雙主題暗房與常駐 DSK 4 軌迷你控台**：視聽導播預設深色暗房，其餘情境預設柔和淺色（皆可手動切換並同步至獨立彈出窗）；開啟時間／倒數積木時主畫面常駐 4 軌迷你條（即時倒數 `-1m / +1m / 暫停 / ON AIR / 全滅`），若輸出中隱藏積木則於頂部亮起紅色警告徽章防遺忘。 `〔CMD: UI_THEME_SET〕`

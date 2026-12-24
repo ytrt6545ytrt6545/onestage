@@ -1,0 +1,214 @@
+/* OneStage (壹舞台) — 情境式工作台、雙模式、單軌 Next、DSK 迷你條與素材縮圖樣式 */
+
+/* 左上角情境膠囊 */
+.ws-profile-wrap { position: relative; display: inline-flex; align-items: center; }
+.ws-profile-btn { font-weight: 800; padding: 4px 9px; font-size: 11.5px; }
+.ws-profile-menu {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 820; min-width: 240px;
+  background: var(--card-bg); border: 1px solid var(--line-200); border-radius: 11px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22); padding: 6px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.ws-profile-menu[hidden] { display: none !important; }
+.ws-menu-item {
+  display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px;
+  border: 1px solid transparent; background: transparent; color: var(--ink-900);
+  cursor: pointer; text-align: left; font-size: 12px; font-weight: 700; width: 100%;
+}
+.ws-menu-item:hover { background: var(--surface-subtle); }
+.ws-menu-item.is-active { background: var(--next-tint); border-color: var(--pvw-green); }
+.ws-menu-sub { font-size: 10.5px; color: var(--ink-600); font-weight: 600; display: block; }
+.ws-menu-divider { height: 1px; background: var(--line-200); margin: 3px 2px; }
+
+/* 頂部 [✏️ 備課 | 🎬 演出] 秒切雙態開關 */
+.work-mode-switch {
+  display: inline-flex; align-items: center; padding: 2px; border-radius: 9px;
+  background: var(--surface-subtle); border: 1px solid var(--line-200); gap: 2px; flex-shrink: 0;
+}
+.work-mode-btn {
+  border: 0; background: transparent; color: var(--ink-600); padding: 3px 9px;
+  border-radius: 7px; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+.work-mode-btn.is-active-prep { background: var(--warn-amber); color: #fff; }
+.work-mode-btn.is-active-live { background: var(--pgm-red); color: #fff; }
+
+/* 啟動 4 卡選擇器 */
+.ws-launcher-overlay {
+  position: fixed; inset: 0; z-index: 980;
+  background: color-mix(in srgb, var(--bg-stone) 92%, transparent);
+  backdrop-filter: blur(10px);
+  display: flex; align-items: center; justify-content: center; padding: 20px; overflow: auto;
+}
+.ws-launcher-overlay[hidden] { display: none !important; }
+.ws-launcher-box {
+  width: min(880px, 100%); max-height: 92vh; overflow-y: auto;
+  background: var(--card-bg); border: 1px solid var(--line-200); border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28); padding: 22px 24px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.ws-launcher-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ws-launcher-head h1 { font-size: 20px; font-weight: 900; margin: 0; color: var(--ink-900); }
+.ws-launcher-head p { font-size: 12.5px; color: var(--ink-600); margin: 4px 0 0; }
+.ws-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ws-card {
+  position: relative; text-align: left; padding: 15px 16px; border-radius: 14px;
+  background: var(--surface-item); border: 2px solid var(--line-200);
+  color: var(--ink-900); cursor: pointer; display: flex; flex-direction: column; gap: 7px;
+  transition: transform 100ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+.ws-card:hover { border-color: var(--pvw-green); transform: translateY(-1px); box-shadow: var(--shadow-card); }
+.ws-card.is-dark-preview { background: #1a1e26; border-color: #334155; color: #f1f5f9; }
+.ws-card.is-dark-preview .ws-card-sub { color: #94a3b8; }
+.ws-card.is-dark-preview .ws-mod-chip { background: #262e3d; border-color: #3c475c; color: #e2e8f0; }
+.ws-card-top { display: flex; align-items: center; gap: 8px; }
+.ws-card-icon { font-size: 24px; line-height: 1; }
+.ws-card-title { font-size: 16px; font-weight: 900; flex: 1; min-width: 0; }
+.ws-card-sub { font-size: 12px; color: var(--ink-600); font-weight: 600; }
+.ws-card-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.ws-mod-chip {
+  font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  background: var(--surface-subtle); border: 1px solid var(--line-200); color: var(--ink-600);
+}
+.ws-card-edit { position: absolute; top: 12px; right: 12px; }
+.ws-launcher-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ws-remember-chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink-600); cursor: pointer; }
+
+/* 8 顆積木自訂彈窗 */
+.ws-custom-dialog { width: min(560px, 94vw); max-height: 86vh; overflow-y: auto; }
+.ws-custom-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.ws-custom-modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
+.ws-mod-toggle {
+  display: flex; align-items: flex-start; gap: 7px; padding: 8px 9px; border-radius: 9px;
+  border: 1px solid var(--line-200); background: var(--surface-subtle); cursor: pointer;
+}
+.ws-mod-toggle input { margin-top: 2px; }
+.ws-mod-toggle strong { display: block; font-size: 12px; color: var(--ink-900); }
+.ws-mod-toggle small { display: block; font-size: 10.5px; color: var(--ink-600); line-height: 1.3; }
+
+/* 單軌直出模式：隱藏 PVW 與中央 CUT，PGM 撐滿，素材庫亦隱藏無意義的「預監」鈕 */
+body[data-deck-mode="single"] .monitors-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+body[data-deck-mode="single"] .monitor-pvw,
+body[data-deck-mode="single"] .cut-column {
+  display: none !important;
+}
+body[data-deck-mode="single"] .monitor-pgm {
+  border-top-color: var(--pvw-green);
+}
+body[data-deck-mode="single"] .lib-ops .btn-lib-pvw {
+  display: none !important;
+}
+
+/* 單軌專屬超大 ▶ 下一個 (Next) 順播條 */
+.single-next-bar {
+  display: flex; align-items: center; gap: 8px; padding-top: 4px; flex-shrink: 0;
+}
+.single-next-bar[hidden] { display: none !important; }
+.btn-rundown-next {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 44px; border-radius: 11px; border: none;
+  background: var(--pvw-green); color: #fff; font-size: 15px; font-weight: 900;
+  cursor: pointer; box-shadow: 0 3px 0 #047857;
+}
+.btn-rundown-next:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-rundown-next:active:not(:disabled) { transform: translateY(1px); }
+.btn-rundown-next:disabled { background: var(--surface-subtle); color: var(--ink-600); box-shadow: none; cursor: default; border: 1px solid var(--line-200); }
+.next-preview-txt { font-size: 12px; font-weight: 700; opacity: 0.92; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 雙軌放大版 CUT 熱區 */
+.btn-cut {
+  width: 78px; height: clamp(84px, 20vh, 132px);
+}
+.cut-kbd {
+  font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16); color: #e2e8f0; letter-spacing: 0.04em;
+}
+.cut-column { flex-direction: column; gap: 6px; }
+.cut-column .layout-ctrl-group { opacity: 0.65; }
+.cut-column .layout-ctrl-group:hover { opacity: 1; }
+
+/* 演出模式 (Live)：隱藏所有編輯/刪除/匯入地雷，流程緊湊單行 */
+body[data-work-mode="live"] .btn-prep-only,
+body[data-work-mode="live"] #btn-add-rundown,
+body[data-work-mode="live"] #btn-clear-rundown,
+body[data-work-mode="live"] #btn-lib-import,
+body[data-work-mode="live"] .cue-drag,
+body[data-work-mode="live"] .pad-ops,
+body[data-work-mode="live"] .status-banner:not(.is-loading) {
+  display: none !important;
+}
+body[data-work-mode="live"] .cue-item {
+  flex-direction: row; align-items: center; padding: 6px 8px; gap: 6px; cursor: pointer;
+}
+body[data-work-mode="live"] .cue-top { flex: 1; }
+body[data-work-mode="live"][data-deck-mode="single"] .cue-actions { display: none !important; }
+body[data-work-mode="live"] .cue-item.is-pgm { border-left-width: 5px; }
+body[data-work-mode="live"] .cue-item.is-next { border-left: 5px solid var(--pvw-green); }
+.cue-next-badge {
+  font-size: 9.5px; font-weight: 900; padding: 1px 5px; border-radius: 4px;
+  background: var(--pvw-green); color: #fff; flex-shrink: 0; letter-spacing: 0.04em;
+}
+
+/* 常駐 DSK 4 軌迷你控台 */
+.dsk-minibar {
+  display: flex; align-items: center; gap: 6px; padding: 5px 9px;
+  background: var(--card-bg); border: 1px solid var(--line-200); border-radius: 10px;
+  flex-shrink: 0; overflow-x: auto; scrollbar-width: none;
+}
+.dsk-minibar[hidden] { display: none !important; }
+.dsk-mini-label { font-size: 10.5px; font-weight: 900; color: var(--ink-600); white-space: nowrap; flex-shrink: 0; }
+.dsk-mini-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 7px;
+  border: 1px solid var(--line-200); background: var(--surface-subtle); color: var(--ink-900);
+  font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.dsk-mini-chip.is-on-air {
+  background: var(--pgm-tint); border-color: var(--pgm-red); color: var(--pgm-red);
+}
+.dsk-mini-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--ink-600); opacity: 0.45;
+}
+.dsk-mini-chip.is-on-air .dsk-mini-dot { background: var(--pgm-red); opacity: 1; }
+.dsk-mini-timer-ops { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.dsk-mini-spacer { flex: 1; min-width: 4px; }
+
+/* 監視器情境播控條 */
+.context-tip-pill {
+  font-size: 10.5px; font-weight: 700; color: var(--ink-600); padding: 2px 7px;
+  border-radius: 6px; background: var(--surface-subtle); white-space: nowrap;
+}
+.transport-bar .btn-ctx-shortcut {
+  margin-left: auto; background: var(--surface-subtle); border-color: var(--line-200);
+}
+
+/* 常用 6 格切至直上 PGM 紅框警戒 */
+.shotbox-panel.is-direct-pgm {
+  border: 2px solid var(--pgm-red);
+  box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.25);
+}
+.shotbox-pgm-warn {
+  font-size: 10.5px; font-weight: 800; color: var(--pgm-red); padding: 2px 6px;
+  border-radius: 5px; background: var(--pgm-tint); text-align: center;
+}
+.shotbox-pgm-warn[hidden] { display: none !important; }
+
+/* 素材庫縮圖卡片 */
+.lib-card-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lib-thumb {
+  width: 56px; height: 32px; border-radius: 6px; overflow: hidden; flex-shrink: 0;
+  background: var(--surface-subtle); border: 1px solid var(--line-200);
+  display: flex; align-items: center; justify-content: center; font-size: 16px;
+}
+.lib-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lib-meta-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+
+/* 獨立彈出視窗與小窗隱藏啟動層 */
+body.is-popout-mode .ws-launcher-overlay { display: none !important; }
+body.is-compact-win .work-mode-switch { padding: 1px; }
+body.is-compact-win .work-mode-btn { padding: 2px 6px; font-size: 10.5px; }
+
+/* 隱藏非啟用分頁按鈕，並確保演出模式隱藏狀態橫幅時分頁仍整齊靠左 */
+.dock-tab-btn[hidden] { display: none !important; }
+.dock-tabs-bar { justify-content: flex-start; }
+.dock-tabs-bar .status-banner { margin-left: auto; }

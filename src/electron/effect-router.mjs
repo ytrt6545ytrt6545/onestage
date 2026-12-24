@@ -11,6 +11,7 @@ export function createEffectRouter({
   dskFavStore,
   dskAssets,
   displayManager,
+  zoomController,
   updater,
   resolveWindowMediaSourceId,
   exportBlackboxToDisk,
@@ -75,6 +76,9 @@ export function createEffectRouter({
       case 'UI_LAYOUT_PERSIST':
         libraryStore.saveUiLayout(eff.layout);
         return null;
+      case 'WORKSPACE_PERSIST':
+        libraryStore.saveWorkspaceProfiles(eff.workspace);
+        return null;
       case 'DSK_FAVORITES_PERSIST':
         dskFavStore.save(eff.favorites);
         return null;
@@ -82,9 +86,15 @@ export function createEffectRouter({
         return dskAssets.run(eff);
       case 'DISPLAY_OP': {
         const out = await displayManager.run(eff);
-        if (out?.ok && (eff.op === 'setTarget' || eff.op === 'enable' || eff.op === 'disable')) windowCoordinator?.refreshStagePlacement?.();
+        if (out?.ok && (eff.op === 'setTarget' || eff.op === 'enable' || eff.op === 'disable' || eff.op === 'extend' || eff.op === 'retract')) windowCoordinator?.refreshStagePlacement?.();
         return out;
       }
+      case 'ZOOM_OP':
+        return zoomController ? zoomController.run(eff) : { ok: false, code: 'ZOOM_UNAVAILABLE', error: 'Zoom 卡匣未初始化' };
+      case 'STAGE_AUDIO_SYNC':
+        if (eff.pvwWebDeckKey) webDeckDriver.setMuted(eff.pvwWebDeckKey, true);
+        if (eff.pgmWebDeckKey) webDeckDriver.setVolume?.(eff.pgmWebDeckKey, eff.stageAudio?.effectiveGain ?? 1);
+        return null;
       case 'UPDATER_OP':
         return updater.run(eff);
       case 'BLACKBOX_CAPTURE':

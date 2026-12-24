@@ -18,6 +18,8 @@ import { TEXT_COMMAND_SPECS } from './schema-text-specs.mjs';
 import { DSK_ASSET_COMMAND_SPECS } from './schema-dsk-asset-specs.mjs';
 import { DISPLAY_COMMAND_SPECS } from './schema-display-specs.mjs';
 import { UPDATER_COMMAND_SPECS } from './schema-updater-specs.mjs';
+import { ZOOM_COMMAND_SPECS } from './schema-zoom-specs.mjs';
+import { WORKSPACE_COMMAND_SPECS } from './schema-workspace-specs.mjs';
 
 export { CUE_TYPES, SLOTS, DOC_VIEW_MODES };
 
@@ -34,7 +36,9 @@ export const COMMAND_SPECS = Object.freeze({
   ...TEXT_COMMAND_SPECS,
   ...DSK_ASSET_COMMAND_SPECS,
   ...DISPLAY_COMMAND_SPECS,
-  ...UPDATER_COMMAND_SPECS
+  ...UPDATER_COMMAND_SPECS,
+  ...ZOOM_COMMAND_SPECS,
+  ...WORKSPACE_COMMAND_SPECS
 });
 
 /**

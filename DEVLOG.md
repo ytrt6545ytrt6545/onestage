@@ -1,5 +1,61 @@
 # OneStage (壹舞台) — 開發與踩坑日誌 (DEVLOG)
 
+## [v0.6.0] - 2026-12-24 (UI/UX 情境式工作台全面升級：啟動 4 卡 × 8 顆積木 × 備課/演出雙模 × 深淺雙主題 × 常駐 DSK 迷你條 · Ticket 01～04)
+
+### 一、 核心成果與 AI 同源控制
+- **規格書與工單**：[docs/specs/ui-ux-workspace-profiles.md](docs/specs/ui-ux-workspace-profiles.md)、[docs/tickets/ui-ux-workspace-profiles-tickets.md](docs/tickets/ui-ux-workspace-profiles-tickets.md)。
+- **4 大出廠情境工作台 ＋ 啟動選擇卡 ＋ 8 顆白話積木全面可自訂**：
+  - ① **簡報放映**（單軌直出、柔和淺色）、② **研討共學**（單軌直出、柔和淺色、廣海明月／字卡）、③ **線上會議**（單軌直出、柔和淺色、Zoom 與降音）、④ **視聽導播**（雙軌 `PVW ⇄ CUT ⇄ PGM`、深色暗房、DSK 迷你條／常用 6 格／廣海明月／字卡）。
+  - 持久化至 `data/workspace-profiles.json`，演出中切換情境或增減積木**零中斷** `pgm` / `dsk` / `rundown`。
+- **6 條新 CommandBus 指令 100% 公開於 `/api/ai/schema` 與 `FEATURES.md`**：
+  - `UI_PROFILE_SELECT`、`UI_PROFILE_UPDATE`、`UI_PROFILE_RESET`、`UI_WORK_MODE_SET`、`UI_THEME_SET`、`RUNDOWN_NEXT`。
+- **模組拆分（全檔 `< 400` 行、`5 中樞 < 250` 行、0-DOM 解耦、`CORE_WHITELIST` 同步）**：
+  - 核心：`src/core/workspace-profile-logic.mjs`、`src/core/schema-workspace-specs.mjs`、`src/core/workspace-command-handlers.mjs`。
+  - 前端：`public/theme-tokens.css`、`public/workspace-ui.css`、`public/console-funnel-ui.js`（自 `console.js` 抽離瘦身）、`public/console-workspace-dialogs.js`、`public/console-workspace-ui.js`、`public/console-dsk-minibar.js`、`public/console-context-bar.js`。
+- **介面體驗升級**：
+  - 頂部 `[✏️ 備課 | 🎬 演出]` 秒切開關（快捷鍵 `Ctrl+Shift+M`）；演出模式隱藏編輯／刪除／清空與拖曳手把，流程緊湊單行並高亮 `NEXT`。
+  - 單軌直出模式隱藏 PVW 與 CUT（亦隱藏素材庫 `預監` 鈕），提供超大 **`▶ 下一個 (Next)`** 順播鍵。
+  - 深／淺雙主題（同步覆蓋 `↗` 獨立彈出視窗）、頂部螢幕狀態精簡與紅色 `⬛ 黑屏救場` 區隔、放大雙軌 `CUT (Space)` 熱區。
+  - `#dsk-minibar` 常駐 DSK 4 軌迷你控台（置於磁吸格線 `.workspace-grid` 之外），輸出中隱藏積木時頂部自動亮出紅色 `⏱️ DSK 輸出中` 警戒徽章。
+  - 素材庫補上縮圖預覽、常用 6 格切 `直上 PGM` 整區紅框警戒與提示條、移除外露 `StateRev #1` 除錯文字。
+
+### 二、 踩坑紀錄與修復
+1. **`#dsk-minibar` 遭 `console-layout-dock.js` 清空**：原本放在 `.director-bay` 內，重組 `workspace.innerHTML = ''` 時被移除；移至 `<main class="workspace-grid">` 之上外層後位置穩定且零衝突。
+2. **主題切換背景色 CSS transition 延遲**：`body` 的 `140ms` transition 導致瞬切後量測仍為舊色，移除 transition 後深淺切換瞬間俐落。
+3. **E2E 與使用者桌面實例共用預設 Chromium Profile Lock**：新增 `test/e2e-workspace-profiles.test.mjs` 採獨立 `--user-data-dir` 隔離，不干擾桌面執行中 OneStage (PID 20012)。
+4. **演出模式底部分頁靠右跑偏**：`.dock-tabs-bar` 改為 `justify-content: flex-start` 並讓 `.status-banner` 使用 `margin-left: auto`。
+
+### 三、 驗證物證
+- 新增測試：`test/workspace-profile.test.mjs`（5/5 PASS）、`test/e2e-workspace-profiles.test.mjs`（4/4 PASS，含 4 張實體 PNG 截圖 `e2e-ws-01~04*.png` 親驗）。
+- 靜態護欄與全部 15 支單元測試：`150/150 PASS`（Exit Code 0）。
+- 完整 `npm test` 回歸：`185/187 PASS`（Exit Code 1；僅 2 項既有非本次改動失敗：`e2e-amrtf-live.test.mjs` 外部站 `Render frame was disposed` 競態與 `e2e-phase1c.test.mjs` 舊版 DSK 8 版型按鈕選擇器）。
+
+---
+
+## [v0.5.0] - 2026-12-21 (Zoom 會議模式：雙 100% 滿版主從翻轉、虛擬螢幕淨空結界與會議音訊安全艙 · Ticket 01～06)
+
+### 一、 核心成果與 AI 同源控制
+- **拒絕 30% 窄條閹割版**：單螢幕筆電採「**雙 100% 滿版主從翻轉（Time-Division）**」，完整保留 OneStage 素材準備與播控戰力。
+- **8 條新 CommandBus 指令 100% 公開於 `/api/ai/schema` 與 `FEATURES.md`（人類與 AI 同源可控）**：
+  - `ZOOM_MODE_SET`、`ZOOM_PROBE`、`ZOOM_EVICT_VIRTUAL`、`ZOOM_SHARE_TRIGGER`、`ZOOM_SHARE_STOP`、`ZOOM_SWITCH_FOCUS`、`STAGE_AUDIO_DUCK`、`STAGE_AUDIO_MUTE`。
+- **模組分層（全數 `< 400` 行、`main.mjs < 250` 行、0 PowerShell / 0 `.bat`、`src/core/` 0-DOM）**：
+  - 0-DOM 核心：`zoom-meeting-logic.mjs`、`zoom-quarantine-logic.mjs`、`stage-audio-logic.mjs`、`schema-zoom-specs.mjs`、`zoom-command-handlers.mjs`
+  - 原生與卡匣：`win32-zoom.mjs`、`zoom-meeting-controller.mjs`、`zoom-focus-actions.mjs`、`zoom-pill-window.mjs`
+  - 前端：`console-zoom-ui.js`、`zoom-pill.html/js`、`stage-audio-mixer.js`（150ms 平滑淡入淡出防爆音）。
+- **全域快捷鍵**：`Ctrl+Alt+Space` / `Ctrl+Alt+P`（Zoom ⇄ OneStage 秒切）、`Ctrl+Alt+S`（優雅停分享不拔螢幕）、`Ctrl+Alt+D`（插話降音 15%），並保留 `Ctrl+Alt+F12` 急停收回。
+
+### 二、 現場真機黑塊破案與驅離物證（2026-12-21）
+1. **虛擬螢幕黑塊現行犯**：實機探針於 `\\.\DISPLAY4` 捕獲 `ZPSettingWndClass`「設定」`816×705`、`ZPFloatToolbarClass`「畫面分享會議控制項」（分享中 100% 鐵證）、`zMeetingNotificationWndClass` 與附著陰影層 `ZoomShadowFrameClass`。
+   - **根因**：Zoom 在自家分享擷取層直接遮黑同進程視窗（`displayAffinity = 0x0`）。
+   - **實測結果**：執行淨空結界後，「設定」飛回 `DISPLAY1 (1088,40)`、通知窗飛回 `(1588,68)`、陰影層自動跟隨回 `(1568,48)`，**虛擬螢幕殘留 0 個 Zoom 視窗**。
+2. **雙層無擾 `Alt+S` 提醒**：10 秒防呆清單提醒設定 `Alt+S` 全域，且 `ZOOM_SHARE_STOP` 送鍵 `900ms` 後自動補探，未生效才亮 💡 提示，停分享成功自動清空。
+
+### 三、 驗證物證
+- 單元、靜態護欄、`FEATURES.md` 雙向登記與真機 E2E（`test/zoom-meeting.test.mjs`、`test/e2e-zoom-live.test.mjs`、`test/core-and-guard.test.mjs`、`test/feature-registry.test.mjs`、`test/topbar-popover.test.mjs`）全數 PASS（Exit Code 0）。
+- 真機主控台截圖存證：`test/artifacts/e2e-zoom-console-live.png`。
+
+---
+
 ## [v0.4.0] - 2026-12-14 (Phase 1C：DSK 8 版型 / SVG 環形 / 全螢幕大倒數 / 4 格收藏 · `npm test` 24/24 全綠 Exit Code 0)
 
 ### 一、 核心成果與真機量化成績單

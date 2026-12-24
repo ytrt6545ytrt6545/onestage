@@ -15,6 +15,7 @@ import {
 import { normalizeRundownList } from './rundown-logic.mjs';
 import { normalizeUiLayout } from './layout-dock-logic.mjs';
 import { normalizeStudyPrefs } from './study-prefs-logic.mjs';
+import { normalizeWorkspaceState, serializeWorkspaceForDisk } from './workspace-profile-logic.mjs';
 
 const FILE_TYPES = new Set(['ppt', 'pdf', 'word', 'video', 'image', 'audio']);
 
@@ -43,6 +44,7 @@ export function createLibraryStore({ dataDir }) {
   const rundownFile = path.join(dataDir, 'rundown.json');
   const layoutFile = path.join(dataDir, 'ui-layout.json');
   const studyPrefsFile = path.join(dataDir, 'study-prefs.json');
+  const workspaceFile = path.join(dataDir, 'workspace-profiles.json');
 
   fs.mkdirSync(filesDir, { recursive: true });
 
@@ -102,6 +104,16 @@ export function createLibraryStore({ dataDir }) {
   function saveStudyPrefs(prefs) {
     const norm = normalizeStudyPrefs(prefs);
     writeJsonAtomic(studyPrefsFile, norm);
+    return norm;
+  }
+
+  function loadWorkspaceProfiles() {
+    return normalizeWorkspaceState(readJsonSafe(workspaceFile, null));
+  }
+
+  function saveWorkspaceProfiles(ws) {
+    const norm = serializeWorkspaceForDisk(ws);
+    writeJsonAtomic(workspaceFile, norm);
     return norm;
   }
 
@@ -196,6 +208,8 @@ export function createLibraryStore({ dataDir }) {
     loadUiLayout,
     saveUiLayout,
     loadStudyPrefs,
-    saveStudyPrefs
+    saveStudyPrefs,
+    loadWorkspaceProfiles,
+    saveWorkspaceProfiles
   };
 }

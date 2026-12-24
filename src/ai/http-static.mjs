@@ -42,6 +42,7 @@ export const CORE_WHITELIST = new Set([
   'web-cue-parser.mjs',
   'lamrim-courses.mjs',
   'overlay-design.mjs',
+  'dsk-keying.mjs',
   'voice-macro-logic.mjs',
   'rundown-logic.mjs',
   'interact-logic.mjs',
@@ -55,6 +56,9 @@ export const CORE_WHITELIST = new Set([
   'schema-dsk-asset-specs.mjs',
   'schema-display-specs.mjs',
   'schema-updater-specs.mjs',
+  'schema-zoom-specs.mjs',
+  'schema-workspace-specs.mjs',
+  'workspace-profile-logic.mjs',
   'schema-doc-specs.mjs',
   'schema-library-specs.mjs',
   'schema-system-specs.mjs'

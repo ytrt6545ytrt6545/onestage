@@ -5,6 +5,7 @@
 
 import { getLibraryTypeBadge } from '/core/shotbox-logic.mjs';
 import { inferCueTypeFromPath } from '/core/rundown-logic.mjs';
+import { resolveWorkspaceVisibility } from '/core/workspace-profile-logic.mjs';
 
 export function promptRename({ heading = '修改顯示名稱', value = '', hint = '僅修改顯示名稱，不會更改電腦原始檔名', allowEmpty = false } = {}) {
   const modal = document.getElementById('rename-modal');
@@ -52,7 +53,7 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
   let lastCount = 0;
 
   btnAdd?.addEventListener('click', async () => {
-    const fp = await window.onestage?.pickFile?.('library');
+    const fp = await window.onestage?.pickFile?.('library', 'rundown');
     if (!fp) return;
     const type = inferCueTypeFromPath(fp);
     const title = fp.split(/[\\/]/).pop() || '未命名素材';
@@ -68,6 +69,11 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
   function render(state) {
     if (!listEl || !countEl) return;
     const items = Array.isArray(state?.rundown) ? state.rundown : [];
+    const vis = resolveWorkspaceVisibility(state?.workspace);
+    const isLive = vis.workMode === 'live';
+    const isDual = vis.dualDeck;
+    const curPgmIdx = state?.pgm?.cueId ? items.findIndex((c) => c.id === state.pgm.cueId) : -1;
+    const nextIdx = items.length > 0 && curPgmIdx < items.length - 1 ? (curPgmIdx < 0 ? 0 : curPgmIdx + 1) : -1;
     lastCount = items.length;
     countEl.textContent = String(items.length);
     if (btnClear) btnClear.disabled = items.length === 0;
@@ -76,11 +82,12 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
     items.forEach((cue, idx) => {
       const card = document.createElement('div');
       card.className = 'cue-item';
-      card.draggable = true;
+      card.draggable = !isLive;
       card.dataset.cueId = cue.id;
       const isBgPlaying = Boolean(state?.bgAudio?.playing && state.bgAudio.source === cue.source);
       if (state?.pvw?.cueId === cue.id) card.classList.add('is-pvw');
       if (state?.pgm?.cueId === cue.id) card.classList.add('is-pgm');
+      if (idx === nextIdx && state?.pgm?.cueId !== cue.id) card.classList.add('is-next');
       if (isBgPlaying) card.classList.add('is-audio-playing');
 
       const top = document.createElement('div');
@@ -105,6 +112,12 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
       title.textContent = cue.title;
       title.title = cue.title;
       top.append(dragHandle, seq, badge, title);
+      if (idx === nextIdx && state?.pgm?.cueId !== cue.id) {
+        const nb = document.createElement('span');
+        nb.className = 'cue-next-badge';
+        nb.textContent = 'NEXT';
+        top.appendChild(nb);
+      }
 
       const actions = document.createElement('div');
       actions.className = 'cue-actions';
@@ -136,7 +149,7 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
       bPgm.onclick = () => sendCmd({ cmd: 'DECK_LOAD_SLOT', slot: 'pgm', cueId: cue.id });
 
       const bSave = document.createElement('button');
-      bSave.className = 'btn btn-xs';
+      bSave.className = 'btn btn-xs btn-prep-only';
       bSave.type = 'button';
       bSave.textContent = '⭐';
       bSave.title = '複製存入「永久素材庫」長期保存';
@@ -154,7 +167,7 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
       };
 
       const bRename = document.createElement('button');
-      bRename.className = 'btn btn-xs';
+      bRename.className = 'btn btn-xs btn-prep-only';
       bRename.type = 'button';
       bRename.textContent = '✏️';
       bRename.title = '修改顯示名稱（不動電腦原始檔名）';
@@ -166,7 +179,7 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
       };
 
       const bDel = document.createElement('button');
-      bDel.className = 'btn btn-xs';
+      bDel.className = 'btn btn-xs btn-prep-only';
       bDel.type = 'button';
       bDel.textContent = '🗑️';
       bDel.title = '從課程流程移除（不會刪除原始檔案）';
@@ -175,8 +188,17 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
       actions.append(bPvw, bPgm, bSave, bRename, bDel);
       card.append(top, actions);
 
+      card.addEventListener('click', (ev) => {
+        if (!isLive || ev.target.closest('button')) return;
+        if (cue.type === 'audio') {
+          sendCmd(isBgPlaying ? { cmd: 'BG_AUDIO_STOP' } : { cmd: 'BG_AUDIO_PLAY', cueId: cue.id });
+          return;
+        }
+        sendCmd({ cmd: 'DECK_LOAD_SLOT', slot: isDual ? 'pvw' : 'pgm', cueId: cue.id });
+      });
+
       card.addEventListener('dblclick', (ev) => {
-        if (ev.target.closest('button')) return;
+        if (isLive || ev.target.closest('button')) return;
         sendCmd({ cmd: 'DECK_LOAD_SLOT', slot: 'pgm', cueId: cue.id });
       });
 

@@ -10,10 +10,12 @@ import { handleDskCommand } from './dsk-command-handlers.mjs';
 import { handleDskAssetCommand } from './dsk-asset-handlers.mjs';
 import { handleDisplayCommand } from './display-handlers.mjs';
 import { handleUpdaterCommand } from './updater-handlers.mjs';
+import { handleZoomCommand } from './zoom-command-handlers.mjs';
 import { handlePopoutCommand } from './layout-dock-logic.mjs';
 import { handleDocCommand } from './doc-command-handlers.mjs';
 import { handleLibraryCommand } from './library-command-handlers.mjs';
 import { handleTextCommand } from './text-command-handlers.mjs';
+import { handleWorkspaceCommand } from './workspace-command-handlers.mjs';
 import { loadItemIntoSlot } from './stage-slot-loader.mjs';
 
 export { loadItemIntoSlot };
@@ -70,6 +72,10 @@ export async function handleExtendedCommand({
     case 'DSK_SET_CLOCK':
     case 'DSK_SET_COUNTDOWN':
     case 'DSK_SET_CARD':
+    case 'DSK_ALL_OFF':
+    case 'DSK_TIMER_ADJUST':
+    case 'DSK_SET_TRANSFORM':
+    case 'DSK_TICK_PRUNE':
     case 'DSK_APPLY_TEMPLATE':
     case 'DSK_SAVE_FAVORITE':
       return handleDskCommand({ cmd, payload, state, onEffect, now });
@@ -87,12 +93,32 @@ export async function handleExtendedCommand({
     case 'DISPLAY_TOPOLOGY':
     case 'DISPLAY_VIRTUAL_ENABLE':
     case 'DISPLAY_VIRTUAL_DISABLE':
+    case 'DISPLAY_EXTEND':
+    case 'DISPLAY_RETRACT':
     case 'DISPLAY_SET_TARGET':
       return handleDisplayCommand({ cmd, payload, state, onEffect });
+
+    case 'ZOOM_MODE_SET':
+    case 'ZOOM_PROBE':
+    case 'ZOOM_EVICT_VIRTUAL':
+    case 'ZOOM_SHARE_TRIGGER':
+    case 'ZOOM_SHARE_STOP':
+    case 'ZOOM_SWITCH_FOCUS':
+    case 'STAGE_AUDIO_DUCK':
+    case 'STAGE_AUDIO_MUTE':
+      return handleZoomCommand({ cmd, payload, state, onEffect });
 
     case 'UPDATER_CHECK':
     case 'UPDATER_APPLY':
       return handleUpdaterCommand({ cmd, payload, state, onEffect });
+
+    case 'UI_PROFILE_SELECT':
+    case 'UI_PROFILE_UPDATE':
+    case 'UI_PROFILE_RESET':
+    case 'UI_WORK_MODE_SET':
+    case 'UI_THEME_SET':
+    case 'RUNDOWN_NEXT':
+      return handleWorkspaceCommand({ cmd, payload, state, onEffect, loadItemIntoSlot, createEmptySlotState, allocatePptDeckKey });
 
     default:
       return { handled: false };

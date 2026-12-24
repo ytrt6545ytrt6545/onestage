@@ -8,13 +8,15 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, ipcMain, screen, desktopCapturer, dialog, session } from 'electron';
+import { app, BrowserWindow, ipcMain, screen, desktopCapturer, dialog, session, globalShortcut } from 'electron';
 import { createStageStore } from '../core/stage-store.mjs';
 import { createBlackboxRing } from '../core/blackbox-ring.mjs';
 import { createLibraryStore } from '../core/library-store.mjs';
 import { createDskFavoritesStore } from '../core/dsk-favorites-store.mjs';
 import { createDskAssetsStore } from '../cartridges/dsk-assets/dsk-assets-store.mjs';
 import { createVirtualDisplayManager } from '../cartridges/display/virtual-display-manager.mjs';
+import { createZoomMeetingController } from '../cartridges/zoom/zoom-meeting-controller.mjs';
+import { createZoomPillManager, registerZoomShortcuts } from './zoom-pill-window.mjs';
 import { enumDisplayAdapters } from '../native/win32-display.mjs';
 import { createUpdater } from '../cartridges/updater/updater.mjs';
 import { AmrtfLessonRegistry } from '../core/amrtf-lesson-registry.mjs';
@@ -56,6 +58,7 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 let consoleWin = null;
 let stageWin = null;
 let windowCoordinator = null;
+let zoomPill = null;
 let aiServer = null;
 let actualAiPort = AI_PORT;
 let telemetryTimer = null;
@@ -90,6 +93,11 @@ const { captureWindowPng, exportBlackboxToDisk } = createBlackboxExporter({
 
 let voiceStore = null;
 let webMediaBridge = null;
+const zoomController = createZoomMeetingController({
+  onStateSnapshot: (snap) => store.updateZoomState(snap),
+  focusConsole: () => { if (consoleWin && !consoleWin.isDestroyed()) { if (consoleWin.isMinimized()) consoleWin.restore(); consoleWin.show(); consoleWin.focus(); } },
+  onShareStop: () => { const st = store.getState(); if (st.pgm?.playing || st.pgm?.type === 'web') store.dispatch({ cmd: 'MEDIA_CONTROL', slot: 'pgm', action: 'pause' }).catch(() => {}); if (st.bgAudio?.playing) store.dispatch({ cmd: 'BG_AUDIO_STOP' }).catch(() => {}); }
+});
 
 const store = createStageStore({
   initialLibrary: initialPersisted.items,
@@ -99,21 +107,12 @@ const store = createStageStore({
   initialRundown: libraryStore.loadRundown(),
   initialLayout: libraryStore.loadUiLayout(),
   initialStudyPrefs: libraryStore.loadStudyPrefs(),
+  initialWorkspace: libraryStore.loadWorkspaceProfiles(),
   onLog: (entry) => blackbox.recordEvent(entry),
   onEffect: createEffectRouter({
-    pptDriver,
-    webDeckDriver,
-    wordDriver,
-    libraryStore,
-    dskFavStore,
-    dskAssets,
-    displayManager,
-    updater,
-    resolveWindowMediaSourceId,
-    exportBlackboxToDisk,
-    getWebMediaBridge: () => webMediaBridge,
-    getVoiceStore: () => voiceStore,
-    getWindowCoordinator: () => windowCoordinator
+    pptDriver, webDeckDriver, wordDriver, libraryStore, dskFavStore, dskAssets, displayManager,
+    zoomController, updater, resolveWindowMediaSourceId, exportBlackboxToDisk,
+    getWebMediaBridge: () => webMediaBridge, getVoiceStore: () => voiceStore, getWindowCoordinator: () => windowCoordinator
   })
 });
 webMediaBridge = createWebDeckMediaBridge({ webDeckDriver, store, libraryStore });
@@ -121,6 +120,7 @@ webMediaBridge.startTelemetry();
 
 store.subscribe((snap, reason) => {
   if (windowCoordinator) windowCoordinator.broadcastState(snap, reason);
+  if (zoomPill) { zoomPill.syncFromState(snap.zoom); zoomPill.broadcast(snap, reason); }
 });
 
 const refreshMemoryTelemetry = createMemoryTelemetry({ app, blackbox, store });
@@ -155,6 +155,8 @@ async function gracefulShutdown() {
     telemetryTimer = null;
   }
   try { await displayManager.shutdownRestoreIfNeeded(); } catch {}
+  try { zoomController.stop(); } catch {}
+  try { zoomPill?.destroy(); } catch {}
   windowCoordinator?.destroyWindows();
   stageWin = null;
   consoleWin = null;
@@ -169,18 +171,7 @@ async function gracefulShutdown() {
   app.exit(0);
 }
 
-registerIpcHandlers({
-  ipcMain,
-  dialog,
-  pickFileFilters: PICK_FILE_FILTERS,
-  store,
-  blackbox,
-  getConsoleWin: () => consoleWin,
-  getStageWin: () => stageWin,
-  getAiPort: () => actualAiPort,
-  resolveWindowMediaSourceId,
-  refreshMemoryTelemetry
-});
+registerIpcHandlers({ ipcMain, dialog, pickFileFilters: PICK_FILE_FILTERS, dataDir: DATA_DIR, store, blackbox, getConsoleWin: () => consoleWin, getStageWin: () => stageWin, getAiPort: () => actualAiPort, resolveWindowMediaSourceId, refreshMemoryTelemetry });
 
 app.whenReady().then(async () => {
   configureSessionPolicies(session.defaultSession);
@@ -219,7 +210,14 @@ app.whenReady().then(async () => {
   }
 
   createWindows();
-  store.dispatch({ cmd: 'DISPLAY_TOPOLOGY' }).then(() => store.dispatch({ cmd: 'UPDATER_CHECK', offline: true })).catch(() => {});
+  zoomPill = createZoomPillManager({ BrowserWindow, screen, preloadPath: path.join(__dirname, 'preload.cjs'), getAiPort: () => actualAiPort });
+  store.dispatch({ cmd: 'DISPLAY_TOPOLOGY' })
+    .then(() => store.dispatch({ cmd: 'DISPLAY_EXTEND', auto: true }).catch(() => {}))
+    .then(() => store.dispatch({ cmd: 'UPDATER_CHECK', offline: true }))
+    .catch(() => {});
+  // 全域急停鍵 Ctrl+Alt+F12（收回延伸螢幕）與 Zoom 專屬快捷鍵（Alt+S 停分享／秒切）
+  try { globalShortcut.register('Control+Alt+F12', () => { store.dispatch({ cmd: 'DISPLAY_RETRACT' }).catch(() => {}); }); } catch {}
+  registerZoomShortcuts({ globalShortcut, store });
   refreshMemoryTelemetry();
   telemetryTimer = setInterval(refreshMemoryTelemetry, 3000);
 
@@ -237,12 +235,6 @@ app.whenReady().then(async () => {
   }
 });
 
-app.on('window-all-closed', () => {
-  gracefulShutdown();
-});
-
-app.on('before-quit', () => {
-  try {
-    pptDriver.shutdown();
-  } catch {}
-});
+app.on('window-all-closed', () => { gracefulShutdown(); });
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} });
+app.on('before-quit', () => { try { pptDriver.shutdown(); } catch {} });

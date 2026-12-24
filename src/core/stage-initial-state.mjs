@@ -10,6 +10,9 @@ import { createDefaultPopoutsState, normalizeUiLayout } from './layout-dock-logi
 import { normalizeStudyPrefs } from './study-prefs-logic.mjs';
 import { emptyDisplayTopology } from './display-handlers.mjs';
 import { emptyUpdaterState } from './updater-logic.mjs';
+import { createEmptyZoomState } from './zoom-quarantine-logic.mjs';
+import { createEmptyStageAudioState } from './stage-audio-logic.mjs';
+import { normalizeWorkspaceState } from './workspace-profile-logic.mjs';
 
 export function createEmptySlotState() {
   return {
@@ -46,7 +49,8 @@ export function createInitialState({
   initialDskAssets = null,
   initialRundown = [],
   initialLayout = null,
-  initialStudyPrefs = null
+  initialStudyPrefs = null,
+  initialWorkspace = null
 } = {}) {
   return {
     stateRev: 1,
@@ -55,6 +59,7 @@ export function createInitialState({
     transitionMs: 180,
     layout: normalizeUiLayout(initialLayout),
     popouts: createDefaultPopoutsState(),
+    workspace: normalizeWorkspaceState(initialWorkspace),
     rundown: normalizeRundownList(initialRundown),
     library: Array.isArray(initialLibrary) ? structuredClone(initialLibrary) : [],
     shotbox: initialShotbox ? normalizeShotboxConfig(initialShotbox) : createDefaultShotboxConfig(),
@@ -65,6 +70,8 @@ export function createInitialState({
     stageWindow: { visible: false, hasExternalDisplay: false },
     // T-06：顯示拓撲（由主進程 display 卡匣探測後寫入；AI 以 DISPLAY_TOPOLOGY 重新探測）
     displayTopology: emptyDisplayTopology(),
+    zoom: createEmptyZoomState(),
+    stageAudio: createEmptyStageAudioState(),
     updater: emptyUpdaterState(),
     laser: createDefaultLaserState(),
     pvw: createEmptySlotState(),
@@ -72,17 +79,27 @@ export function createInitialState({
     dsk: {
       clock: {
         visible: false,
+        tie: false,
         position: 'top-right',
+        clockFormat: 'HH:mm',
+        showDate: false,
         layout: 'box',
         theme: 'dark-glass',
         fontId: 'round',
         backdrop: '',
-        heading: ''
+        heading: '',
+        posX: 88,
+        posY: 8,
+        scale: 1
       },
       countdown: {
         visible: false,
+        tie: false,
         startedAtMs: 0,
         endAtMs: 0,
+        pausedRemainMs: 0,
+        paused: false,
+        timerMode: 'duration',
         durationSec: 300,
         targetTime: '',
         label: '倒數計時',
@@ -92,14 +109,43 @@ export function createInitialState({
         theme: 'dark-glass',
         fontId: 'sans',
         backdrop: '',
-        heading: '距離開講'
+        heading: '距離開講',
+        posX: 50,
+        posY: 10,
+        scale: 1
       },
       card: {
         visible: false,
+        tie: false,
+        fadeMs: 0,
+        sourceType: 'text',
+        sourcePath: '',
+        keyMode: 'alpha',
         title: '',
         subtitle: '',
         theme: 'dark-glass',
         fontId: 'sans',
+        align: 'center',
+        posX: 50,
+        posY: 86,
+        scale: 1,
+        clearOnCut: false
+      },
+      badge: {
+        visible: false,
+        tie: false,
+        fadeMs: 0,
+        sourceType: 'text',
+        sourcePath: '',
+        keyMode: 'alpha',
+        title: '',
+        subtitle: '',
+        theme: 'dark-glass',
+        fontId: 'sans',
+        align: 'left',
+        posX: 12,
+        posY: 8,
+        scale: 1,
         clearOnCut: false
       },
       // T-05：自訂背景圖／字型清單（由主進程 dsk-assets 卡匣提供，含 /dsk-assets/ 載入網址）

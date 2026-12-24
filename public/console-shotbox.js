@@ -36,8 +36,17 @@ function inferTypeByPath(filePath) {
   return 'video';
 }
 
-export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promptRename }) {
+export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promptRename, mediaUrlFor }) {
   const padGrid = document.getElementById('shotbox-grid');
+  const shotboxPanel = padGrid?.closest('.shotbox-panel');
+  let pgmWarnEl = shotboxPanel?.querySelector('.shotbox-pgm-warn');
+  if (shotboxPanel && !pgmWarnEl) {
+    pgmWarnEl = document.createElement('div');
+    pgmWarnEl.className = 'shotbox-pgm-warn';
+    pgmWarnEl.textContent = '⚠️ 直上模式：點擊立即輸出到舞台';
+    pgmWarnEl.hidden = true;
+    padGrid.parentElement.insertBefore(pgmWarnEl, padGrid);
+  }
   const modePvwBtn = document.getElementById('btn-shotbox-mode-pvw');
   const modePgmBtn = document.getElementById('btn-shotbox-mode-pgm');
   const bgAudioBar = document.getElementById('shotbox-bg-audio');
@@ -72,8 +81,11 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
   function renderShotboxPads(state) {
     if (!padGrid || !state) return;
     const cfg = state.shotbox || { triggerMode: 'pvw', pads: {} };
-    modePvwBtn?.classList.toggle('btn-active-green', cfg.triggerMode !== 'pgm');
-    modePgmBtn?.classList.toggle('btn-active-red', cfg.triggerMode === 'pgm');
+    const isDirectPgm = cfg.triggerMode === 'pgm';
+    modePvwBtn?.classList.toggle('btn-active-green', !isDirectPgm);
+    modePgmBtn?.classList.toggle('btn-active-red', isDirectPgm);
+    shotboxPanel?.classList.toggle('is-direct-pgm', isDirectPgm);
+    if (pgmWarnEl) pgmWarnEl.hidden = !isDirectPgm;
 
     if (bgAudioBar) {
       const playing = Boolean(state.bgAudio?.playing);
@@ -241,6 +253,25 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
         }
       });
 
+      const cardRow = document.createElement('div');
+      cardRow.className = 'lib-card-row';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'lib-thumb';
+      if (item.type === 'image' && mediaUrlFor && item.source) {
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.alt = '';
+        img.src = mediaUrlFor(item.source);
+        img.onerror = () => { thumb.textContent = badge.icon || '🖼️'; };
+        thumb.appendChild(img);
+      } else {
+        thumb.textContent = badge.icon || '📄';
+      }
+
+      const metaCol = document.createElement('div');
+      metaCol.className = 'lib-meta-col';
+
       const info = document.createElement('div');
       info.className = 'lib-info';
       const tag = document.createElement('span');
@@ -267,7 +298,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
       } else {
         const bPvw = document.createElement('button');
         bPvw.type = 'button';
-        bPvw.className = 'btn btn-sm';
+        bPvw.className = 'btn btn-sm btn-lib-pvw';
         bPvw.textContent = '預監';
         bPvw.onclick = () => sendCmd({ cmd: 'LIBRARY_LOAD', libraryId: item.id, slot: 'pvw' });
 
@@ -281,7 +312,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
 
       const bRen = document.createElement('button');
       bRen.type = 'button';
-      bRen.className = 'btn btn-sm';
+      bRen.className = 'btn btn-sm btn-prep-only';
       bRen.textContent = '✏️';
       bRen.title = '修改顯示名稱（不動電腦原始檔名）';
       bRen.onclick = async () => {
@@ -293,13 +324,15 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
 
       const bDel = document.createElement('button');
       bDel.type = 'button';
-      bDel.className = 'btn btn-sm';
+      bDel.className = 'btn btn-sm btn-prep-only';
       bDel.textContent = '🗑️';
       bDel.title = '從永久素材庫移除';
       bDel.onclick = () => sendCmd({ cmd: 'LIBRARY_REMOVE', libraryId: item.id });
 
       ops.append(bRen, bDel);
-      card.append(info, ops);
+      metaCol.append(info, ops);
+      cardRow.append(thumb, metaCol);
+      card.append(cardRow);
       libGrid.appendChild(card);
     }
   }
@@ -315,7 +348,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
 
   btnLibImport &&
     (btnLibImport.onclick = async () => {
-      const fp = await window.onestage.pickFile('library');
+      const fp = await window.onestage.pickFile('library', 'library');
       if (!fp) return;
       const name = fp.split(/[\\/]/).pop() || '未命名素材';
       await sendCmd({ cmd: 'LIBRARY_ADD', type: inferTypeByPath(fp), title: name, source: fp });

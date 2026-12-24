@@ -116,6 +116,7 @@ export function createConsoleLayoutDock({ sendCmd, setStatusBanner }) {
 
   let currentLayout = normalizeUiLayout(null);
   let poppedPanels = new Set();
+  let hiddenPanels = new Set();
   let draggingPanel = null;
   let isResizing = false;
 
@@ -232,7 +233,10 @@ export function createConsoleLayoutDock({ sendCmd, setStatusBanner }) {
   });
 
   function syncPopoutVisibility() {
-    const vis = (slotKey) => !poppedPanels.has(currentLayout.slots[slotKey]);
+    const vis = (slotKey) => {
+      const p = currentLayout.slots[slotKey];
+      return !poppedPanels.has(p) && !hiddenPanels.has(p);
+    };
     const lt = vis('leftTop');
     const lb = vis('leftBottom');
     const rt = vis('rightTop');
@@ -265,12 +269,15 @@ export function createConsoleLayoutDock({ sendCmd, setStatusBanner }) {
     syncPopoutVisibility();
   }).catch(() => {});
 
-  function render(layoutState, popoutsState) {
+  function render(layoutState, popoutsState, nextHiddenPanels) {
     if (isResizing) return;
     currentLayout = normalizeUiLayout(layoutState);
     applySizes(currentLayout);
     if (popoutsState && typeof popoutsState === 'object') {
       poppedPanels = new Set(Object.entries(popoutsState).filter(([, v]) => v?.open).map(([k]) => k));
+    }
+    if (Array.isArray(nextHiddenPanels)) {
+      hiddenPanels = new Set(nextHiddenPanels);
     }
     for (const slotKey of LAYOUT_SLOT_KEYS) {
       const panelId = currentLayout.slots[slotKey];

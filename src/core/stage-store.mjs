@@ -24,9 +24,10 @@ export function createStageStore({
   initialDskAssets = null,
   initialRundown = [],
   initialLayout = null,
-  initialStudyPrefs = null
+  initialStudyPrefs = null,
+  initialWorkspace = null
 } = {}) {
-  let state = createInitialState({ initialLibrary, initialShotbox, initialDskFavorites, initialDskAssets, initialRundown, initialLayout, initialStudyPrefs });
+  let state = createInitialState({ initialLibrary, initialShotbox, initialDskFavorites, initialDskAssets, initialRundown, initialLayout, initialStudyPrefs, initialWorkspace });
   let cueCounter = state.rundown.reduce((max, c) => {
     const m = /^cue-(\d+)$/.exec(String(c.id || ''));
     return m ? Math.max(max, Number(m[1]) + 1) : max;
@@ -110,6 +111,11 @@ export function createStageStore({
     return bumpAndNotify('STAGE_WINDOW_SYNC');
   }
 
+  function updateZoomState(partial) {
+    state.zoom = { ...state.zoom, ...partial };
+    return bumpAndNotify('ZOOM_STATE_SYNC');
+  }
+
   function updatePopouts(nextPopouts) {
     state.popouts = normalizePopoutsState(nextPopouts);
     return bumpAndNotify('PANEL_POPOUT_SYNC');
@@ -146,6 +152,7 @@ export function createStageStore({
     updateTelemetry,
     updateVoiceState,
     updateStageWindow,
+    updateZoomState,
     updatePopouts,
     updateWebDeckMeta,
     updatePptDeckMeta,

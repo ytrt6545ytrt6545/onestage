@@ -1,22 +1,27 @@
-﻿/**
+/**
  * OneStage (壹舞台) — 導播主控台純狀態投影前端 (UI = f(State))
  * - 整合雙監視器 WGC、PDF/Word 向量縮放、6-Pad Shotbox、永久素材庫與 DSK 疊加
  */
 
-import { mountDskElements, updateDskElements } from './shared-dsk.js';
+import { mountDskElements, updateDskElements, buildPvwDskPreviewState } from './shared-dsk.js';
 import { createConsoleDocUi } from './console-doc-ui.js';
 import { createConsoleShotbox } from './console-shotbox.js';
 import { createConsoleStudyUi } from './console-study-ui.js';
 import { createConsoleTextUi } from './console-text-ui.js';
 import { renderTextDeck } from './text-deck-renderer.js';
 import { createConsoleDskUi } from './console-dsk-ui.js';
+import { createDskCanvasController } from './console-dsk-canvas.js';
 import { createConsoleVoiceUi } from './console-voice-ui.js';
 import { createConsoleRundownUi, promptRename } from './console-rundown-ui.js';
 import { createConsoleMonitorInteract } from './console-monitor-interact.js';
 import { createConsolePptHelper } from './console-ppt-helper.js';
 import { createConsoleLayoutDock } from './console-layout-dock.js';
+import { createConsoleWorkspaceUi } from './console-workspace-ui.js';
+import { createConsoleDskMinibar } from './console-dsk-minibar.js';
+import { createConsoleContextBar } from './console-context-bar.js';
 import { createConsoleDragDrop } from './console-drag-drop.js';
 import { createLoadingFeedback, renderAiFeatureCatalog } from './console-ui-scale.js';
+import { updateTransportBars, bindPgmStepKeys } from './console-transport-keys.js';
 
 const hudRam = document.getElementById('hud-ram');
 const hudProcs = document.getElementById('hud-procs');
@@ -29,8 +34,8 @@ const aiInfoBox = document.getElementById('ai-info-box');
 const btnBlackout = document.getElementById('btn-blackout');
 const btnBlackbox = document.getElementById('btn-blackbox');
 const btnCut = document.getElementById('btn-cut');
-const btnAiFunnel = document.getElementById('btn-ai-funnel');
 
+const pvwDskRefs = mountDskElements(document.getElementById('pvw-dsk-preview'));
 const pgmDskRefs = mountDskElements(document.getElementById('pgm-dsk-preview'));
 const pgmBlackoutTag = document.getElementById('pgm-blackout-tag');
 const quickModal = document.getElementById('quick-modal');
@@ -69,9 +74,9 @@ async function sendCmd(cmdObj) {
   try {
     const res = await window.onestage.dispatch(cmdObj);
     if (!res.ok) {
-      statusBanner.textContent = `⚠️ 指令拒絕 [${res.code}]: ${res.error}`;
+      statusBanner.textContent = `⚠️ 操作未完成：${res.error}`;
     } else {
-      statusBanner.textContent = `✅ 已執行 ${res.cmd} · StateRev #${res.stateRev}`;
+      statusBanner.textContent = `✓ 已完成`;
     }
     return res;
   } finally {
@@ -89,7 +94,8 @@ const shotboxUi = createConsoleShotbox({
   getState: () => appState,
   sendCmd,
   setStatusBanner: (txt) => { statusBanner.textContent = txt; },
-  promptRename
+  promptRename,
+  mediaUrlFor
 });
 
 const studyUi = createConsoleStudyUi({
@@ -100,10 +106,8 @@ const studyUi = createConsoleStudyUi({
 
 const textUi = createConsoleTextUi({ getState: () => appState, sendCmd, setStatusBanner: (txt) => { statusBanner.textContent = txt; } });
 
-const dskUi = createConsoleDskUi({
-  getState: () => appState,
-  sendCmd
-});
+const dskUi = createConsoleDskUi({ getState: () => appState, sendCmd });
+const dskCanvas = createDskCanvasController({ getState: () => appState, sendCmd });
 
 const rundownUi = createConsoleRundownUi({
   sendCmd,
@@ -128,6 +132,16 @@ const layoutDockUi = createConsoleLayoutDock({
   sendCmd,
   setStatusBanner: (txt) => { statusBanner.textContent = txt; }
 });
+
+let hiddenPanelsCache = [];
+const workspaceUi = createConsoleWorkspaceUi({
+  getState: () => appState,
+  sendCmd,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; },
+  onHiddenPanels: (ids) => { hiddenPanelsCache = Array.isArray(ids) ? ids : []; }
+});
+const dskMinibar = createConsoleDskMinibar({ getState: () => appState, sendCmd });
+const contextBar = createConsoleContextBar();
 
 createConsoleDragDrop({
   getState: () => appState,
@@ -241,7 +255,7 @@ async function renderMonitor(slotName, slotState, state) {
   } else if (slotState.type === 'image') {
     imgEl.src = mediaUrlFor(slotState.source);
   } else if (slotState.type === 'text') {
-    if (slotState.textDeck) renderTextDeck(txtEl, slotState.textDeck);
+    if (slotState.textDeck) renderTextDeck(txtEl, slotState.textDeck, { mediaUrlFor });
   } else if (slotState.type === 'web') {
     webEl.textContent = `🌐 內嵌網頁舞台已就緒\n${slotState.title}\n${slotState.source}`;
   }
@@ -260,6 +274,7 @@ async function renderAll(state) {
   btnBlackout.textContent = state.blackout ? '🟥 解除黑屏' : '⬛ 黑屏救場';
   pgmBlackoutTag.hidden = !state.blackout;
   dskUi.render(state);
+  dskCanvas.render(state);
   voiceUi.syncFromState(state.voice);
 
   if (aiInfoBox) {
@@ -270,10 +285,15 @@ async function renderAll(state) {
   shotboxUi.render(state);
   studyUi.render(state);
   textUi.render(state);
-  layoutDockUi.render(state.layout, state.popouts);
+  workspaceUi.render(state);
+  dskMinibar.render(state);
+  contextBar.render(state);
+  layoutDockUi.render(state.layout, state.popouts, hiddenPanelsCache);
+  updateTransportBars(state);
   await Promise.all([renderMonitor('pvw', state.pvw, state), renderMonitor('pgm', state.pgm, state)]);
   monitorInteractUi.render(state);
   pptHelperUi.render(state);
+  updateDskElements(pvwDskRefs, buildPvwDskPreviewState(state.dsk));
   updateDskElements(pgmDskRefs, state.dsk);
 }
 
@@ -301,6 +321,7 @@ btnBlackbox.onclick = async () => {
 };
 
 const stepCmdFor = (t) => (t === 'pdf' || t === 'word' ? 'DOC_STEP' : t === 'text' ? 'TEXT_PAGE' : 'PPT_STEP');
+bindPgmStepKeys({ getState: () => appState, sendCmd });
 
 for (const slot of ['pvw', 'pgm']) {
   document.getElementById(`btn-${slot}-prev`).onclick = () => sendCmd({ cmd: stepCmdFor(appState?.[slot]?.type), slot, dir: 'prev' });
@@ -334,59 +355,13 @@ modalForm.onsubmit = async (ev) => {
 };
 
 setInterval(() => {
-  if (appState?.dsk) updateDskElements(pgmDskRefs, appState.dsk, Date.now());
+  if (appState?.dsk) { const t = Date.now(); updateDskElements(pvwDskRefs, buildPvwDskPreviewState(appState.dsk), t); updateDskElements(pgmDskRefs, appState.dsk, t); dskCanvas.tick(appState); dskMinibar.tick(appState); }
 }, 250);
-
-let funnelEnabled = false;
-let funnelBusy = false;
-
-function renderFunnelBtn(state) {
-  if (!btnAiFunnel) return;
-  funnelEnabled = Boolean(state?.enabled);
-  btnAiFunnel.classList.toggle('btn-active-green', funnelEnabled);
-  btnAiFunnel.textContent = funnelEnabled ? '🌐 通道: 開啟' : '🌐 通道: 關閉';
-  btnAiFunnel.title = funnelEnabled && state?.url
-    ? `對外通道已開啟：${state.url}（點擊關閉）`
-    : '點擊開啟 Tailscale Funnel 對外 HTTPS 通道';
-}
-
-async function refreshFunnelStatus() {
-  try {
-    const res = await fetch(`http://127.0.0.1:${aiPort}/api/ai/funnel`);
-    const data = await res.json();
-    if (data.ok) renderFunnelBtn(data);
-  } catch {}
-}
-
-btnAiFunnel?.addEventListener('click', async () => {
-  if (funnelBusy) return;
-  funnelBusy = true;
-  const target = !funnelEnabled;
-  btnAiFunnel.textContent = target ? '⏳ 開啟中...' : '⏳ 關閉中...';
-  try {
-    const res = await fetch(`http://127.0.0.1:${aiPort}/api/ai/funnel`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: target })
-    });
-    const data = await res.json();
-    renderFunnelBtn(data);
-    statusBanner.textContent = data.enabled
-      ? `🌐 對外通道已開啟：${data.url}`
-      : '🔒 對外通道已關閉（僅限本機連線）';
-  } catch (err) {
-    statusBanner.textContent = `❌ 切換對外通道失敗：${err.message}`;
-    await refreshFunnelStatus();
-  } finally {
-    funnelBusy = false;
-  }
-});
 
 async function boot() {
   const ctx = await window.onestage.getBootContext();
   if (ctx?.aiPort) aiPort = ctx.aiPort;
   if (ctx?.state) await renderAll(ctx.state);
-  refreshFunnelStatus();
   window.onestage.onStateChange((next) => renderAll(next));
 }
 
