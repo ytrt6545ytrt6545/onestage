@@ -5,6 +5,9 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   WDA_EXCLUDEFROMCAPTURE,
   WDA_NONE,
@@ -590,5 +593,100 @@ describe('Zoom 會議模式 Ticket 05 — 會議音訊安全艙（插話降音�
     assert.equal(bo.state.bgAudio.playing, false);
     const pauseEff = effects.find((e) => e.type === 'WEB_MEDIA_CONTROL' && e.slot === 'pgm' && e.action === 'pause');
     assert.ok(pauseEff, '開啟黑屏時應對 PGM 網頁送出 pause');
+  });
+});
+
+describe('Zoom 實測改善 — 自動偵測關閉、懸浮列整合與分離視窗獨立字體縮放', () => {
+  test('曾偵測到 Zoom 運作 → 關閉後連續 2 次輪詢自動關閉 Zoom 模式與停止輪詢', () => {
+    const snapshots = [];
+    let currentWins = [
+      { hwnd: 301, pid: 5000, className: 'ZPMainFrmWndClassEx', title: 'Zoom Meeting', inVirtualMonitor: false, rect: { left: 100, top: 100, width: 900, height: 600 } }
+    ];
+    const ctrl = createZoomMeetingController({
+      probe: () => ({
+        monitors: [],
+        virtualMonitors: [],
+        primaryMonitor: null,
+        zoomRunning: currentWins.length > 0,
+        windows: currentWins,
+        onVirtualMonitor: []
+      }),
+      onStateSnapshot: (snap) => snapshots.push(snap),
+      pollIntervalMs: 5000
+    });
+    try {
+      ctrl.run({ op: 'setMode', enabled: true, quarantineEnabled: false });
+      assert.equal(ctrl.isEnabled(), true);
+
+      // 模擬 Zoom 關閉
+      currentWins = [];
+      const t1 = ctrl.runProbe({ fromPoll: true });
+      assert.equal(t1.enabled, true, '第 1 次偵測不到應防抖不誤關');
+      const t2 = ctrl.runProbe({ fromPoll: true });
+      assert.equal(t2.enabled, false, '連續 2 次偵測不到應自動關閉 Zoom 模式');
+      assert.equal(t2.pillVisible, false);
+      assert.equal(t2.zoomRunning, false);
+      assert.equal(t2.sharing, false);
+      assert.equal(ctrl.isPolling(), false);
+      assert.equal(snapshots.at(-1)?.enabled, false);
+    } finally {
+      ctrl.stop();
+    }
+  });
+
+  test('開啟 Zoom 模式時原本未開 Zoom（待命模式）不會自動誤關', () => {
+    const ctrl = createZoomMeetingController({
+      probe: () => ({ monitors: [], virtualMonitors: [], primaryMonitor: null, zoomRunning: false, windows: [], onVirtualMonitor: [] }),
+      pollIntervalMs: 5000
+    });
+    try {
+      ctrl.run({ op: 'setMode', enabled: true, quarantineEnabled: false });
+      ctrl.runProbe({ fromPoll: true });
+      const res = ctrl.runProbe({ fromPoll: true });
+      assert.equal(res.enabled, true);
+      assert.equal(res.pillTone, 'standby');
+    } finally {
+      ctrl.stop();
+    }
+  });
+
+  test('僅殘留 ZoomShadowFrameClass 陰影視窗時視為 Zoom 已關閉', () => {
+    let currentWins = [
+      { hwnd: 401, pid: 5000, className: 'ZPMainFrmWndClassEx', title: 'Zoom Meeting', inVirtualMonitor: false, rect: { left: 100, top: 100, width: 900, height: 600 } }
+    ];
+    const ctrl = createZoomMeetingController({
+      probe: () => ({ monitors: [], virtualMonitors: [], primaryMonitor: null, zoomRunning: true, windows: currentWins, onVirtualMonitor: [] }),
+      pollIntervalMs: 5000
+    });
+    try {
+      ctrl.run({ op: 'setMode', enabled: true, quarantineEnabled: false });
+      currentWins = [
+        { hwnd: 402, pid: 5000, className: 'ZoomShadowFrameClass', title: 'ZoomPTUIShadow', inVirtualMonitor: false, rect: { left: 100, top: 100, width: 200, height: 60 } }
+      ];
+      ctrl.runProbe({ fromPoll: true });
+      const res = ctrl.runProbe({ fromPoll: true });
+      assert.equal(res.zoomRunning, false);
+      assert.equal(res.enabled, false);
+      assert.equal(res.pillVisible, false);
+    } finally {
+      ctrl.stop();
+    }
+  });
+
+  test('靜態契約：懸浮列包含分享／停分享／清螢幕／關模式；分離視窗字體縮放獨立儲存', () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const pillHtml = fs.readFileSync(path.join(root, 'public/zoom-pill.html'), 'utf8');
+    for (const id of ['pill-toggle', 'pill-peek', 'pill-share', 'pill-stop', 'pill-evict', 'pill-close-mode']) {
+      assert.ok(pillHtml.includes(`id="${id}"`), `zoom-pill.html 缺少 #${id}`);
+    }
+    const pillJs = fs.readFileSync(path.join(root, 'public/zoom-pill.js'), 'utf8');
+    assert.ok(pillJs.includes('ZOOM_MODE_SET') && pillJs.includes('enabled: false'), '關模式必須送 ZOOM_MODE_SET enabled:false');
+
+    const scaleJs = fs.readFileSync(path.join(root, 'public/console-ui-scale.js'), 'utf8');
+    assert.ok(scaleJs.includes('.popout.${POPOUT_PANEL_ID}'), '分離視窗字體縮放應依 panel ID 獨立儲存');
+    assert.ok(scaleJs.includes('export function stepUiScale'), '應匯出 stepUiScale 供分離視窗呼叫');
+
+    const dockJs = fs.readFileSync(path.join(root, 'public/console-layout-dock.js'), 'utf8');
+    assert.ok(dockJs.includes('popout-ui-scale-reset'), '分離視窗標題列應包含獨立縮放控制列');
   });
 });

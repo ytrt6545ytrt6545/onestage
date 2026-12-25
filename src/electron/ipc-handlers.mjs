@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createCloudPublisher } from '../cartridges/library/cloud-publisher.mjs';
 
 /**
  * OneStage (壹舞台) — Electron IPC 處理器（啟動情境、串流 ID、指令派發、選檔、雷射筆、黑盒子分段）
@@ -30,6 +31,9 @@ export function registerIpcHandlers({
   dataDir,
   store,
   blackbox,
+  libraryStore,
+  webDeckDriver,
+  shell,
   getConsoleWin,
   getStageWin,
   getAiPort,
@@ -37,6 +41,7 @@ export function registerIpcHandlers({
   refreshMemoryTelemetry
 }) {
   const lastDirsPath = dataDir ? path.join(dataDir, 'last-dirs.json') : null;
+  const cloudAdmin = dataDir && libraryStore ? createCloudPublisher({ dataDir, libraryStore }) : null;
   ipcMain.handle('onestage:boot-context', async () => {
     let stageHwnd = 0;
     const stageWin = getStageWin();
@@ -95,5 +100,63 @@ export function registerIpcHandlers({
       blackboxBytes: stats.totalVideoBytes,
       blackboxChunks: stats.videoSegmentCount
     });
+  });
+
+  ipcMain.handle('onestage:open-web-login', async (_event, url) => {
+    const safeUrl = String(url || '').trim();
+    if (!/^https?:\/\//i.test(safeUrl)) {
+      return { ok: false, error: '網址必須以 http:// 或 https:// 開頭' };
+    }
+    if (!webDeckDriver?.openLoginWindow) {
+      return { ok: false, error: '目前環境不支援獨立登入視窗' };
+    }
+    try {
+      webDeckDriver.openLoginWindow(safeUrl);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: String(err?.message || err) };
+    }
+  });
+
+  ipcMain.handle('onestage:open-library-file', async (_event, libraryId) => {
+    const item = store.getState().library?.find((it) => it.id === libraryId);
+    const target = item?.storedFile || item?.source || '';
+    if (!target || !fs.existsSync(target)) {
+      return { ok: false, error: '找不到本機素材原檔' };
+    }
+    if (!shell?.openPath) return { ok: false, error: '目前環境不支援開啟本機檔案' };
+    const errMsg = await shell.openPath(target);
+    return errMsg ? { ok: false, error: errMsg } : { ok: true, path: target };
+  });
+
+  ipcMain.handle('onestage:open-library-folder', async () => {
+    const dir = libraryStore?.filesDir || (dataDir ? path.join(dataDir, 'library', 'files') : '');
+    if (!dir) return { ok: false, error: '找不到素材資料夾路徑' };
+    fs.mkdirSync(dir, { recursive: true });
+    if (!shell?.openPath) return { ok: false, error: '目前環境不支援開啟資料夾' };
+    const errMsg = await shell.openPath(dir);
+    return errMsg ? { ok: false, error: errMsg } : { ok: true, path: dir };
+  });
+
+  ipcMain.handle('onestage:cloud-admin-status', async () => {
+    return cloudAdmin ? cloudAdmin.getAdminStatus() : { enabled: false, selectedIds: [], tokenHint: '', repo: '', tag: '' };
+  });
+
+  ipcMain.handle('onestage:cloud-admin-save-token', async (_event, payload) => {
+    if (!cloudAdmin) return { ok: false, error: '管理員模組未啟用' };
+    if (payload?.importFromGh) {
+      return cloudAdmin.importFromGhCli();
+    }
+    if (payload?.clear) {
+      return { ok: true, status: cloudAdmin.clearToken() };
+    }
+    const token = String(payload?.token || '').trim();
+    if (!token) return { ok: false, error: '請輸入有效的 GitHub Token' };
+    return { ok: true, status: cloudAdmin.saveToken(token) };
+  });
+
+  ipcMain.handle('onestage:cloud-admin-set-selected', async (_event, ids) => {
+    if (!cloudAdmin) return { enabled: false, selectedIds: [], tokenHint: '', repo: '', tag: '' };
+    return cloudAdmin.setSelectedIds(Array.isArray(ids) ? ids : []);
   });
 }

@@ -91,8 +91,13 @@
           </div>
         </div>
         <button id="btn-updater-pill" class="btn btn-outline btn-updater-pill" type="button" hidden title="發現新版 OneStage，點擊開啟下載"></button>
+        <div class="metric-chip ui-scale-chip" title="調整控制台字體與介面大小（65% ~ 200%）">
+          <button id="btn-ui-scale-down" class="btn btn-xs" type="button">字-</button>
+          <button id="btn-ui-scale-reset" class="ui-scale-lbl" type="button">100%</button>
+          <button id="btn-ui-scale-up" class="btn btn-xs" type="button">字+</button>
+        </div>
         <div class="topbar-popover-wrap">
-          <button id="btn-topbar-system-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="system" aria-expanded="false" title="字體縮放、排版重設、系統遙測、抓問題與版本更新">⚙️<span id="topbar-sys-dot" class="topbar-dot" hidden></span></button>
+          <button id="btn-topbar-system-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="system" aria-expanded="false" title="排版重設、系統遙測、抓問題與版本更新">⚙️<span id="topbar-sys-dot" class="topbar-dot" hidden></span></button>
           <div id="popover-system" class="topbar-popover" data-popover-panel="system" hidden>
             <div class="popover-title">外觀主題</div>
             <div class="popover-row">
@@ -103,11 +108,6 @@
             <div class="popover-divider"></div>
             <div class="popover-title">介面與排版</div>
             <div class="popover-row">
-              <div class="metric-chip ui-scale-chip" title="調整控制台字體與介面大小">
-                <button id="btn-ui-scale-down" class="btn btn-xs" type="button">字-</button>
-                <button id="btn-ui-scale-reset" class="ui-scale-lbl" type="button">100%</button>
-                <button id="btn-ui-scale-up" class="btn btn-xs" type="button">字+</button>
-              </div>
               <button id="btn-layout-reset" class="btn btn-xs" type="button" title="一鍵還原 4 大區預設位置與大小">↺ 排版</button>
             </div>
             <div class="popover-divider"></div>
@@ -183,11 +183,11 @@
                 <canvas id="pvw-doc-canvas" class="mon-doc-canvas"></canvas>
               </div>
               <div id="pvw-dsk-preview" class="dsk-layer mon-dsk-scale"></div>
-              <div id="pvw-video-seekbar" class="mon-seekbar" hidden>
-                <input id="pvw-seek-range" class="mon-seek-range" type="range" min="0" max="100" value="0" />
-                <span id="pvw-seek-time" class="mon-seek-time">00:00 / 00:00</span>
-              </div>
               <div id="pvw-loading" class="mon-loading" hidden><span class="mon-spinner"></span><span id="pvw-loading-text">正在開啟中...</span></div>
+            </div>
+            <div id="pvw-video-seekbar" class="mon-seekbar" hidden>
+              <input id="pvw-seek-range" class="mon-seek-range" type="range" min="0" max="100" value="0" />
+              <span id="pvw-seek-time" class="mon-seek-time">00:00 / 00:00</span>
             </div>
             <div class="transport-bar">
               <button id="btn-pvw-prev" class="btn btn-sm" type="button">◀ 上一動</button>
@@ -233,13 +233,14 @@
               </div>
               <div id="pgm-dsk-preview" class="dsk-layer mon-dsk-scale"></div>
               <div id="pgm-laser-preview" class="mon-laser-dot" hidden></div>
-              <div id="pgm-video-seekbar" class="mon-seekbar" hidden>
-                <input id="pgm-seek-range" class="mon-seek-range" type="range" min="0" max="100" value="0" />
-                <span id="pgm-seek-time" class="mon-seek-time">00:00 / 00:00</span>
-              </div>
               <div id="pgm-blackout-tag" class="mon-blackout-tag" hidden>⬛ 黑屏遮罩啟用中</div>
               <div id="pgm-loading" class="mon-loading" hidden><span class="mon-spinner"></span><span id="pgm-loading-text">正在開啟中...</span></div>
             </div>
+            <div id="pgm-video-seekbar" class="mon-seekbar" hidden>
+              <input id="pgm-seek-range" class="mon-seek-range" type="range" min="0" max="100" value="0" />
+              <span id="pgm-seek-time" class="mon-seek-time">00:00 / 00:00</span>
+            </div>
+            <div id="pgm-video-end-bar" class="video-end-bar" hidden></div>
             <div class="transport-bar">
               <button id="btn-pgm-prev" class="btn btn-sm btn-dark" type="button">◀ 上一動</button>
               <button id="btn-pgm-next" class="btn btn-sm btn-dark" type="button">下一動 ▶</button>

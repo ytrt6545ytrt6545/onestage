@@ -15,6 +15,7 @@ import { createLibraryStore } from '../core/library-store.mjs';
 import { createDskFavoritesStore } from '../core/dsk-favorites-store.mjs';
 import { createDskAssetsStore } from '../cartridges/dsk-assets/dsk-assets-store.mjs';
 import { createVirtualDisplayManager } from '../cartridges/display/virtual-display-manager.mjs';
+import { installVirtualDisplayDriver, runElevatedVddInstallTask } from '../cartridges/display/virtual-display-installer.mjs';
 import { createZoomMeetingController } from '../cartridges/zoom/zoom-meeting-controller.mjs';
 import { createZoomPillManager, registerZoomShortcuts } from './zoom-pill-window.mjs';
 import { enumDisplayAdapters } from '../native/win32-display.mjs';
@@ -37,6 +38,13 @@ import { createBlackboxExporter } from './blackbox-exporter.mjs';
 import { createEffectRouter } from './effect-router.mjs';
 import { registerIpcHandlers } from './ipc-handlers.mjs';
 import { createMemoryTelemetry } from './memory-telemetry.mjs';
+
+// 提權安裝虛擬螢幕驅動子進程入口：只執行 nefconw 安裝並寫回結果檔，不建立視窗與伺服器
+const vddTaskIdx = process.argv.indexOf('--onestage-install-vdd');
+if (vddTaskIdx !== -1 && process.argv[vddTaskIdx + 1]) {
+  const result = runElevatedVddInstallTask(process.argv[vddTaskIdx + 1]);
+  process.exit(result.ok ? 0 : 1);
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,7 +76,16 @@ const webDeckDriver = createWebDeckDriver({ BrowserWindow, stageWidth: 1280, sta
 const libraryStore = createLibraryStore({ dataDir: DATA_DIR });
 const dskFavStore = createDskFavoritesStore({ dataDir: DATA_DIR });
 const dskAssets = createDskAssetsStore({ dir: path.join(DATA_DIR, 'dsk-assets') });
-const displayManager = createVirtualDisplayManager({ screen, enumAdapters: enumDisplayAdapters });
+const displayManager = createVirtualDisplayManager({
+  screen,
+  enumAdapters: enumDisplayAdapters,
+  installDriver: () => installVirtualDisplayDriver({
+    dataDir: DATA_DIR,
+    execPath: process.execPath,
+    isPackaged: IS_PACKAGED,
+    projectRoot: PROJECT_ROOT
+  })
+});
 const updater = createUpdater({ projectRoot: PROJECT_ROOT, isPackaged: IS_PACKAGED, openExternalFn: (url) => shell.openExternal(url) }); // 端點與模式可由 ONESTAGE_UPDATE_* 覆寫
 const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
 const amrtfRegistry = new AmrtfLessonRegistry({
@@ -106,9 +123,10 @@ const store = createStageStore({
   initialLayout: libraryStore.loadUiLayout(),
   initialStudyPrefs: libraryStore.loadStudyPrefs(),
   initialWorkspace: libraryStore.loadWorkspaceProfiles(),
+  initialStageMedia: libraryStore.loadStageMedia(),
   onLog: (entry) => blackbox.recordEvent(entry),
   onEffect: createEffectRouter({
-    pptDriver, webDeckDriver, wordDriver, libraryStore, dskFavStore, dskAssets, displayManager,
+    pptDriver, webDeckDriver, wordDriver, libraryStore, dataDir: DATA_DIR, dskFavStore, dskAssets, displayManager,
     zoomController, updater, resolveWindowMediaSourceId, exportBlackboxToDisk,
     getWebMediaBridge: () => webMediaBridge, getVoiceStore: () => voiceStore, getWindowCoordinator: () => windowCoordinator
   })
@@ -149,10 +167,7 @@ function createWindows() {
 async function gracefulShutdown() {
   if (isShuttingDown) return;
   isShuttingDown = true;
-  if (telemetryTimer) {
-    clearInterval(telemetryTimer);
-    telemetryTimer = null;
-  }
+  if (telemetryTimer) { clearInterval(telemetryTimer); telemetryTimer = null; }
   try { await displayManager.shutdownRestoreIfNeeded(); } catch {}
   try { zoomController.stop(); } catch {}
   try { zoomPill?.destroy(); } catch {}
@@ -170,7 +185,7 @@ async function gracefulShutdown() {
   app.exit(0);
 }
 
-registerIpcHandlers({ ipcMain, dialog, pickFileFilters: PICK_FILE_FILTERS, dataDir: DATA_DIR, store, blackbox, getConsoleWin: () => consoleWin, getStageWin: () => stageWin, getAiPort: () => actualAiPort, resolveWindowMediaSourceId, refreshMemoryTelemetry });
+registerIpcHandlers({ ipcMain, dialog, pickFileFilters: PICK_FILE_FILTERS, dataDir: DATA_DIR, store, blackbox, libraryStore, webDeckDriver, shell, getConsoleWin: () => consoleWin, getStageWin: () => stageWin, getAiPort: () => actualAiPort, resolveWindowMediaSourceId, refreshMemoryTelemetry });
 
 app.whenReady().then(async () => {
   configureSessionPolicies(session.defaultSession);
@@ -202,6 +217,7 @@ app.whenReady().then(async () => {
   zoomPill = createZoomPillManager({ BrowserWindow, screen, preloadPath: path.join(__dirname, 'preload.cjs'), iconPath: ICON_PATH, getAiPort: () => actualAiPort });
   store.dispatch({ cmd: 'DISPLAY_TOPOLOGY' })
     .then(() => store.dispatch({ cmd: 'DISPLAY_EXTEND', auto: true }).catch(() => {}))
+    .then(() => store.dispatch({ cmd: 'LIBRARY_CLOUD_SYNC' }).catch(() => {}))
     .then(() => store.dispatch({ cmd: 'UPDATER_CHECK', offline: true }))
     .then(() => schedulePackagedUpdateCheck({ isPackaged: IS_PACKAGED, env: process.env, store }))
     .catch(() => {});

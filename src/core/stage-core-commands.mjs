@@ -112,6 +112,10 @@ export async function handleCoreStageCommand({ cmd, payload, state, onEffect, cr
     }
 
     case 'MEDIA_CONTROL': {
+      if (payload.action === 'ended_to_idle') {
+        state[payload.slot] = createEmptySlotState();
+        break;
+      }
       const target = state[payload.slot];
       if (payload.action === 'play') target.playing = true;
       else if (payload.action === 'pause') target.playing = false;

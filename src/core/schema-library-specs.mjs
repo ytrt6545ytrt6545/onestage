@@ -59,5 +59,38 @@ export const LIBRARY_COMMAND_SPECS = Object.freeze({
       source: { type: 'string', required: false, desc: '音訊檔案路徑' }
     }
   },
-  BG_AUDIO_STOP: { description: '立即停止當前背景純音訊播放（不影響舞台畫面）', params: {} }
+  BG_AUDIO_STOP: { description: '立即停止當前背景純音訊播放（不影響舞台畫面）', params: {} },
+  STAGE_MEDIA_SET: {
+    description: '設定舞台影片播完行為（hold 停在尾格／black 黑畫面／keyvisual 顯現主視覺／loop 循環）與主視覺圖片',
+    params: {
+      videoEndAction: { type: 'string', required: false, enum: ['hold', 'black', 'keyvisual', 'loop'], desc: '影片播完後的動作' },
+      keyVisualSource: { type: 'string', required: false, desc: '主視覺圖片本機路徑或網址' },
+      keyVisualTitle: { type: 'string', required: false, desc: '主視覺圖片顯示名稱' },
+      clearKeyVisual: { type: 'boolean', required: false, desc: 'true 清除主視覺（待機回到純黑）' }
+    }
+  },
+  LIBRARY_REPLACE_FILE: {
+    description: '原地替換永久素材庫項目的本機檔案（保留 ID、顯示名稱、流程與常用 6 格綁定）',
+    params: {
+      libraryId: { type: 'string', required: true, desc: '素材庫項目 ID' },
+      source: { type: 'string', required: true, desc: '新版檔案路徑' }
+    }
+  },
+  LIBRARY_CLOUD_SYNC: {
+    description: '向 GitHub 固定 Release (cloud-assets) 同步雲端常用素材目錄（離線自動降級快取）',
+    params: {}
+  },
+  LIBRARY_CLOUD_DOWNLOAD: {
+    description: '下載（或強制重新下載原版）雲端素材至永久素材庫',
+    params: {
+      cloudId: { type: 'string', required: true, desc: '雲端素材 ID' },
+      force: { type: 'boolean', required: false, desc: 'true 強制重新下載並覆蓋本機版本' }
+    }
+  },
+  LIBRARY_CLOUD_PUBLISH: {
+    description: '（管理員限定）將勾選的本機永久素材智慧差量推送至 GitHub 固定 Release (cloud-assets) 並更新 catalog.json',
+    params: {
+      libraryIds: { type: 'array', required: false, desc: '要推送的本機素材 ID 清單（省略則使用本機已勾選清單）' }
+    }
+  }
 });

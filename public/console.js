@@ -22,6 +22,7 @@ import { createConsoleContextBar } from './console-context-bar.js';
 import { createConsoleDragDrop } from './console-drag-drop.js';
 import { createLoadingFeedback, renderAiFeatureCatalog } from './console-ui-scale.js';
 import { updateTransportBars, bindPgmStepKeys } from './console-transport-keys.js';
+import { createVideoEndBarUi } from './console-video-bar.js';
 
 const hudRam = document.getElementById('hud-ram');
 const hudProcs = document.getElementById('hud-procs');
@@ -142,6 +143,10 @@ const workspaceUi = createConsoleWorkspaceUi({
 });
 const dskMinibar = createConsoleDskMinibar({ getState: () => appState, sendCmd });
 const contextBar = createConsoleContextBar();
+const videoEndBarUi = createVideoEndBarUi({
+  sendCmd,
+  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+});
 
 createConsoleDragDrop({
   getState: () => appState,
@@ -245,6 +250,7 @@ async function renderMonitor(slotName, slotState, state) {
     }
   } else if (slotState.type === 'video') {
     if (vidEl.srcObject) vidEl.srcObject = null;
+    vidEl.loop = state.stageMedia?.videoEndAction === 'loop';
     const url = mediaUrlFor(slotState.source);
     if (vidEl.dataset.boundUrl !== url) {
       vidEl.dataset.boundUrl = url;
@@ -290,6 +296,7 @@ async function renderAll(state) {
   contextBar.render(state);
   layoutDockUi.render(state.layout, state.popouts, hiddenPanelsCache);
   updateTransportBars(state);
+  videoEndBarUi.render(state);
   await Promise.all([renderMonitor('pvw', state.pvw, state), renderMonitor('pgm', state.pgm, state)]);
   monitorInteractUi.render(state);
   pptHelperUi.render(state);

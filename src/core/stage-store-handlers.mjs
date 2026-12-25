@@ -14,6 +14,7 @@ import { handleZoomCommand } from './zoom-command-handlers.mjs';
 import { handlePopoutCommand } from './layout-dock-logic.mjs';
 import { handleDocCommand } from './doc-command-handlers.mjs';
 import { handleLibraryCommand } from './library-command-handlers.mjs';
+import { handleCloudMediaCommand } from './cloud-media-handlers.mjs';
 import { handleTextCommand } from './text-command-handlers.mjs';
 import { handleWorkspaceCommand } from './workspace-command-handlers.mjs';
 import { loadItemIntoSlot } from './stage-slot-loader.mjs';
@@ -49,6 +50,13 @@ export async function handleExtendedCommand({
     case 'LIBRARY_RENAME':
     case 'SHOTBOX_RENAME':
       return handleMediaRenameCommand({ cmd, payload, state, onEffect });
+
+    case 'STAGE_MEDIA_SET':
+    case 'LIBRARY_REPLACE_FILE':
+    case 'LIBRARY_CLOUD_SYNC':
+    case 'LIBRARY_CLOUD_DOWNLOAD':
+    case 'LIBRARY_CLOUD_PUBLISH':
+      return handleCloudMediaCommand({ cmd, payload, state, onEffect });
 
     case 'PANEL_POPOUT':
       return handlePopoutCommand({ cmd, payload, state, onEffect });
@@ -93,6 +101,7 @@ export async function handleExtendedCommand({
     case 'DISPLAY_TOPOLOGY':
     case 'DISPLAY_VIRTUAL_ENABLE':
     case 'DISPLAY_VIRTUAL_DISABLE':
+    case 'DISPLAY_VIRTUAL_INSTALL':
     case 'DISPLAY_EXTEND':
     case 'DISPLAY_RETRACT':
     case 'DISPLAY_SET_TARGET':

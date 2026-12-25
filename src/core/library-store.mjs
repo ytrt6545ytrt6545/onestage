@@ -16,8 +16,41 @@ import { normalizeRundownList } from './rundown-logic.mjs';
 import { normalizeUiLayout } from './layout-dock-logic.mjs';
 import { normalizeStudyPrefs } from './study-prefs-logic.mjs';
 import { normalizeWorkspaceState, serializeWorkspaceForDisk } from './workspace-profile-logic.mjs';
+import { normalizeStageMedia } from './stage-media-logic.mjs';
 
 const FILE_TYPES = new Set(['ppt', 'pdf', 'word', 'video', 'image', 'audio']);
+
+function sanitizeHumanFileName(rawName, fallbackStem, fallbackExt = '') {
+  const base = path.basename(String(rawName || '').trim());
+  const rawExt = path.extname(base) || fallbackExt;
+  const ext = rawExt.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_');
+  const rawStem = path.basename(base, path.extname(base));
+  const cleanStem = rawStem
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
+    .replace(/[. ]+$/g, '')
+    .trim()
+    .slice(0, 100);
+  return {
+    stem: cleanStem || fallbackStem || 'asset',
+    ext
+  };
+}
+
+function resolveHumanDestPath(filesDir, desiredFileName, fallbackId, existingStoredFile = '') {
+  const { stem, ext } = sanitizeHumanFileName(desiredFileName, fallbackId, path.extname(String(desiredFileName || '')));
+  const existingResolved = existingStoredFile ? path.resolve(existingStoredFile) : '';
+  let candidate = path.join(filesDir, `${stem}${ext}`);
+  if (!fs.existsSync(candidate) || (existingResolved && path.resolve(candidate) === existingResolved)) {
+    return candidate;
+  }
+  for (let i = 2; i < 1000; i += 1) {
+    candidate = path.join(filesDir, `${stem} (${i})${ext}`);
+    if (!fs.existsSync(candidate) || (existingResolved && path.resolve(candidate) === existingResolved)) {
+      return candidate;
+    }
+  }
+  return path.join(filesDir, `${stem}-${fallbackId}${ext}`);
+}
 
 function readJsonSafe(filePath, fallback) {
   try {
@@ -45,6 +78,7 @@ export function createLibraryStore({ dataDir }) {
   const layoutFile = path.join(dataDir, 'ui-layout.json');
   const studyPrefsFile = path.join(dataDir, 'study-prefs.json');
   const workspaceFile = path.join(dataDir, 'workspace-profiles.json');
+  const stageMediaFile = path.join(dataDir, 'stage-media.json');
 
   fs.mkdirSync(filesDir, { recursive: true });
 
@@ -117,10 +151,50 @@ export function createLibraryStore({ dataDir }) {
     return norm;
   }
 
-  function addItem({ id, type, title, source, meta = {} }) {
+  function loadStageMedia() {
+    return normalizeStageMedia(readJsonSafe(stageMediaFile, null));
+  }
+
+  function saveStageMedia(media) {
+    const norm = normalizeStageMedia(media);
+    writeJsonAtomic(stageMediaFile, norm);
+    return norm;
+  }
+
+  function replaceItemFile(libraryId, newFilePath) {
+    const items = readLibraryList();
+    const target = items.find((it) => it.id === libraryId);
+    if (!target) return { ok: false, code: 'LIBRARY_NOT_FOUND', error: `找不到素材「${libraryId}」`, items };
+    if (!FILE_TYPES.has(target.type)) {
+      return { ok: false, code: 'LIBRARY_NOT_FILE', error: '此素材類型不支援檔案替換', items };
+    }
+    const absSrc = path.resolve(String(newFilePath || ''));
+    if (!fs.existsSync(absSrc) || !fs.statSync(absSrc).isFile()) {
+      return { ok: false, code: 'FILE_NOT_FOUND', error: `找不到新檔案：${absSrc}`, items };
+    }
+    const fileName = path.basename(absSrc);
+    const oldStored = target.storedFile || '';
+    const destPath = resolveHumanDestPath(filesDir, fileName, target.id, oldStored);
+    if (path.resolve(destPath) !== absSrc) {
+      fs.copyFileSync(absSrc, destPath);
+    }
+    if (oldStored && oldStored.startsWith(filesDir) && path.resolve(oldStored) !== path.resolve(destPath) && fs.existsSync(oldStored)) {
+      try { fs.unlinkSync(oldStored); } catch {}
+    }
+    target.source = destPath;
+    target.storedFile = destPath;
+    target.originalSource = absSrc;
+    target.fileName = fileName;
+    target.updatedAt = Date.now();
+    writeJsonAtomic(indexFile, items);
+    return { ok: true, item: target, items };
+  }
+
+  function addItem({ id, type, title, source, fileName: customFileName, meta = {} }) {
     const items = readLibraryList();
     const itemId = (typeof id === 'string' && id.trim()) || `lib-${type}-${crypto.randomBytes(4).toString('hex')}`;
     const existingIdx = items.findIndex((it) => it.id === itemId);
+    const existingItem = existingIdx >= 0 ? items[existingIdx] : null;
 
     let storedFile = '';
     let finalSource = String(source || '');
@@ -131,12 +205,16 @@ export function createLibraryStore({ dataDir }) {
       if (!fs.existsSync(absSrc) || !fs.statSync(absSrc).isFile()) {
         throw new Error(`找不到要匯入的素材檔案: ${absSrc}`);
       }
-      const ext = path.extname(absSrc);
-      fileName = path.basename(absSrc);
-      const safeName = `${itemId}${ext}`;
-      const destPath = path.join(filesDir, safeName);
+      fileName = (typeof customFileName === 'string' && customFileName.trim())
+        ? path.basename(customFileName.trim())
+        : path.basename(absSrc);
+      const oldStored = existingItem?.storedFile || '';
+      const destPath = resolveHumanDestPath(filesDir, fileName, itemId, oldStored);
       if (path.resolve(destPath) !== absSrc) {
         fs.copyFileSync(absSrc, destPath);
+      }
+      if (oldStored && oldStored.startsWith(filesDir) && path.resolve(oldStored) !== path.resolve(destPath) && fs.existsSync(oldStored)) {
+        try { fs.unlinkSync(oldStored); } catch {}
       }
       storedFile = destPath;
       finalSource = destPath;
@@ -198,9 +276,11 @@ export function createLibraryStore({ dataDir }) {
   }
 
   return {
+    filesDir,
     loadAll,
     addItem,
     renameItem,
+    replaceItemFile,
     removeItem,
     saveShotbox,
     loadRundown,
@@ -210,6 +290,8 @@ export function createLibraryStore({ dataDir }) {
     loadStudyPrefs,
     saveStudyPrefs,
     loadWorkspaceProfiles,
-    saveWorkspaceProfiles
+    saveWorkspaceProfiles,
+    loadStageMedia,
+    saveStageMedia
   };
 }

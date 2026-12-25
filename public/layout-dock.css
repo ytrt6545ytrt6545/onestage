@@ -158,6 +158,40 @@
   flex-shrink: 0;
 }
 
+.popout-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  background: #f4f4f0;
+  border: 1px solid #e4e4df;
+}
+
+body[data-theme='dark'] .popout-topbar {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+.popout-topbar-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #3f3f46;
+  white-space: nowrap;
+}
+
+body[data-theme='dark'] .popout-topbar-title {
+  color: #e2e8f0;
+}
+
+.popout-ctl-group .layout-popout-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .layout-popout-btn {
   display: inline-flex;
   align-items: center;
@@ -183,6 +217,18 @@
   background: #10b981;
   border-color: #059669;
   color: #fff;
+}
+
+.popout-scale-btn {
+  padding: 1px 4px;
+  font-size: 10px;
+}
+
+.popout-scale-lbl {
+  min-width: 34px;
+  padding: 1px 4px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .dock-slot.is-slot-solo,

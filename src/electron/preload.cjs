@@ -40,5 +40,11 @@ contextBridge.exposeInMainWorld('onestage', {
     const handler = (_event, ids) => callback(Array.isArray(ids) ? ids : []);
     ipcRenderer.on('onestage:popout-state', handler);
     return () => ipcRenderer.removeListener('onestage:popout-state', handler);
-  }
+  },
+  openWebLogin: (url) => ipcRenderer.invoke('onestage:open-web-login', url),
+  openLibraryFile: (libraryId) => ipcRenderer.invoke('onestage:open-library-file', libraryId),
+  openLibraryFolder: () => ipcRenderer.invoke('onestage:open-library-folder'),
+  getCloudAdminStatus: () => ipcRenderer.invoke('onestage:cloud-admin-status'),
+  saveCloudAdminToken: (payload) => ipcRenderer.invoke('onestage:cloud-admin-save-token', payload),
+  setCloudAdminSelected: (ids) => ipcRenderer.invoke('onestage:cloud-admin-set-selected', ids)
 });

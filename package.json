@@ -1,7 +1,7 @@
 {
   "name": "onestage",
   "productName": "OneStage",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "壹舞台 (OneStage) — 第一性原則單一合成畫布導播台：原生 PPT 60fps WGC 圖層吸納、零 PowerShell 原生 COM、1.5MB 環形黑盒子與 AI-Native 控制中樞",
   "type": "module",
   "main": "src/electron/main.mjs",

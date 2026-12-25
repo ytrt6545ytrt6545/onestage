@@ -12,6 +12,10 @@ export const DISPLAY_COMMAND_SPECS = Object.freeze({
     description: '啟用虛擬副螢幕（pnputil 原生呼叫）；已有實體副螢幕時視為成功不動作；無管理員權限或未安裝驅動時回傳 DISPLAY_NEED_ADMIN／DISPLAY_DRIVER_MISSING 友善提示，不崩潰',
     params: {}
   },
+  DISPLAY_VIRTUAL_INSTALL: {
+    description: '下載並安裝開源簽章版 Virtual-Display-Driver（MttVDD + nefcon，需彈出一次 UAC 管理員授權），完成後自動延伸出第二螢幕供 Zoom 分享；已安裝驅動時直接延伸，已有第二螢幕則略過',
+    params: {}
+  },
   DISPLAY_VIRTUAL_DISABLE: {
     description: '停用虛擬副螢幕恢復單螢幕；偵測到實體外接螢幕／投影機時一律拒絕（DISPLAY_PHYSICAL_PROTECTED），避免誤關現場投影',
     params: {}

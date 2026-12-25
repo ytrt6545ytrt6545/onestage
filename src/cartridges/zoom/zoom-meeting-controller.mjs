@@ -7,6 +7,7 @@
 import {
   buildZoomUiProjection,
   detectZoomSharing,
+  isZoomShadowWin,
   pickBestZoomFocusTarget,
   planVirtualMonitorEvictions,
   resolveAutoFlipTarget
@@ -29,7 +30,7 @@ export function createZoomMeetingController({
   focusConsole = null,
   onShareStop = null,
   onStateSnapshot = null,
-  pollIntervalMs = 800,
+  pollIntervalMs = 500,
   verifyDelayMs = 900,
   now = () => Date.now(),
   excludePid = process.pid
@@ -41,6 +42,8 @@ export function createZoomMeetingController({
   let activeApp = 'onestage';
   let altSHint = '';
   let prevSharing = null;
+  let seenZoomRunning = false;
+  let missingZoomTicks = 0;
   let lastFlipTarget = null;
   let lastFlipAt = 0;
   let totalEvictedCount = 0;
@@ -120,22 +123,48 @@ export function createZoomMeetingController({
     }
   }
 
-  function runProbe({ evict = false, forceNotify = false, checkFlip = false, forceSharing } = {}) {
+  function runProbe({ evict = false, forceNotify = false, checkFlip = false, forceSharing, fromPoll = false } = {}) {
     const nowMs = now();
     const res = probe({ excludePid }) || {};
     const wins = Array.isArray(res.windows) ? res.windows : [];
+    const realWins = wins.filter((w) => !isZoomShadowWin(w));
+    const zoomRunning = res.zoomRunning !== undefined
+      ? (Boolean(res.zoomRunning) && (wins.length === 0 || realWins.length > 0))
+      : realWins.length > 0;
     const onVirtual = Array.isArray(res.onVirtualMonitor)
       ? res.onVirtualMonitor
       : wins.filter((w) => w.inVirtualMonitor);
     const detectedSharing = detectZoomSharing(wins);
-    const sharing = forceSharing !== undefined ? Boolean(forceSharing) : detectedSharing;
+    let sharing = forceSharing !== undefined ? Boolean(forceSharing) : detectedSharing;
     if (!detectedSharing && altSHint) altSHint = '';
+
+    let autoClosed = false;
+    if (enabled) {
+      if (zoomRunning) {
+        seenZoomRunning = true;
+        missingZoomTicks = 0;
+      } else if (seenZoomRunning && fromPoll) {
+        missingZoomTicks += 1;
+        if (missingZoomTicks >= 2) {
+          enabled = false;
+          seenZoomRunning = false;
+          missingZoomTicks = 0;
+          activeApp = 'onestage';
+          altSHint = '';
+          prevSharing = null;
+          sharing = false;
+          autoClosed = true;
+          stopPolling();
+          focusActions.cancelVerifyTimer();
+        }
+      }
+    }
 
     let lastEvictedCount = 0;
     let skippedCooldown = 0;
     const evictedDetails = [];
 
-    if (evict && onVirtual.length > 0) {
+    if (!autoClosed && evict && onVirtual.length > 0) {
       const plan = planVirtualMonitorEvictions(wins, {
         primaryMonitor: res.primaryMonitor,
         virtualMonitors: res.virtualMonitors || [],
@@ -157,21 +186,21 @@ export function createZoomMeetingController({
       }
     }
 
-    if (checkFlip && prevSharing !== null) {
+    if (!autoClosed && checkFlip && prevSharing !== null) {
       const flipTarget = resolveAutoFlipTarget({ prevSharing, nextSharing: sharing, enabled, autoFlip });
       if (flipTarget) performFlip(flipTarget, wins, nowMs);
     }
-    prevSharing = sharing;
+    if (!autoClosed) prevSharing = sharing;
 
     const snap = buildSnapshot({
-      zoomRunning: Boolean(res.zoomRunning ?? wins.length > 0),
+      zoomRunning,
       sharing,
-      detectedCount: wins.length,
+      detectedCount: realWins.length,
       onVirtualCount: Math.max(0, onVirtual.length - lastEvictedCount),
       lastEvictedCount,
       skippedCooldown
     });
-    notifyIfNeeded(snap, forceNotify);
+    notifyIfNeeded(snap, forceNotify || autoClosed);
     return { ...snap, evictedDetails, wins };
   }
 
@@ -179,8 +208,8 @@ export function createZoomMeetingController({
     stopPolling();
     timer = setInterval(() => {
       if (!enabled) return;
-      try { runProbe({ evict: quarantineEnabled, checkFlip: false }); } catch {}
-    }, Math.max(250, Number(pollIntervalMs) || 800));
+      try { runProbe({ evict: quarantineEnabled, checkFlip: false, fromPoll: true }); } catch {}
+    }, Math.max(250, Number(pollIntervalMs) || 500));
     if (typeof timer.unref === 'function') timer.unref();
   }
 
@@ -224,11 +253,15 @@ export function createZoomMeetingController({
         if (typeof eff.autoPauseOnStopShare === 'boolean') autoPauseOnStopShare = eff.autoPauseOnStopShare;
         prevSharing = null;
         if (enabled) {
+          seenZoomRunning = false;
+          missingZoomTicks = 0;
           cooldownMap.clear();
           const { wins: _w, ...snap } = runProbe({ evict: quarantineEnabled, checkFlip: false });
           startPolling();
           return { ok: true, ...snap };
         }
+        seenZoomRunning = false;
+        missingZoomTicks = 0;
         stopPolling();
         focusActions.cancelVerifyTimer();
         altSHint = '';
@@ -256,6 +289,8 @@ export function createZoomMeetingController({
 
   function stop() {
     enabled = false;
+    seenZoomRunning = false;
+    missingZoomTicks = 0;
     stopPolling();
     focusActions.cancelVerifyTimer();
     cooldownMap.clear();

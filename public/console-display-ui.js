@@ -16,16 +16,20 @@ function initDisplayUi() {
   const hintBox = document.getElementById('display-hint');
   let topo = null;
   let busy = false;
+  let busyMode = '';
+  let localError = '';
 
   function render(t) {
     if (!t || !t.mode) return;
     topo = t;
+    const isInstalling = busy && busyMode === 'install';
+    const errMsg = localError || t.lastError?.error || '';
     pill.textContent = `🖥️ ${t.pillText}`;
     pill.dataset.tone = t.pillTone;
     pill.dataset.mode = t.mode;
-    pill.title = t.lastError ? `${t.tooltip}\n⚠ ${t.lastError.error}` : t.tooltip;
+    pill.title = errMsg ? `${t.tooltip}\n⚠ ${errMsg}` : t.tooltip;
     btnVirtual.hidden = !t.buttonVisible;
-    btnVirtual.textContent = busy ? '⏳ 處理中…' : t.buttonLabel;
+    btnVirtual.textContent = isInstalling ? '⏳ 下載安裝中…' : (busy ? '⏳ 處理中…' : t.buttonLabel);
     btnVirtual.disabled = busy || t.buttonDisabled;
     btnVirtual.classList.toggle('btn-active-green', Boolean(t.buttonActive));
     btnVirtual.title = t.tooltip;
@@ -41,28 +45,55 @@ function initDisplayUi() {
       btnRetract.textContent = busy ? '⏳ 處理中…' : '↩️ 收回延伸（Ctrl+Alt+F12）';
     }
     if (hintBox) {
-      hintBox.hidden = !t.hint;
-      hintBox.textContent = t.hint || '';
+      if (isInstalling) {
+        hintBox.hidden = false;
+        hintBox.dataset.tone = 'info';
+        hintBox.textContent = '⏳ 正在下載並安裝開源虛擬螢幕驅動，請在彈出的管理員視窗按「是」…';
+      } else if (errMsg) {
+        hintBox.hidden = false;
+        hintBox.dataset.tone = 'error';
+        hintBox.textContent = `⚠️ ${errMsg}`;
+      } else if (t.hint) {
+        hintBox.hidden = false;
+        hintBox.dataset.tone = 'hint';
+        hintBox.textContent = t.hint;
+      } else {
+        hintBox.hidden = true;
+        hintBox.dataset.tone = '';
+        hintBox.textContent = '';
+      }
     }
     const trigger = document.getElementById('btn-topbar-display-menu');
-    if (trigger) trigger.dataset.hint = t.hint ? '1' : '0';
+    if (trigger) trigger.dataset.hint = (isInstalling || errMsg || t.hint) ? '1' : '0';
   }
 
-  async function run(cmd) {
+  async function run(cmd, mode = 'default') {
     if (busy) return;
     busy = true;
+    busyMode = mode;
+    localError = '';
     render(topo);
     try {
       const res = await window.onestage.dispatch(cmd);
-      if (res?.ok === false) pill.title = `⚠ ${res.error || res.code}`;
+      if (res?.ok === false) {
+        localError = res.error || res.code || '顯示操作失敗';
+        pill.title = `⚠ ${localError}`;
+      } else {
+        localError = '';
+      }
+    } catch (err) {
+      localError = err?.message || '顯示操作發生錯誤';
     } finally {
       busy = false;
+      busyMode = '';
       render(topo);
     }
   }
 
   btnVirtual.addEventListener('click', () => {
-    run({ cmd: topo?.isVirtualActive ? 'DISPLAY_VIRTUAL_DISABLE' : 'DISPLAY_VIRTUAL_ENABLE' });
+    if (topo?.isVirtualActive) run({ cmd: 'DISPLAY_VIRTUAL_DISABLE' });
+    else if (topo?.needsSetup) run({ cmd: 'DISPLAY_VIRTUAL_INSTALL' }, 'install');
+    else run({ cmd: 'DISPLAY_VIRTUAL_ENABLE' });
   });
   btnExtend?.addEventListener('click', () => run({ cmd: 'DISPLAY_EXTEND' }));
   btnRetract?.addEventListener('click', () => run({ cmd: 'DISPLAY_RETRACT' }));

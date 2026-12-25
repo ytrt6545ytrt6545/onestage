@@ -15,31 +15,61 @@
       padding: 3px 4px;
     }
     .pill-bar {
-      width: 100%; height: 24px; display: flex; align-items: center; gap: 2px;
-      padding: 0 5px; border-radius: 999px;
-      background: rgba(15, 23, 42, 0.9);
+      width: 100%; height: 28px; display: flex; align-items: center; gap: 4px;
+      padding: 0 7px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.24);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
       color: #f8fafc;
     }
     .pill-bar[data-tone="sharing"] { border-color: rgba(239, 68, 68, 0.9); }
     .pill-bar[data-tone="meeting"] { border-color: rgba(34, 197, 94, 0.75); }
+    .pill-sep { width: 1px; height: 14px; background: rgba(255, 255, 255, 0.2); flex-shrink: 0; }
     .pill-btn {
       border: none; background: transparent; color: #f8fafc; cursor: pointer;
-      font-size: 11px; font-weight: 600; line-height: 1; padding: 2px 5px;
+      font-size: 11px; font-weight: 600; line-height: 1; padding: 4px 6px;
       border-radius: 999px; white-space: nowrap; transition: background 0.12s;
+      flex-shrink: 0;
     }
+    .pill-dot {
+      font-size: 11px; line-height: 1; padding: 0 2px; flex-shrink: 0;
+    }
+    .pill-switch {
+      display: inline-flex; align-items: center; gap: 1px;
+      padding: 2px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+    .pill-seg {
+      border: none; background: transparent; color: rgba(248, 250, 252, 0.78);
+      cursor: pointer; font-size: 11px; font-weight: 700; line-height: 1;
+      padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+      transition: background 0.12s, color 0.12s;
+    }
+    .pill-seg:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+    .pill-seg.is-active { background: #f8fafc; color: #0f172a; }
     .pill-btn:hover { background: rgba(255, 255, 255, 0.16); }
-    .pill-main { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; }
-    .pill-stop { color: #fca5a5; }
-    .pill-stop:hover { background: rgba(220, 38, 38, 0.38); }
+    .pill-stop { color: #fecaca; }
+    .pill-stop.is-sharing { background: rgba(220, 38, 38, 0.85); color: #fff; }
+    .pill-stop:hover { background: rgba(220, 38, 38, 0.5); }
+    .pill-close { color: #cbd5e1; }
+    .pill-close:hover { background: rgba(148, 163, 184, 0.3); color: #fff; }
   </style>
 </head>
 <body>
   <div id="pill-bar" class="pill-bar" data-tone="idle">
-    <button id="pill-toggle" class="pill-btn pill-main" type="button" title="點擊在 100% Zoom ⇄ 100% 壹舞台間秒切（Ctrl+Alt+Space）">🎥 待命 · ⇄</button>
+    <span id="pill-dot" class="pill-dot" title="Zoom 狀態">🎥</span>
+    <div id="pill-toggle" class="pill-switch" title="直接點選要切換到 OneStage 或 Zoom（快捷鍵 Ctrl+Alt+Space）">
+      <button id="pill-go-onestage" class="pill-seg is-active" type="button">OneStage</button>
+      <button id="pill-go-zoom" class="pill-seg" type="button">Zoom</button>
+    </div>
     <button id="pill-peek" class="pill-btn" type="button" title="按住偷瞄 Zoom，放開秒回壹舞台">👁️</button>
-    <button id="pill-stop" class="pill-btn pill-stop" type="button" title="優雅停止分享切回人臉（Ctrl+Alt+S）" hidden>👤</button>
+    <span class="pill-sep" aria-hidden="true"></span>
+    <button id="pill-share" class="pill-btn" type="button" title="觸發 Zoom 分享螢幕（選螢幕 2）">📺 分享</button>
+    <button id="pill-stop" class="pill-btn pill-stop" type="button" title="優雅停止分享切回人臉（Ctrl+Alt+S）">👤 停分享</button>
+    <button id="pill-evict" class="pill-btn" type="button" title="立即將誤入虛擬螢幕的 Zoom 視窗搬回主螢幕">🧹 清螢幕</button>
+    <span class="pill-sep" aria-hidden="true"></span>
+    <button id="pill-close-mode" class="pill-btn pill-close" type="button" title="關閉 Zoom 模式並收起懸浮列">✕ 關模式</button>
   </div>
   <script type="module" src="./zoom-pill.js"></script>
 </body>

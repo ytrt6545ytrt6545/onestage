@@ -65,6 +65,7 @@ export function createVirtualDisplayManager({
   enumAdapters = () => [],
   runPnp = runPnpUtil,
   runSwitch = runDisplaySwitch,
+  installDriver = null,
   resolution = DEFAULT_VIRTUAL_RESOLUTION,
   settleMs = 4000
 } = {}) {
@@ -153,8 +154,8 @@ export function createVirtualDisplayManager({
 
   const getStatus = () => enqueue(async () => ({ ok: true, ...finalize(await probe()) }));
 
-  async function waitUntil(predicate) {
-    const deadline = Date.now() + settleMs;
+  async function waitUntil(predicate, overrideMs = settleMs) {
+    const deadline = Date.now() + overrideMs;
     let topo = finalize(await probe());
     while (!predicate(topo) && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 400));
@@ -192,6 +193,28 @@ export function createVirtualDisplayManager({
     });
   }
 
+  async function extendFromTopo(topo, { installed = false, prefix = '', noScreenMsg } = {}) {
+    const out = await runSwitch(['/extend']);
+    if (out.code !== 0) {
+      return {
+        ok: false,
+        code: 'DISPLAY_EXTEND_FAILED',
+        ...(installed ? { installed: true } : {}),
+        error: `${prefix}切換為「延伸」模式失敗（${String(out.stderr || out.code).trim()}）`,
+        ...topo
+      };
+    }
+    const after = await waitUntil((t) => t.hasAnySecondary);
+    if (after.hasAnySecondary) return { ok: true, ...(installed ? { installed: true } : {}), ...after };
+    return {
+      ok: false,
+      code: 'DISPLAY_EXTEND_NO_SCREEN',
+      ...(installed ? { installed: true } : {}),
+      error: noScreenMsg || '已切換為延伸模式，但仍只偵測到一個螢幕，請到 Windows 螢幕設定確認虛擬螢幕是否已啟用',
+      ...after
+    };
+  }
+
   /** 把虛擬螢幕延伸到桌面（DisplaySwitch /extend，不需系統管理員）；已有第二螢幕則不動作 */
   function extend() {
     return enqueue(async () => {
@@ -201,13 +224,7 @@ export function createVirtualDisplayManager({
       if (!raw.driverInstalled) {
         return { ok: false, code: 'DISPLAY_DRIVER_MISSING', error: '尚未安裝虛擬螢幕驅動（Virtual Display Driver），無法延伸出第二螢幕', ...topo };
       }
-      const out = await runSwitch(['/extend']);
-      if (out.code !== 0) {
-        return { ok: false, code: 'DISPLAY_EXTEND_FAILED', error: `切換為「延伸」模式失敗（${String(out.stderr || out.code).trim()}）`, ...topo };
-      }
-      const after = await waitUntil((t) => t.hasAnySecondary);
-      if (after.hasAnySecondary) return { ok: true, ...after };
-      return { ok: false, code: 'DISPLAY_EXTEND_NO_SCREEN', error: '已切換為延伸模式，但仍只偵測到一個螢幕，請到 Windows 螢幕設定確認虛擬螢幕是否已啟用', ...after };
+      return extendFromTopo(topo);
     });
   }
 
@@ -229,8 +246,39 @@ export function createVirtualDisplayManager({
     });
   }
 
+  /** 下載並安裝開源虛擬螢幕驅動（MttVDD + nefcon），完成後自動延伸出第二螢幕 */
+  function install() {
+    return enqueue(async () => {
+      const raw = await probe();
+      const topo = finalize(raw);
+      if (topo.hasAnySecondary) return { ok: true, noop: true, ...topo };
+      if (raw.driverInstalled) {
+        return extendFromTopo(topo, { noScreenMsg: '虛擬螢幕驅動已安裝，但仍只偵測到一個螢幕，請按 Win+P 選「延伸」確認' });
+      }
+      if (!installDriver) {
+        return { ok: false, code: 'DISPLAY_INSTALL_UNAVAILABLE', error: '目前環境不支援自動安裝虛擬螢幕驅動', ...topo };
+      }
+      const inst = await installDriver();
+      if (!inst?.ok) {
+        return { ok: false, code: inst?.code || 'DISPLAY_INSTALL_FAILED', error: inst?.error || '虛擬螢幕驅動安裝失敗', ...topo };
+      }
+      const installWaitMs = settleMs >= 1000 ? Math.max(settleMs, 8000) : settleMs;
+      const afterInstall = await waitUntil((t) => t.driverInstalled || t.hasAnySecondary, installWaitMs);
+      if (!afterInstall.driverInstalled && !afterInstall.hasAnySecondary) {
+        return { ok: false, code: 'DISPLAY_INSTALL_NOT_DETECTED', error: '安裝已完成但系統尚未偵測到虛擬螢幕驅動，請重新開機後再試一次', ...afterInstall };
+      }
+      if (afterInstall.hasAnySecondary) return { ok: true, installed: true, ...afterInstall };
+      return extendFromTopo(afterInstall, {
+        installed: true,
+        prefix: '虛擬螢幕驅動已安裝完成！但',
+        noScreenMsg: '虛擬螢幕驅動已安裝完成！但 Windows 尚未延伸出第二螢幕，請按「🖥️ 延伸螢幕」或按 Win+P 選「延伸」'
+      });
+    });
+  }
+
   return {
     getStatus,
+    install,
     extend,
     retract,
     enable: () => toggle('enable'),
@@ -250,6 +298,7 @@ export function createVirtualDisplayManager({
     async run(eff) {
       switch (eff.op) {
         case 'status': return getStatus();
+        case 'install': return install();
         case 'enable': return toggle('enable');
         case 'disable': return toggle('disable');
         case 'extend': return extend();

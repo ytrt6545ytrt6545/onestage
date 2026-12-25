@@ -13,6 +13,7 @@ import { emptyUpdaterState } from './updater-logic.mjs';
 import { createEmptyZoomState } from './zoom-quarantine-logic.mjs';
 import { createEmptyStageAudioState } from './stage-audio-logic.mjs';
 import { normalizeWorkspaceState } from './workspace-profile-logic.mjs';
+import { normalizeStageMedia } from './stage-media-logic.mjs';
 
 export function createEmptySlotState() {
   return {
@@ -50,7 +51,8 @@ export function createInitialState({
   initialRundown = [],
   initialLayout = null,
   initialStudyPrefs = null,
-  initialWorkspace = null
+  initialWorkspace = null,
+  initialStageMedia = null
 } = {}) {
   return {
     stateRev: 1,
@@ -62,6 +64,8 @@ export function createInitialState({
     workspace: normalizeWorkspaceState(initialWorkspace),
     rundown: normalizeRundownList(initialRundown),
     library: Array.isArray(initialLibrary) ? structuredClone(initialLibrary) : [],
+    cloudLibrary: [],
+    stageMedia: normalizeStageMedia(initialStageMedia),
     shotbox: initialShotbox ? normalizeShotboxConfig(initialShotbox) : createDefaultShotboxConfig(),
     dskFavorites: normalizeFavorites(initialDskFavorites),
     studyPrefs: normalizeStudyPrefs(initialStudyPrefs),

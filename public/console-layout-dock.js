@@ -4,6 +4,7 @@
  */
 
 import { LAYOUT_SLOT_KEYS, normalizeUiLayout } from '/core/layout-dock-logic.mjs';
+import { stepUiScale, resetUiScale, getUiScale } from './console-ui-scale.js';
 
 export function createConsoleLayoutDock({ sendCmd, setStatusBanner }) {
   const workspace = document.querySelector('.workspace-grid');
@@ -31,37 +32,62 @@ export function createConsoleLayoutDock({ sendCmd, setStatusBanner }) {
     }
     workspace.innerHTML = '';
     workspace.classList.add('is-popout-workspace');
-    workspace.append(targetPanel, hiddenBin);
 
-    const headTarget =
-      popoutPanelId === 'monitors'
-        ? targetPanel.querySelector('.cut-column')
-        : popoutPanelId === 'dock'
-          ? targetPanel.querySelector('.dock-tabs-bar')
-          : targetPanel.querySelector('.panel-head');
+    const popoutTitles = {
+      rundown: '📋 課程流程',
+      shotbox: '⭐ 常用 6 格',
+      monitors: '🎬 雙監視器',
+      dock: '🗂️ 素材與功能塢'
+    };
+    const topbar = document.createElement('div');
+    topbar.className = 'popout-topbar';
 
-    let pinBtn = null;
-    if (headTarget) {
-      const bar = document.createElement('span');
-      bar.className = 'popout-ctl-group';
+    const titleEl = document.createElement('span');
+    titleEl.className = 'popout-topbar-title';
+    titleEl.textContent = popoutTitles[popoutPanelId] || popoutPanelId;
 
-      pinBtn = document.createElement('button');
-      pinBtn.type = 'button';
-      pinBtn.className = 'layout-popout-btn';
-      pinBtn.textContent = '📌';
-      pinBtn.title = '切換視窗最上層置頂（人類與 AI 同源）';
-      pinBtn.onclick = () => sendCmd({ cmd: 'PANEL_POPOUT', action: 'pin', panelId: popoutPanelId });
+    const bar = document.createElement('span');
+    bar.className = 'popout-ctl-group';
 
-      const dockBtn = document.createElement('button');
-      dockBtn.type = 'button';
-      dockBtn.className = 'layout-popout-btn';
-      dockBtn.textContent = '↙';
-      dockBtn.title = '收合回主控台';
-      dockBtn.onclick = () => sendCmd({ cmd: 'PANEL_POPOUT', action: 'close', panelId: popoutPanelId });
+    const scaleDownBtn = document.createElement('button');
+    scaleDownBtn.type = 'button';
+    scaleDownBtn.className = 'layout-popout-btn popout-scale-btn';
+    scaleDownBtn.textContent = '字-';
+    scaleDownBtn.title = '縮小此分離視窗文字（65% ~ 200%，與主控台獨立）';
+    scaleDownBtn.onclick = () => stepUiScale(-0.1);
 
-      bar.append(pinBtn, dockBtn);
-      headTarget.prepend(bar);
-    }
+    const scaleResetBtn = document.createElement('button');
+    scaleResetBtn.id = 'popout-ui-scale-reset';
+    scaleResetBtn.type = 'button';
+    scaleResetBtn.className = 'layout-popout-btn ui-scale-lbl popout-scale-lbl';
+    scaleResetBtn.textContent = `${Math.round(getUiScale() * 100)}%`;
+    scaleResetBtn.title = '點擊重設此分離視窗文字大小為 100%';
+    scaleResetBtn.onclick = () => resetUiScale();
+
+    const scaleUpBtn = document.createElement('button');
+    scaleUpBtn.type = 'button';
+    scaleUpBtn.className = 'layout-popout-btn popout-scale-btn';
+    scaleUpBtn.textContent = '字+';
+    scaleUpBtn.title = '放大此分離視窗文字（65% ~ 200%，與主控台獨立）';
+    scaleUpBtn.onclick = () => stepUiScale(0.1);
+
+    const pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.className = 'layout-popout-btn';
+    pinBtn.textContent = '📌';
+    pinBtn.title = '切換視窗最上層置頂（人類與 AI 同源）';
+    pinBtn.onclick = () => sendCmd({ cmd: 'PANEL_POPOUT', action: 'pin', panelId: popoutPanelId });
+
+    const dockBtn = document.createElement('button');
+    dockBtn.type = 'button';
+    dockBtn.className = 'layout-popout-btn';
+    dockBtn.textContent = '↙';
+    dockBtn.title = '收合回主控台';
+    dockBtn.onclick = () => sendCmd({ cmd: 'PANEL_POPOUT', action: 'close', panelId: popoutPanelId });
+
+    bar.append(scaleDownBtn, scaleResetBtn, scaleUpBtn, pinBtn, dockBtn);
+    topbar.append(titleEl, bar);
+    workspace.append(topbar, targetPanel, hiddenBin);
 
     return {
       render(_layoutState, popoutsState) {

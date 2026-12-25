@@ -2,9 +2,11 @@ import { COMMAND_SPECS } from '/core/command-schema.mjs';
 
 const SCALE_KEY = 'onestage.consoleUiScaleV4';
 const MIN_SCALE = 0.65;
-const MAX_SCALE = 1.3;
-const STEP_SCALE = 0.05;
-const IS_POPOUT = Boolean(new URLSearchParams(window.location.search).get('panel'));
+const MAX_SCALE = 2.0;
+const STEP_SCALE = 0.1;
+const POPOUT_PANEL_ID = new URLSearchParams(window.location.search).get('panel') || '';
+const IS_POPOUT = Boolean(POPOUT_PANEL_ID);
+const STORAGE_KEY = POPOUT_PANEL_ID ? `${SCALE_KEY}.popout.${POPOUT_PANEL_ID}` : SCALE_KEY;
 
 function getBaseZoom() {
   const w = window.innerWidth || 1280;
@@ -33,7 +35,7 @@ function clampScale(val) {
 
 function loadSavedScale() {
   try {
-    return clampScale(localStorage.getItem(SCALE_KEY) || 1);
+    return clampScale(localStorage.getItem(STORAGE_KEY) || 1);
   } catch {
     return 1;
   }
@@ -43,10 +45,11 @@ function applyUiScale(scale) {
   syncCompactWinClass();
   const next = clampScale(scale);
   document.documentElement.style.zoom = String(Math.round(next * getBaseZoom() * 1000) / 1000);
-  const lbl = document.getElementById('lbl-ui-scale') || document.getElementById('btn-ui-scale-reset');
-  if (lbl) lbl.textContent = `${Math.round(next * 100)}%`;
+  const pct = `${Math.round(next * 100)}%`;
+  const targets = document.querySelectorAll('#lbl-ui-scale, #btn-ui-scale-reset, #popout-ui-scale-reset, .ui-scale-lbl');
+  for (const el of targets) el.textContent = pct;
   try {
-    localStorage.setItem(SCALE_KEY, String(next));
+    localStorage.setItem(STORAGE_KEY, String(next));
   } catch {
     // 忽略隱私模式或儲存配額限制
   }
@@ -55,16 +58,30 @@ function applyUiScale(scale) {
 
 let currentScale = applyUiScale(loadSavedScale());
 
+export function getUiScale() {
+  return currentScale;
+}
+
+export function stepUiScale(delta) {
+  currentScale = applyUiScale(currentScale + Number(delta || 0));
+  return currentScale;
+}
+
+export function resetUiScale() {
+  currentScale = applyUiScale(1);
+  return currentScale;
+}
+
 document.getElementById('btn-ui-scale-down')?.addEventListener('click', () => {
-  currentScale = applyUiScale(currentScale - STEP_SCALE);
+  stepUiScale(-STEP_SCALE);
 });
 
 document.getElementById('btn-ui-scale-up')?.addEventListener('click', () => {
-  currentScale = applyUiScale(currentScale + STEP_SCALE);
+  stepUiScale(STEP_SCALE);
 });
 
 document.getElementById('btn-ui-scale-reset')?.addEventListener('click', () => {
-  currentScale = applyUiScale(1);
+  resetUiScale();
 });
 
 window.addEventListener('resize', () => applyUiScale(currentScale));

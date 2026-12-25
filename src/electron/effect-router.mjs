@@ -3,11 +3,15 @@
  * StageStore 的 onEffect 一律交由本模組分派至 PPT / 網頁 / 文件 / 素材庫 / 黑盒子 / 視窗等驅動。
  */
 
+import { createCloudLibrary } from '../cartridges/library/cloud-library.mjs';
+import { createCloudPublisher } from '../cartridges/library/cloud-publisher.mjs';
+
 export function createEffectRouter({
   pptDriver,
   webDeckDriver,
   wordDriver,
   libraryStore,
+  dataDir,
   dskFavStore,
   dskAssets,
   displayManager,
@@ -19,6 +23,8 @@ export function createEffectRouter({
   getVoiceStore,
   getWindowCoordinator
 }) {
+  const cloudLibrary = dataDir && libraryStore ? createCloudLibrary({ dataDir, libraryStore }) : null;
+  const cloudPublisher = dataDir && libraryStore ? createCloudPublisher({ dataDir, libraryStore, cloudLibrary }) : null;
   return async function onEffect(eff) {
     const webMediaBridge = getWebMediaBridge();
     const voiceStore = getVoiceStore();
@@ -67,6 +73,16 @@ export function createEffectRouter({
         return libraryStore.renameItem(eff.libraryId, eff.title);
       case 'LIBRARY_PERSIST_REMOVE':
         return libraryStore.removeItem(eff.libraryId);
+      case 'LIBRARY_PERSIST_REPLACE':
+        return libraryStore.replaceItemFile(eff.libraryId, eff.source);
+      case 'STAGE_MEDIA_PERSIST':
+        return libraryStore.saveStageMedia(eff.stageMedia);
+      case 'CLOUD_LIBRARY_SYNC':
+        return cloudLibrary ? cloudLibrary.syncCatalog() : { ok: false, code: 'CLOUD_UNAVAILABLE', error: '雲端素材庫未啟用', items: [] };
+      case 'CLOUD_LIBRARY_DOWNLOAD':
+        return cloudLibrary ? cloudLibrary.downloadCloudItem(eff.cloudId, { force: eff.force }) : { ok: false, code: 'CLOUD_UNAVAILABLE', error: '雲端素材庫未啟用' };
+      case 'CLOUD_LIBRARY_PUBLISH':
+        return cloudPublisher ? cloudPublisher.publishSelected({ libraryIds: eff.libraryIds }) : { ok: false, code: 'CLOUD_UNAVAILABLE', error: '雲端推送未啟用' };
       case 'SHOTBOX_PERSIST':
         libraryStore.saveShotbox(eff.shotbox);
         return null;
@@ -86,7 +102,7 @@ export function createEffectRouter({
         return dskAssets.run(eff);
       case 'DISPLAY_OP': {
         const out = await displayManager.run(eff);
-        if (out?.ok && (eff.op === 'setTarget' || eff.op === 'enable' || eff.op === 'disable' || eff.op === 'extend' || eff.op === 'retract')) windowCoordinator?.refreshStagePlacement?.();
+        if (out?.ok && (eff.op === 'setTarget' || eff.op === 'enable' || eff.op === 'disable' || eff.op === 'install' || eff.op === 'extend' || eff.op === 'retract')) windowCoordinator?.refreshStagePlacement?.();
         return out;
       }
       case 'ZOOM_OP':

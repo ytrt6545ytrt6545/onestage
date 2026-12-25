@@ -5,10 +5,15 @@
 
 function initZoomPill() {
   const bar = document.getElementById('pill-bar');
-  const btnToggle = document.getElementById('pill-toggle');
+  const dotEl = document.getElementById('pill-dot');
+  const btnGoOneStage = document.getElementById('pill-go-onestage');
+  const btnGoZoom = document.getElementById('pill-go-zoom');
   const btnPeek = document.getElementById('pill-peek');
+  const btnShare = document.getElementById('pill-share');
   const btnStop = document.getElementById('pill-stop');
-  if (!bar || !btnToggle || !window.onestage) return;
+  const btnEvict = document.getElementById('pill-evict');
+  const btnCloseMode = document.getElementById('pill-close-mode');
+  if (!bar || !btnGoOneStage || !btnGoZoom || !window.onestage) return;
 
   let peeking = false;
 
@@ -16,17 +21,32 @@ function initZoomPill() {
     if (!z) return;
     const tone = z.pillTone || 'idle';
     bar.dataset.tone = tone;
-    const label = tone === 'sharing'
-      ? '🔴 分享中 · ⇄'
-      : tone === 'meeting'
-        ? '⚪ 人臉中 · ⇄'
-        : '🎥 待命 · ⇄';
-    btnToggle.textContent = label;
-    if (btnStop) btnStop.hidden = !z.sharing;
+    if (dotEl) {
+      if (tone === 'sharing') {
+        dotEl.textContent = '🔴';
+        dotEl.title = 'Zoom 分享螢幕中';
+      } else if (tone === 'meeting') {
+        dotEl.textContent = '⚪';
+        dotEl.title = 'Zoom 人臉畫面中';
+      } else {
+        dotEl.textContent = '🎥';
+        dotEl.title = 'Zoom 待命中';
+      }
+    }
+    const isZoomActive = z.activeApp === 'zoom';
+    btnGoZoom.classList.toggle('is-active', isZoomActive);
+    btnGoOneStage.classList.toggle('is-active', !isZoomActive);
+    if (btnStop) {
+      btnStop.classList.toggle('is-sharing', Boolean(z.sharing));
+    }
   }
 
-  btnToggle.addEventListener('click', () => {
-    window.onestage.dispatch({ cmd: 'ZOOM_SWITCH_FOCUS', target: 'toggle' });
+  btnGoOneStage.addEventListener('click', () => {
+    window.onestage.dispatch({ cmd: 'ZOOM_SWITCH_FOCUS', target: 'onestage' });
+  });
+
+  btnGoZoom.addEventListener('click', () => {
+    window.onestage.dispatch({ cmd: 'ZOOM_SWITCH_FOCUS', target: 'zoom' });
   });
 
   if (btnPeek) {
@@ -44,8 +64,20 @@ function initZoomPill() {
     btnPeek.addEventListener('mouseleave', endPeek);
   }
 
+  btnShare?.addEventListener('click', () => {
+    window.onestage.dispatch({ cmd: 'ZOOM_SHARE_TRIGGER' });
+  });
+
   btnStop?.addEventListener('click', () => {
     window.onestage.dispatch({ cmd: 'ZOOM_SHARE_STOP' });
+  });
+
+  btnEvict?.addEventListener('click', () => {
+    window.onestage.dispatch({ cmd: 'ZOOM_EVICT_VIRTUAL' });
+  });
+
+  btnCloseMode?.addEventListener('click', () => {
+    window.onestage.dispatch({ cmd: 'ZOOM_MODE_SET', enabled: false });
   });
 
   window.onestage.getBootContext().then((ctx) => render(ctx?.state?.zoom)).catch(() => {});

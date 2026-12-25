@@ -22,6 +22,7 @@ const OP_BY_CMD = {
   DISPLAY_TOPOLOGY: 'status',
   DISPLAY_VIRTUAL_ENABLE: 'enable',
   DISPLAY_VIRTUAL_DISABLE: 'disable',
+  DISPLAY_VIRTUAL_INSTALL: 'install',
   DISPLAY_EXTEND: 'extend',
   DISPLAY_RETRACT: 'retract',
   DISPLAY_SET_TARGET: 'setTarget'

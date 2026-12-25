@@ -37,10 +37,10 @@ export function createZoomPillManager({ BrowserWindow, screen, preloadPath, icon
     try {
       const primary = screen.getPrimaryDisplay();
       const w = primary?.workArea || primary?.bounds || { x: 0, y: 0, width: 1920, height: 1032 };
-      const b = computeTopPillBounds({ left: w.x, top: w.y, width: w.width, height: w.height }, 216, 32);
+      const b = computeTopPillBounds({ left: w.x, top: w.y, width: w.width, height: w.height }, 560, 36);
       return { ...b, y: Math.round(w.y + 2) };
     } catch {
-      return { x: 852, y: 2, width: 216, height: 32 };
+      return { x: 680, y: 2, width: 560, height: 36 };
     }
   }
 

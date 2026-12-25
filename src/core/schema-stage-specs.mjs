@@ -84,7 +84,7 @@ export const STAGE_COMMAND_SPECS = Object.freeze({
     description: '控制影片或內嵌網頁之播放、暫停、時間軸跳轉、相對加減秒與倍速',
     params: {
       slot: { type: 'string', required: true, enum: SLOTS, desc: '目標槽位' },
-      action: { type: 'string', required: true, enum: ['play', 'pause', 'toggle', 'seek', 'seekRelative', 'setRate'], desc: '控制動作' },
+      action: { type: 'string', required: true, enum: ['play', 'pause', 'toggle', 'seek', 'seekRelative', 'setRate', 'ended_to_idle'], desc: '控制動作' },
       time: { type: 'number', required: false, desc: 'seek 目標秒數或 seekRelative 相對秒數' },
       rate: { type: 'number', required: false, desc: 'setRate 目標倍速 (0.5 ~ 2.0)' }
     }

@@ -9,10 +9,12 @@ import { mountDskElements, updateDskElements } from './shared-dsk.js';
 import { renderTextDeck } from './text-deck-renderer.js';
 import { renderDocToCanvas, clearDocCanvas } from './doc-renderer.js';
 import { createStageAudioMixer } from './stage-audio-mixer.js';
+import { resolveVideoEndedDispatch } from '/core/stage-media-logic.mjs';
 
 const audioMixer = createStageAudioMixer();
 
 const layerIdle = document.getElementById('layer-idle');
+const layerKeyVisual = document.getElementById('layer-key-visual');
 const pptVideos = {
   deckA: document.getElementById('ppt-deckA'),
   deckB: document.getElementById('ppt-deckB')
@@ -57,6 +59,12 @@ layerWeb.addEventListener('load', () => {
   layerWeb.dataset.loaded = '1';
 });
 
+layerVideo.addEventListener('ended', () => {
+  if (currentState?.pgm?.type !== 'video') return;
+  const cmd = resolveVideoEndedDispatch(currentState.stageMedia);
+  if (cmd) window.onestage?.dispatch?.(cmd);
+});
+
 async function bindWgcStream(videoEl, hwnd) {
   for (let retry = 0; retry < 4; retry++) {
     try {
@@ -95,7 +103,7 @@ async function bindWgcStream(videoEl, hwnd) {
 }
 
 function setActiveLayer(activeEl, transitionMs = 180) {
-  const all = [layerIdle, pptVideos.deckA, pptVideos.deckB, webVideos.webA, webVideos.webB, layerVideo, layerImage, layerText, layerWeb, layerDoc];
+  const all = [layerIdle, layerKeyVisual, pptVideos.deckA, pptVideos.deckB, webVideos.webA, webVideos.webB, layerVideo, layerImage, layerText, layerWeb, layerDoc];
   const dur = `${Math.max(0, transitionMs)}ms`;
   for (const el of all) {
     el.style.transitionDuration = dur;
@@ -140,6 +148,18 @@ async function applyState(state) {
   }
 
   // 2. 切換舞台主節目圖層 (PGM)
+  const sm = state.stageMedia || {};
+  const kvUrl = sm.keyVisualSource ? mediaUrlFor(sm.keyVisualSource) : '';
+  if (layerKeyVisual) {
+    if (kvUrl) {
+      if (layerKeyVisual.src !== kvUrl) layerKeyVisual.src = kvUrl;
+      layerKeyVisual.hidden = false;
+    } else {
+      layerKeyVisual.hidden = true;
+      layerKeyVisual.removeAttribute('src');
+    }
+  }
+  layerVideo.loop = sm.videoEndAction === 'loop';
   const pgm = state.pgm || { type: 'idle' };
   const pgmVideoShouldPlay = pgm.type === 'video' && Boolean(pgm.playing);
 
@@ -198,7 +218,7 @@ async function applyState(state) {
     }
   } else {
     clearDocCanvas(stageDocCanvas);
-    setActiveLayer(layerIdle, state.transitionMs);
+    setActiveLayer(kvUrl && layerKeyVisual ? layerKeyVisual : layerIdle, state.transitionMs);
   }
 
   // 2.5 背景純音訊獨立放音控制（不蓋掉舞台畫面）與 150ms 平滑混音安全艙

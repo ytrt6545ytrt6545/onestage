@@ -11,6 +11,11 @@ import {
   getLibraryTypeBadge,
   computeShotboxPadStatus
 } from '/core/shotbox-logic.mjs';
+import {
+  initLibraryToolbarExtras,
+  appendLibraryExtraOps,
+  renderCloudLibraryCards
+} from './console-library-tools.js';
 
 const MIME_PANEL = 'application/x-onestage-panel';
 const MIME_CUE = 'application/x-onestage-cue';
@@ -227,11 +232,12 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
     if (!libGrid || !state) return;
     const filtered = filterLibraryItems(state.library || [], activeCat, searchQuery);
     libGrid.innerHTML = '';
+    const hasCloudPending = (state.cloudLibrary || []).some((c) => !c.downloaded);
 
-    if (filtered.length === 0) {
+    if (filtered.length === 0 && !hasCloudPending) {
       const empty = document.createElement('div');
       empty.className = 'lib-empty';
-      empty.textContent = '尚無符合條件的永久素材，可點擊右側「＋ 匯入永久素材」加入常用圖卡、音檔或講義。';
+      empty.textContent = '尚無符合條件的永久素材，可點擊右側「＋ 匯入」或「🌐 ＋ 網址」加入常用素材。';
       libGrid.appendChild(empty);
       return;
     }
@@ -330,11 +336,13 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
       bDel.onclick = () => sendCmd({ cmd: 'LIBRARY_REMOVE', libraryId: item.id });
 
       ops.append(bRen, bDel);
+      appendLibraryExtraOps({ item, ops, sendCmd, setStatusBanner });
       metaCol.append(info, ops);
       cardRow.append(thumb, metaCol);
       card.append(cardRow);
       libGrid.appendChild(card);
     }
+    renderCloudLibraryCards({ state, libGrid, activeFilter: activeCat, searchQuery, sendCmd, setStatusBanner });
   }
 
   modePvwBtn && (modePvwBtn.onclick = () => sendCmd({ cmd: 'SHOTBOX_MODE', triggerMode: 'pvw' }));
@@ -368,6 +376,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
   });
 
   renderFilterPills();
+  initLibraryToolbarExtras({ sendCmd, setStatusBanner, onAdminChanged: () => renderLibraryList(getState()) });
 
   return {
     render(state) {

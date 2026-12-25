@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -281,7 +282,14 @@ test('CommandBus：DISPLAY_* 四指令 ＋ state.displayTopology，非法參數�
 });
 
 test('防毒紅線：顯示卡匣與原生層不含任何 PowerShell／腳本呼叫', () => {
-  const files = ['src/cartridges/display/virtual-display-manager.mjs', 'src/native/win32-display.mjs', 'src/core/display-handlers.mjs', 'src/core/virtual-display-logic.mjs'];
+  const files = [
+    'src/cartridges/display/virtual-display-manager.mjs',
+    'src/cartridges/display/virtual-display-installer.mjs',
+    'src/native/win32-display.mjs',
+    'src/native/win32-uac.mjs',
+    'src/core/display-handlers.mjs',
+    'src/core/virtual-display-logic.mjs'
+  ];
   for (const f of files) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.equal(/powershell|pwsh|\.ps1|\.vbs|\.bat|cmd\.exe/i.test(src), false, `${f} 不得出現腳本呼叫`);
@@ -396,4 +404,121 @@ test('DISPLAY_RETRACT：虛擬延伸時切 /internal 收回、單螢幕 noop、�
   const { handleDisplayCommand } = await import('../src/core/display-handlers.mjs');
   const fx = []; await handleDisplayCommand({ cmd: 'DISPLAY_RETRACT', payload: {}, state: {}, onEffect: async (e) => { fx.push(e); return { ok: true, mode: 'single_screen' }; } });
   assert.equal(fx[0]?.op, 'retract');
+});
+
+test('DISPLAY_VIRTUAL_INSTALL 管理器：未安裝→下載安裝並自動延伸、UAC 取消、已裝直延、有副螢幕 noop、裝完未延伸錯誤碼', async () => {
+  assert.ok(COMMAND_SPECS.DISPLAY_VIRTUAL_INSTALL, 'schema 須含 DISPLAY_VIRTUAL_INSTALL');
+  const mk = (env, opts = {}) => createVirtualDisplayManager({
+    screen: env.screen,
+    enumAdapters: env.enumAdapters,
+    runPnp: env.runPnp,
+    runSwitch: opts.runSwitch,
+    installDriver: opts.installDriver,
+    settleMs: 50
+  });
+
+  // 1) 未安裝 → installDriver 成功 → 自動 /extend → VIRTUAL_ACTIVE
+  const env1 = fakeEnv({ driver: false, virtualOn: false });
+  const sw1 = [];
+  let instCalls1 = 0;
+  const okRes = await mk(env1, {
+    installDriver: async () => { instCalls1++; env1.driver = true; return { ok: true, error: '' }; },
+    runSwitch: async (a) => { sw1.push(a.join(' ')); env1.virtualOn = true; return { code: 0, stdout: '', stderr: '' }; }
+  }).install();
+  assert.equal(okRes.ok, true, JSON.stringify(okRes));
+  assert.equal(okRes.installed, true);
+  assert.equal(okRes.mode, M.VIRTUAL_ACTIVE);
+  assert.equal(instCalls1, 1);
+  assert.deepEqual(sw1, ['/extend']);
+
+  // 2) UAC 取消 → 回傳 DISPLAY_INSTALL_CANCELLED
+  const env2 = fakeEnv({ driver: false, virtualOn: false });
+  const cancelRes = await mk(env2, {
+    installDriver: async () => ({ ok: false, code: 'DISPLAY_INSTALL_CANCELLED', error: '您已取消系統管理員授權，虛擬螢幕驅動尚未安裝' }),
+    runSwitch: async () => ({ code: 0, stdout: '', stderr: '' })
+  }).install();
+  assert.equal(cancelRes.ok, false);
+  assert.equal(cancelRes.code, 'DISPLAY_INSTALL_CANCELLED');
+
+  // 3) 驅動已安裝但單螢幕 → 直接 /extend 不重複呼叫 installDriver
+  const env3 = fakeEnv({ driver: true, virtualOn: false });
+  let instCalls3 = 0;
+  const sw3 = [];
+  const extOnly = await mk(env3, {
+    installDriver: async () => { instCalls3++; return { ok: true }; },
+    runSwitch: async (a) => { sw3.push(a.join(' ')); env3.virtualOn = true; return { code: 0, stdout: '', stderr: '' }; }
+  }).install();
+  assert.equal(extOnly.ok, true);
+  assert.equal(instCalls3, 0);
+  assert.deepEqual(sw3, ['/extend']);
+
+  // 4) 已有副螢幕 → noop: true
+  const env4 = fakeEnv({ physical: true });
+  let instCalls4 = 0;
+  const noopRes = await mk(env4, {
+    installDriver: async () => { instCalls4++; return { ok: true }; },
+    runSwitch: async () => ({ code: 0, stdout: '', stderr: '' })
+  }).install();
+  assert.equal(noopRes.ok, true);
+  assert.equal(noopRes.noop, true);
+  assert.equal(instCalls4, 0);
+
+  // 5) 驅動裝完但 Windows 未延伸出第二螢幕 → 回傳 DISPLAY_EXTEND_NO_SCREEN 且 installed: true
+  const env5 = fakeEnv({ driver: false, virtualOn: false });
+  const noExt = await mk(env5, {
+    installDriver: async () => { env5.driver = true; return { ok: true }; },
+    runSwitch: async () => ({ code: 0, stdout: '', stderr: '' })
+  }).install();
+  assert.equal(noExt.ok, false);
+  assert.equal(noExt.code, 'DISPLAY_EXTEND_NO_SCREEN');
+  assert.equal(noExt.installed, true);
+
+  // 6) StageStore 派發 DISPLAY_VIRTUAL_INSTALL 失敗時同步 lastError
+  const store = createStageStore({
+    onEffect: async (eff) => (eff.type === 'DISPLAY_OP' ? mk(fakeEnv({ driver: false }), {
+      installDriver: async () => ({ ok: false, code: 'DISPLAY_INSTALL_CANCELLED', error: '已取消 UAC' })
+    }).run(eff) : null)
+  });
+  const d = await store.dispatch({ cmd: 'DISPLAY_VIRTUAL_INSTALL' });
+  assert.equal(d.ok, false);
+  assert.equal(d.code, 'DISPLAY_INSTALL_CANCELLED');
+  assert.equal(store.getState().displayTopology.lastError.code, 'DISPLAY_INSTALL_CANCELLED');
+});
+
+test('runElevatedVddInstallTask：複製 vdd_settings.xml、依序呼叫 nefconw 三指令、寫出 resultPath JSON', async () => {
+  const { runElevatedVddInstallTask, VDD_HARDWARE_ID, DISPLAY_CLASS_GUID } = await import('../src/cartridges/display/virtual-display-installer.mjs');
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'onestage-vdd-test-'));
+  try {
+    const configDir = path.join(tmpRoot, 'cfg');
+    const xmlSrc = path.join(tmpRoot, 'vdd_settings.xml');
+    const infPath = path.join(tmpRoot, 'MttVDD.inf');
+    const nefconExe = path.join(tmpRoot, 'nefconw.exe');
+    const taskPath = path.join(tmpRoot, 'install-task.json');
+    const resultPath = path.join(tmpRoot, 'install-result.json');
+    fs.writeFileSync(xmlSrc, '<vdd_settings />', 'utf8');
+    fs.writeFileSync(infPath, '; dummy inf', 'utf8');
+    fs.writeFileSync(taskPath, JSON.stringify({ infPath, xmlSrc, nefconExe, resultPath }), 'utf8');
+
+    const calls = [];
+    const res = runElevatedVddInstallTask(taskPath, {
+      vddConfigDir: configDir,
+      execFileSyncFn: (exe, args) => {
+        calls.push([exe, args]);
+        if (args[0] === '--remove-device-node') throw new Error('node not present');
+      }
+    });
+
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.equal(fs.readFileSync(path.join(configDir, 'vdd_settings.xml'), 'utf8'), '<vdd_settings />');
+    assert.equal(calls.length, 3);
+    assert.deepEqual(calls[0], [nefconExe, ['--remove-device-node', '--hardware-id', VDD_HARDWARE_ID, '--class-guid', DISPLAY_CLASS_GUID]]);
+    assert.deepEqual(calls[1], [nefconExe, ['--create-device-node', '--class-name', 'Display', '--class-guid', DISPLAY_CLASS_GUID, '--hardware-id', VDD_HARDWARE_ID]]);
+    assert.deepEqual(calls[2], [nefconExe, ['--install-driver', '--inf-path', infPath]]);
+
+    const persisted = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
+    assert.equal(persisted.ok, true);
+    assert.equal(persisted.steps.length, 4);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });

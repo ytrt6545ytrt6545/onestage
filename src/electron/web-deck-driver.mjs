@@ -196,6 +196,24 @@ export function createWebDeckDriver({ BrowserWindow, stageWidth = 1280, stageHei
     }
   }
 
+  function openLoginWindow(url) {
+    const targetUrl = String(url || '').trim();
+    if (!/^https?:\/\//i.test(targetUrl)) throw new Error('網址必須以 http:// 或 https:// 開頭');
+    const win = new BrowserWindow({
+      title: 'OneStage — 網站帳號登入（登入後關閉視窗即可）',
+      width: 1100,
+      height: 760,
+      autoHideMenuBar: true,
+      backgroundColor: '#ffffff',
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    });
+    win.loadURL(targetUrl).catch(() => {});
+    return win;
+  }
+
   function shutdown() {
     for (const entry of decks.values()) {
       if (entry.win && !entry.win.isDestroyed()) {
@@ -207,6 +225,7 @@ export function createWebDeckDriver({ BrowserWindow, stageWidth = 1280, stageHei
 
   return {
     openDeck,
+    openLoginWindow,
     getDeckEntry,
     setMuted,
     setVolume,

@@ -35,6 +35,7 @@ export const MIME_MAP = {
 
 export const CORE_WHITELIST = new Set([
   'doc-deck-logic.mjs',
+  'stage-media-logic.mjs',
   'text-deck-style.mjs',
   'schema-text-specs.mjs',
   'shotbox-logic.mjs',
