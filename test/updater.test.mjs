@@ -8,12 +8,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compareSemver, shouldCopyInZip, parseReleaseJson, parsePackageJsonFallback, normalizeEntryPath } from '../src/core/updater-logic.mjs';
+import { compareSemver, shouldCopyInZip, parseReleaseJson, parsePackageJsonFallback, normalizeEntryPath, sanitizeInstallerFilename, emptyUpdaterState } from '../src/core/updater-logic.mjs';
 import { extractZip, listZipEntries } from '../src/cartridges/updater/zip-reader.mjs';
 import { Updater } from '../src/cartridges/updater/updater.mjs';
 import { createStageStore } from '../src/core/stage-store.mjs';
 import { handleUpdaterCommand } from '../src/core/updater-handlers.mjs';
-import { emptyUpdaterState } from '../src/core/updater-logic.mjs';
 import { buildZip } from './helpers/zip-fixture.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -234,9 +233,180 @@ describe('T-07 CommandBus 指令與演出中防誤觸', () => {
   });
 });
 
+describe('T-07 打包版直下 Setup.exe 與自動啟動安裝（方案 A）', () => {
+  function makeRoot(version = '1.0.0') {
+    const root = mkTmp();
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'x', version }));
+    return root;
+  }
+  function makeStreamResponse(chunks, { status = 200, contentLength = null } = {}) {
+    const total = contentLength !== null ? contentLength : chunks.reduce((s, c) => s + c.length, 0);
+    let idx = 0;
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      headers: { get: (k) => (String(k).toLowerCase() === 'content-length' ? String(total) : null) },
+      body: {
+        getReader() {
+          return {
+            async read() {
+              if (idx >= chunks.length) return { done: true, value: undefined };
+              return { done: false, value: chunks[idx++] };
+            }
+          };
+        }
+      }
+    };
+  }
+  function peChunk(size, prefix = [0x4d, 0x5a]) {
+    const buf = Buffer.alloc(size, 0x41);
+    buf[0] = prefix[0];
+    if (prefix.length > 1) buf[1] = prefix[1];
+    return buf;
+  }
+
+  test('sanitizeInstallerFilename：保留安全檔名並強制 .exe 結尾', () => {
+    assert.equal(sanitizeInstallerFilename('OneStage-Setup-1.2.0.exe', '1.2.0'), 'OneStage-Setup-1.2.0.exe');
+    assert.equal(sanitizeInstallerFilename('../../evil/setup.exe', '1.2.0'), 'setup.exe');
+    assert.equal(sanitizeInstallerFilename('bad name?.txt', '1.2.0'), 'OneStage-Setup-1.2.0.exe');
+    assert.equal(sanitizeInstallerFilename('', '2.0.0'), 'OneStage-Setup-2.0.0.exe');
+  });
+
+  test('串流下載有效 PE 安裝檔：進度遞增、落地完整、啟動安裝並觸發關閉', async () => {
+    const root = makeRoot('1.0.0');
+    const dlDir = mkTmp();
+    const progress = [];
+    const launched = [];
+    const quitEvents = [];
+    const c1 = peChunk(512);
+    const c2 = Buffer.alloc(512, 0x42);
+    const u = new Updater({
+      projectRoot: root,
+      repo: 'a/b',
+      isPackaged: true,
+      downloadDir: dlDir,
+      onProgress: (p) => progress.push(p),
+      launchInstallerFn: async (p) => launched.push(p),
+      onBeforeQuitForUpdate: (info) => quitEvents.push(info)
+    });
+    const fetchFn = async (url) => {
+      if (String(url).endsWith('.exe')) return makeStreamResponse([c1, c2]);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          tag_name: 'v1.2.0',
+          assets: [{ name: 'OneStage-Setup-1.2.0.exe', browser_download_url: 'http://fixture/OneStage-Setup-1.2.0.exe' }]
+        })
+      };
+    };
+    const res = await u.performUpdate({ fetchFn });
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.deepEqual([res.method, res.updated, res.launchingInstaller, res.needsRestart], ['installer', true, true, false]);
+    const expectedPath = path.join(dlDir, 'OneStage-Setup-1.2.0.exe');
+    assert.equal(res.installerPath, expectedPath);
+    assert.deepEqual(launched, [expectedPath]);
+    assert.equal(quitEvents.length, 1);
+    assert.equal(quitEvents[0].version, '1.2.0');
+    assert.equal(fs.readFileSync(expectedPath).length, 1024);
+    assert.equal(fs.existsSync(`${expectedPath}.part`), false);
+    assert.ok(progress.some((p) => p.downloadPercent === 50), `應回報 50% 進度: ${JSON.stringify(progress)}`);
+    assert.equal(progress[progress.length - 1].downloadPercent, 100);
+    assert.equal(progress[progress.length - 1].launchingInstaller, true);
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(dlDir, { recursive: true, force: true });
+  });
+
+  test('非 MZ 標頭、HTTP 500、Content-Length 截斷：失敗、清 .part、不啟動、不關閉', async () => {
+    const root = makeRoot('1.0.0');
+    const dlDir = mkTmp();
+    const cases = [
+      { label: 'non-mz', resp: () => makeStreamResponse([Buffer.from('<html>502 Bad Gateway</html>')]), match: /MZ/ },
+      { label: 'http-500', resp: () => ({ ok: false, status: 500 }), match: /HTTP 500/ },
+      { label: 'truncated', resp: () => makeStreamResponse([peChunk(100)], { contentLength: 500 }), match: /不完整/ }
+    ];
+    for (const tc of cases) {
+      let launched = 0;
+      let quit = 0;
+      const u = new Updater({
+        projectRoot: root, repo: 'a/b', isPackaged: true, downloadDir: dlDir,
+        launchInstallerFn: async () => { launched++; },
+        onBeforeQuitForUpdate: () => { quit++; }
+      });
+      const res = await u.performUpdate({
+        fetchFn: async (url) => (String(url).endsWith('.exe')
+          ? tc.resp()
+          : { ok: true, status: 200, json: async () => ({ tag_name: 'v1.2.0', assets: [{ name: 'OneStage-Setup-1.2.0.exe', browser_download_url: 'http://fixture/s.exe' }] }) })
+      });
+      assert.equal(res.ok, false, tc.label);
+      assert.match(res.error, tc.match, tc.label);
+      assert.equal(launched, 0, tc.label);
+      assert.equal(quit, 0, tc.label);
+      assert.equal(fs.existsSync(path.join(dlDir, 'OneStage-Setup-1.2.0.exe.part')), false, tc.label);
+    }
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(dlDir, { recursive: true, force: true });
+  });
+
+  test('下載完成時進入演出中（canInstallNowFn=false）：拒絕自動安裝與關閉', async () => {
+    const root = makeRoot('1.0.0');
+    const dlDir = mkTmp();
+    let launched = 0;
+    let quit = 0;
+    const u = new Updater({
+      projectRoot: root, repo: 'a/b', isPackaged: true, downloadDir: dlDir,
+      canInstallNowFn: () => false,
+      launchInstallerFn: async () => { launched++; },
+      onBeforeQuitForUpdate: () => { quit++; }
+    });
+    const res = await u.performUpdate({
+      fetchFn: async (url) => (String(url).endsWith('.exe')
+        ? makeStreamResponse([peChunk(128)])
+        : { ok: true, status: 200, json: async () => ({ tag_name: 'v1.3.0', assets: [{ name: 'OneStage-Setup-1.3.0.exe', browser_download_url: 'http://fixture/s.exe' }] }) })
+    });
+    assert.deepEqual([res.ok, res.code, launched, quit], [false, 'UPDATER_BUSY_ON_AIR', 0, 0]);
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(dlDir, { recursive: true, force: true });
+  });
+
+  test('無 .exe 資產時降級走 openExternalFn(releaseUrl)', async () => {
+    const root = makeRoot('1.0.0');
+    const opened = [];
+    const u = new Updater({
+      projectRoot: root, repo: 'a/b', isPackaged: true,
+      openExternalFn: async (url) => opened.push(url)
+    });
+    const res = await u.performUpdate({
+      fetchFn: async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v1.4.0', html_url: 'https://github.com/a/b/releases/tag/v1.4.0', assets: [] }) })
+    });
+    assert.deepEqual([res.ok, res.method, res.openedExternal], [true, 'installer-browser', true]);
+    assert.deepEqual(opened, ['https://github.com/a/b/releases/tag/v1.4.0']);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  test('stage-store.updateUpdaterState 與 UPDATER_APPLY installing 狀態投影', async () => {
+    const reasons = [];
+    const store = createStageStore({
+      onEffect: async (eff) => (eff.type === 'UPDATER_OP'
+        ? { ok: true, method: 'installer', updated: true, launchingInstaller: true, installerPath: 'C:/tmp/s.exe', currentVersion: '1.0.0', latestVersion: '1.2.0', message: 'launching' }
+        : null)
+    });
+    store.subscribe((_s, reason) => reasons.push(reason));
+    store.updateUpdaterState({ status: 'updating', downloadPercent: 42, downloadedBytes: 420, totalBytes: 1000 });
+    assert.equal(reasons.at(-1), 'UPDATER_STATE_SYNC');
+    assert.deepEqual([store.getState().updater.status, store.getState().updater.downloadPercent], ['updating', 42]);
+    // 先把 status 切回 idle 再測試 UPDATER_APPLY 完成狀態
+    store.updateUpdaterState({ status: 'idle', hasUpdate: true });
+    const r = await store.dispatch({ cmd: 'UPDATER_APPLY' });
+    assert.equal(r.ok, true);
+    const u = store.getState().updater;
+    assert.deepEqual([u.status, u.launchingInstaller, u.downloadPercent, u.needsRestart, u.hasUpdate], ['done', true, 100, false, false]);
+  });
+});
+
 describe('T-07 防毒與檔案護欄', () => {
   test('更新器檔案：<400 行、無外部腳本直譯器／Expand-Archive／cmd /c、core 檔無 node:fs', () => {
-    const files = ['src/core/updater-logic.mjs', 'src/core/updater-handlers.mjs', 'src/core/schema-updater-specs.mjs', 'src/cartridges/updater/updater.mjs', 'src/cartridges/updater/zip-reader.mjs', 'public/console-updater-ui.js'];
+    const files = ['src/core/updater-logic.mjs', 'src/core/updater-handlers.mjs', 'src/core/schema-updater-specs.mjs', 'src/cartridges/updater/updater.mjs', 'src/cartridges/updater/installer-downloader.mjs', 'src/cartridges/updater/zip-reader.mjs', 'public/console-updater-ui.js'];
     for (const rel of files) {
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       assert.ok(src.split(/\r?\n/).length < 400, rel);

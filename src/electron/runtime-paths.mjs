@@ -47,3 +47,15 @@ export function schedulePackagedUpdateCheck({ isPackaged, env = process.env, sto
   if (typeof timer.unref === 'function') timer.unref();
   return timer;
 }
+
+/** 組合 Updater 進度回報、演出中二次保護鎖與關閉重啟安裝鉤子，保持主進程中樞檔精簡。 */
+export function wireUpdaterOptions({ projectRoot, isPackaged, openExternalFn, getStore, onShutdown }) {
+  return {
+    projectRoot,
+    isPackaged,
+    openExternalFn,
+    onProgress: (p) => { const s = getStore?.(); if (s) s.updateUpdaterState({ status: 'updating', ...p }); },
+    canInstallNowFn: () => { const t = getStore?.()?.getState?.()?.pgm?.type; return !t || t === 'idle'; },
+    onBeforeQuitForUpdate: () => { setTimeout(() => { onShutdown?.(); }, 350); }
+  };
+}

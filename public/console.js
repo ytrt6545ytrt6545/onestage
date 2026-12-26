@@ -23,6 +23,7 @@ import { createConsoleDragDrop } from './console-drag-drop.js';
 import { createLoadingFeedback, renderAiFeatureCatalog } from './console-ui-scale.js';
 import { updateTransportBars, bindPgmStepKeys } from './console-transport-keys.js';
 import { createVideoEndBarUi } from './console-video-bar.js';
+import { createStatusNotifier } from './console-status-toast.js';
 
 const hudRam = document.getElementById('hud-ram');
 const hudProcs = document.getElementById('hud-procs');
@@ -51,9 +52,10 @@ let aiPort = 8892;
 let modalType = 'web';
 const wgcStreamCache = new Map();
 
+const setStatusBanner = createStatusNotifier({ statusBanner });
 const voiceUi = createConsoleVoiceUi({
   getAiPort: () => aiPort,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+  setStatusBanner
 });
 
 function mediaUrlFor(filePath) {
@@ -75,7 +77,7 @@ async function sendCmd(cmdObj) {
   try {
     const res = await window.onestage.dispatch(cmdObj);
     if (!res.ok) {
-      statusBanner.textContent = `⚠️ 操作未完成：${res.error}`;
+      setStatusBanner(`⚠️ 操作未完成：${res.error}`);
     } else {
       statusBanner.textContent = `✓ 已完成`;
     }
@@ -94,7 +96,7 @@ const docUi = createConsoleDocUi({
 const shotboxUi = createConsoleShotbox({
   getState: () => appState,
   sendCmd,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; },
+  setStatusBanner,
   promptRename,
   mediaUrlFor
 });
@@ -102,56 +104,57 @@ const shotboxUi = createConsoleShotbox({
 const studyUi = createConsoleStudyUi({
   getState: () => appState,
   sendCmd,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+  setStatusBanner
 });
 
-const textUi = createConsoleTextUi({ getState: () => appState, sendCmd, setStatusBanner: (txt) => { statusBanner.textContent = txt; } });
+const textUi = createConsoleTextUi({ getState: () => appState, sendCmd, setStatusBanner });
 
 const dskUi = createConsoleDskUi({ getState: () => appState, sendCmd });
 const dskCanvas = createDskCanvasController({ getState: () => appState, sendCmd });
 
 const rundownUi = createConsoleRundownUi({
   sendCmd,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; },
+  setStatusBanner,
   promptRename
 });
 
 const monitorInteractUi = createConsoleMonitorInteract({
   getState: () => appState,
   sendCmd,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+  setStatusBanner
 });
 
 const pptHelperUi = createConsolePptHelper({
   getState: () => appState,
   sendCmd,
   mediaUrlFor,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+  setStatusBanner
 });
 
 const layoutDockUi = createConsoleLayoutDock({
   sendCmd,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+  setStatusBanner
 });
 
 let hiddenPanelsCache = [];
 const workspaceUi = createConsoleWorkspaceUi({
   getState: () => appState,
   sendCmd,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; },
+  setStatusBanner,
   onHiddenPanels: (ids) => { hiddenPanelsCache = Array.isArray(ids) ? ids : []; }
 });
 const dskMinibar = createConsoleDskMinibar({ getState: () => appState, sendCmd });
 const contextBar = createConsoleContextBar();
 const videoEndBarUi = createVideoEndBarUi({
+  getState: () => appState,
   sendCmd,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+  setStatusBanner
 });
 
 createConsoleDragDrop({
   getState: () => appState,
   sendCmd,
-  setStatusBanner: (txt) => { statusBanner.textContent = txt; }
+  setStatusBanner
 });
 
 async function getSharedWgcStream(hwnd) {
@@ -207,8 +210,13 @@ async function renderMonitor(slotName, slotState, state) {
   const txtEl = document.getElementById(`${slotName}-text`);
   const webEl = document.getElementById(`${slotName}-web-badge`);
 
-  titleEl.textContent = slotState.title || '空槽待命';
-  if (slotState.type === 'ppt') {
+  const showPgmKeyVisual = slotName === 'pgm' && slotState.type === 'idle' && Boolean(state.stageMedia?.keyVisualSource);
+  titleEl.textContent = showPgmKeyVisual
+    ? `🖼️ 主視覺：${state.stageMedia.keyVisualTitle || '待機畫面'}`
+    : (slotState.title || '空槽待命');
+  if (showPgmKeyVisual) {
+    metaEl.textContent = '待機主視覺';
+  } else if (slotState.type === 'ppt') {
     metaEl.textContent = `第 ${slotState.slideIndex}/${slotState.slideCount} 頁 · 動畫 ${slotState.clickIndex}/${slotState.clickCount}`;
   } else if (slotState.type === 'pdf' || slotState.type === 'word') {
     metaEl.textContent = `第 ${slotState.slideIndex}/${Math.max(1, slotState.slideCount)} 頁 · ${Math.round((slotState.zoom || 1) * 100)}%`;
@@ -225,9 +233,9 @@ async function renderMonitor(slotName, slotState, state) {
   }
 
   const webHwnd = slotState.type === 'web' && slotState.webDeckKey ? (state.webDecks?.[slotState.webDeckKey]?.hwnd || 0) : 0;
-  phEl.hidden = slotState.type !== 'idle';
+  phEl.hidden = slotState.type !== 'idle' || showPgmKeyVisual;
   vidEl.hidden = !(slotState.type === 'ppt' || slotState.type === 'video' || Boolean(webHwnd));
-  imgEl.hidden = slotState.type !== 'image';
+  imgEl.hidden = !(slotState.type === 'image' || showPgmKeyVisual);
   txtEl.hidden = slotState.type !== 'text';
   webEl.hidden = !(slotState.type === 'web' && !webHwnd);
 
@@ -260,6 +268,9 @@ async function renderMonitor(slotName, slotState, state) {
     else vidEl.pause();
   } else if (slotState.type === 'image') {
     imgEl.src = mediaUrlFor(slotState.source);
+  } else if (showPgmKeyVisual) {
+    const kv = mediaUrlFor(state.stageMedia.keyVisualSource);
+    if (imgEl.src !== kv) imgEl.src = kv;
   } else if (slotState.type === 'text') {
     if (slotState.textDeck) renderTextDeck(txtEl, slotState.textDeck, { mediaUrlFor });
   } else if (slotState.type === 'web') {

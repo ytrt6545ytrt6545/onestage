@@ -55,8 +55,8 @@ export async function handleLibraryCommand({ cmd, payload, state, onEffect, crea
     }
 
     case 'LIBRARY_REMOVE': {
-      const exists = state.library.some((it) => it.id === payload.libraryId);
-      if (!exists) return fail('LIBRARY_NOT_FOUND', `Library item "${payload.libraryId}" not found`, state);
+      const removed = state.library.find((it) => it.id === payload.libraryId);
+      if (!removed) return fail('LIBRARY_NOT_FOUND', `Library item "${payload.libraryId}" not found`, state);
       if (onEffect) {
         const res = await onEffect({ type: 'LIBRARY_PERSIST_REMOVE', libraryId: payload.libraryId });
         if (res?.items) state.library = res.items;
@@ -64,6 +64,14 @@ export async function handleLibraryCommand({ cmd, payload, state, onEffect, crea
       } else {
         state.library = state.library.filter((it) => it.id !== payload.libraryId);
         state.shotbox = pruneDeletedLibraryFromShotbox(state.shotbox, state.library.map((it) => it.id));
+      }
+      if (Array.isArray(state.cloudLibrary)) {
+        const removedCloudId = removed.meta?.cloudId || removed.id;
+        state.cloudLibrary = state.cloudLibrary.map((c) => (
+          c.id === removedCloudId || c.localLibraryId === removed.id
+            ? { ...c, downloaded: false, localLibraryId: null }
+            : c
+        ));
       }
       if (state.bgAudio.playing && state.bgAudio.libraryId === payload.libraryId) {
         state.bgAudio = { playing: false, libraryId: null, title: '', source: '' };

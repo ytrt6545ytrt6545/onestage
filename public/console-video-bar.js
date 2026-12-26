@@ -12,7 +12,7 @@ const END_OPTIONS = [
   { value: 'loop', label: '🔁 循環', title: '影片播完自動從頭重播' }
 ];
 
-export function createVideoEndBarUi({ sendCmd, setStatusBanner }) {
+export function createVideoEndBarUi({ getState, sendCmd, setStatusBanner }) {
   const host = document.getElementById('pgm-video-end-bar');
   if (!host) {
     return { render() {} };
@@ -35,7 +35,12 @@ export function createVideoEndBarUi({ sendCmd, setStatusBanner }) {
     btn.title = opt.title;
     btn.onclick = async () => {
       const res = await sendCmd({ cmd: 'STAGE_MEDIA_SET', videoEndAction: opt.value });
-      if (res?.ok) setStatusBanner?.(`🎬 影片播完行為已設為：${opt.label}`);
+      if (!res?.ok) return;
+      if (opt.value === 'keyvisual' && !getState?.()?.stageMedia?.keyVisualSource) {
+        setStatusBanner?.('⚠️ 已選「播完回主視覺」，但尚未設定主視覺圖片，請點右側「🖼️ 設定主視覺」選圖');
+      } else {
+        setStatusBanner?.(`✅ 影片播完動作已設為「${opt.label}」`);
+      }
     };
     optButtons.set(opt.value, btn);
     optWrap.appendChild(btn);

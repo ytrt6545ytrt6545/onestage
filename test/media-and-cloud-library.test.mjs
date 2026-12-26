@@ -143,6 +143,25 @@ test('cloud-library：遠端同步、快取離線降級、首次下載與強制�
     const dlForce = await cloud.downloadCloudItem('cloud-bgm-1', { force: true });
     assert.equal(dlForce.ok, true);
     assert.equal(fs.readFileSync(dlForce.item.storedFile, 'utf8'), 'audio-v2');
+
+    // 刪除已下載的雲端素材後，state.cloudLibrary 必須即刻復位為未下載（免重開即可重新載入）
+    const store = createStageStore({
+      initialLibrary: libStore.loadAll().items,
+      onEffect: async (eff) => {
+        if (eff.type === 'CLOUD_LIBRARY_SYNC') return cloud.syncCatalog();
+        if (eff.type === 'LIBRARY_PERSIST_REMOVE') return libStore.removeItem(eff.libraryId);
+        return null;
+      }
+    });
+    const syncRes = await store.dispatch({ cmd: 'LIBRARY_CLOUD_SYNC' });
+    assert.equal(syncRes.ok, true);
+    assert.equal(store.getState().cloudLibrary[0].downloaded, true);
+
+    const rmRes = await store.dispatch({ cmd: 'LIBRARY_REMOVE', libraryId: dlForce.item.id });
+    assert.equal(rmRes.ok, true);
+    assert.equal(store.getState().library.length, 0);
+    assert.equal(store.getState().cloudLibrary[0].downloaded, false);
+    assert.equal(store.getState().cloudLibrary[0].localLibraryId, null);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

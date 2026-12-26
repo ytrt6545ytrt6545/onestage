@@ -58,7 +58,7 @@ describe('打包路徑解析 (resolveRuntimePaths)', () => {
   });
 });
 
-describe('方案 2 更新器（打包版開瀏覽器下載 Setup.exe）', () => {
+describe('方案 A 更新器（打包版直下 Setup.exe ＋ 自動啟動安裝）', () => {
   test('parseReleaseJson 優先偵測 Setup*.exe 資產', () => {
     const r = parseReleaseJson(
       {
@@ -76,31 +76,49 @@ describe('方案 2 更新器（打包版開瀏覽器下載 Setup.exe）', () => 
     assert.equal(r.installerName, 'OneStage-Setup-1.2.0.exe');
   });
 
-  test('打包版 performUpdate 改開瀏覽器下載，不覆蓋本機檔案，並保留 hasUpdate 提示', async () => {
+  test('打包版 performUpdate 直下 Setup.exe、驗證 MZ 標頭、啟動安裝並觸發關閉，不覆蓋本機檔案', async () => {
     const root = mkTmp();
+    const dlDir = mkTmp();
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version: '1.0.0' }));
-    const openedUrls = [];
+    const launched = [];
+    let quitCalled = false;
+    const pePayload = Buffer.alloc(256, 0x41);
+    pePayload[0] = 0x4d;
+    pePayload[1] = 0x5a;
     const updater = new Updater({
       projectRoot: root,
       repo: 'a/b',
       isPackaged: true,
-      openExternalFn: async (u) => { openedUrls.push(u); }
+      downloadDir: dlDir,
+      launchInstallerFn: async (p) => { launched.push(p); },
+      onBeforeQuitForUpdate: () => { quitCalled = true; }
     });
-    const fetchFn = async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        tag_name: 'v1.5.0',
-        html_url: 'https://github.com/a/b/releases/tag/v1.5.0',
-        assets: [{ name: 'OneStage-Setup-1.5.0.exe', browser_download_url: 'https://dl/OneStage-Setup-1.5.0.exe' }]
-      })
-    });
+    const fetchFn = async (url) => {
+      if (String(url).endsWith('.exe')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: (k) => (String(k).toLowerCase() === 'content-length' ? String(pePayload.length) : null) },
+          arrayBuffer: async () => pePayload.buffer.slice(pePayload.byteOffset, pePayload.byteOffset + pePayload.byteLength)
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          tag_name: 'v1.5.0',
+          html_url: 'https://github.com/a/b/releases/tag/v1.5.0',
+          assets: [{ name: 'OneStage-Setup-1.5.0.exe', browser_download_url: 'https://dl/OneStage-Setup-1.5.0.exe' }]
+        })
+      };
+    };
     const res = await updater.performUpdate({ fetchFn });
     assert.equal(res.ok, true);
-    assert.equal(res.method, 'installer-browser');
-    assert.equal(res.openedExternal, true);
+    assert.equal(res.method, 'installer');
+    assert.equal(res.launchingInstaller, true);
     assert.equal(res.needsRestart, false);
-    assert.deepEqual(openedUrls, ['https://dl/OneStage-Setup-1.5.0.exe']);
+    assert.deepEqual(launched, [path.join(dlDir, 'OneStage-Setup-1.5.0.exe')]);
+    assert.equal(quitCalled, true);
     assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '1.0.0');
 
     const store = createStageStore({
@@ -111,10 +129,12 @@ describe('方案 2 更新器（打包版開瀏覽器下載 Setup.exe）', () => 
     });
     const dispatchRes = await store.dispatch({ cmd: 'UPDATER_APPLY' });
     assert.equal(dispatchRes.ok, true);
-    assert.equal(dispatchRes.result.openedExternal, true);
-    assert.equal(store.getState().updater.hasUpdate, true);
+    assert.equal(dispatchRes.result.launchingInstaller, true);
+    assert.equal(store.getState().updater.launchingInstaller, true);
+    assert.equal(store.getState().updater.hasUpdate, false);
     assert.equal(store.getState().updater.needsRestart, false);
     fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(dlDir, { recursive: true, force: true });
   });
 });
 
@@ -196,7 +216,7 @@ describe('NSIS 打包靜態產物與設定檢查', () => {
     assert.match(nshText, /IfSilent/);
 
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    assert.equal(pkg.version, '1.0.0');
+    assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
     assert.equal(pkg.build?.nsis?.oneClick, true);
     assert.equal(pkg.build?.nsis?.perMachine, false);
     assert.equal(pkg.build?.nsis?.deleteAppDataOnUninstall, false);

@@ -117,6 +117,11 @@ export function createStageStore({
     return bumpAndNotify('ZOOM_STATE_SYNC');
   }
 
+  function updateUpdaterState(partial) {
+    state.updater = { ...state.updater, ...partial };
+    return bumpAndNotify('UPDATER_STATE_SYNC');
+  }
+
   function updatePopouts(nextPopouts) {
     state.popouts = normalizePopoutsState(nextPopouts);
     return bumpAndNotify('PANEL_POPOUT_SYNC');
@@ -154,6 +159,7 @@ export function createStageStore({
     updateVoiceState,
     updateStageWindow,
     updateZoomState,
+    updateUpdaterState,
     updatePopouts,
     updateWebDeckMeta,
     updatePptDeckMeta,

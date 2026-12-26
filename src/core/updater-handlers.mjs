@@ -18,25 +18,44 @@ export async function handleUpdaterCommand({ cmd, payload, state, onEffect }) {
     if (u.status === 'updating' || u.status === 'checking') return fail('UPDATER_BUSY', '更新作業進行中', state);
     u.status = 'updating';
     u.error = '';
+    u.downloadPercent = 0;
+    u.downloadedBytes = 0;
+    u.totalBytes = 0;
+    u.launchingInstaller = false;
+    u.message = '正在準備更新…';
     const out = await onEffect({ type: 'UPDATER_OP', op: 'apply' });
-    if (!out) { u.status = 'error'; u.error = '更新器無回應'; return fail('UPDATER_FAILED', u.error, state); }
+    if (!out) { u.status = 'error'; u.error = '更新器無回應'; u.launchingInstaller = false; return fail('UPDATER_FAILED', u.error, state); }
     u.currentVersion = out.currentVersion || u.currentVersion;
     u.latestVersion = out.latestVersion || u.latestVersion;
+    u.installerPath = out.installerPath || u.installerPath || '';
     if (!out.ok) {
       u.status = 'error';
       u.error = out.error || out.message || '更新失敗';
       u.message = '';
+      u.launchingInstaller = false;
       return fail(out.code || 'UPDATER_FAILED', u.error, state);
     }
-    u.status = out.updated ? 'done' : 'idle';
-    u.method = out.method || '';
-    u.needsRestart = Boolean(out.needsRestart);
-    u.hasUpdate = out.openedExternal ? true : (out.updated ? false : u.hasUpdate);
-    u.message = out.message || '';
+    u.launchingInstaller = Boolean(out.launchingInstaller);
+    if (out.launchingInstaller) {
+      u.status = 'done';
+      u.downloadPercent = 100;
+      u.method = out.method || 'installer';
+      u.needsRestart = false;
+      u.hasUpdate = false;
+      u.message = out.message || '';
+    } else {
+      u.status = out.updated ? 'done' : 'idle';
+      u.method = out.method || '';
+      u.needsRestart = Boolean(out.needsRestart);
+      u.hasUpdate = out.openedExternal ? true : (out.updated ? false : u.hasUpdate);
+      u.message = out.message || '';
+    }
     return {
       handled: true,
       result: {
         updated: Boolean(out.updated),
+        launchingInstaller: Boolean(out.launchingInstaller),
+        installerPath: u.installerPath,
         openedExternal: Boolean(out.openedExternal),
         openedUrl: out.openedUrl || '',
         alreadyLatest: Boolean(out.alreadyLatest),

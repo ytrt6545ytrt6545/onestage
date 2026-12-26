@@ -21,6 +21,7 @@ import {
   degradedResult
 } from '../../core/updater-logic.mjs';
 import { extractZip } from './zip-reader.mjs';
+import { downloadAndLaunchInstaller } from './installer-downloader.mjs';
 
 const UA = 'onestage-updater';
 
@@ -34,15 +35,36 @@ export class Updater {
    * @param {string} [o.rawBase] raw 根（預設 https://raw.githubusercontent.com）
    * @param {number} [o.timeoutMs] 單次請求逾時（預設 8000）
    */
-  constructor({ projectRoot, repo = DEFAULT_UPDATE_REPO, endpoint = '', apiBase = 'https://api.github.com', rawBase = 'https://raw.githubusercontent.com', timeoutMs = 8000, isPackaged = false, openExternalFn = null } = {}) {
+  constructor({
+    projectRoot,
+    repo = DEFAULT_UPDATE_REPO,
+    endpoint = '',
+    apiBase = 'https://api.github.com',
+    rawBase = 'https://raw.githubusercontent.com',
+    timeoutMs = 8000,
+    downloadDir = '',
+    downloadTimeoutMs = 300000,
+    isPackaged = false,
+    openExternalFn = null,
+    onProgress = null,
+    launchInstallerFn = null,
+    canInstallNowFn = null,
+    onBeforeQuitForUpdate = null
+  } = {}) {
     this.projectRoot = projectRoot || process.cwd();
     this.repo = repo;
     this.endpoint = endpoint;
     this.apiBase = apiBase.replace(/\/+$/, '');
     this.rawBase = rawBase.replace(/\/+$/, '');
     this.timeoutMs = timeoutMs;
+    this.downloadDir = downloadDir;
+    this.downloadTimeoutMs = downloadTimeoutMs;
     this.isPackaged = Boolean(isPackaged);
     this.openExternalFn = typeof openExternalFn === 'function' ? openExternalFn : null;
+    this.onProgress = typeof onProgress === 'function' ? onProgress : null;
+    this.launchInstallerFn = typeof launchInstallerFn === 'function' ? launchInstallerFn : null;
+    this.canInstallNowFn = typeof canInstallNowFn === 'function' ? canInstallNowFn : null;
+    this.onBeforeQuitForUpdate = typeof onBeforeQuitForUpdate === 'function' ? onBeforeQuitForUpdate : null;
     this.cachedUpdate = null;
     this.lastCheckTime = 0;
     this._busy = false;
@@ -100,21 +122,36 @@ export class Updater {
         return { ok: true, alreadyLatest: true, currentVersion: check.currentVersion, latestVersion: check.latestVersion, message: '當前已是最新版本，無需更新。' };
       }
       if (this.isPackaged) {
-        const targetUrl = check.installerUrl || check.releaseUrl;
-        if (!targetUrl) return { ok: false, method: 'installer-browser', error: '找不到新版下載網址' };
-        if (!this.openExternalFn) return { ok: false, method: 'installer-browser', error: '目前環境無法開啟外部瀏覽器' };
-        await this.openExternalFn(targetUrl);
-        return {
-          ok: true,
-          method: 'installer-browser',
-          openedExternal: true,
-          openedUrl: targetUrl,
-          updated: false,
-          needsRestart: false,
-          currentVersion: check.currentVersion,
-          latestVersion: check.latestVersion,
-          message: '已開啟瀏覽器下載新版安裝檔，下載後關閉 OneStage 執行即可無損升級。'
-        };
+        if (check.installerUrl) {
+          const res = await downloadAndLaunchInstaller({
+            check,
+            fetchFn,
+            downloadDir: this.downloadDir,
+            downloadTimeoutMs: this.downloadTimeoutMs,
+            userAgent: UA,
+            onProgress: this.onProgress,
+            canInstallNowFn: this.canInstallNowFn,
+            launchInstallerFn: this.launchInstallerFn,
+            onBeforeQuitForUpdate: this.onBeforeQuitForUpdate
+          });
+          if (res.ok) this.cachedUpdate = null;
+          return res;
+        }
+        if (check.releaseUrl && this.openExternalFn) {
+          await this.openExternalFn(check.releaseUrl);
+          return {
+            ok: true,
+            method: 'installer-browser',
+            openedExternal: true,
+            openedUrl: check.releaseUrl,
+            updated: false,
+            needsRestart: false,
+            currentVersion: check.currentVersion,
+            latestVersion: check.latestVersion,
+            message: '找不到直接安裝檔連結，已開啟瀏覽器前往版本頁手動下載升級。'
+          };
+        }
+        return { ok: false, method: 'installer', error: '找不到新版下載網址' };
       }
       return fs.existsSync(path.join(this.projectRoot, '.git')) ? await this._updateViaGit(check) : await this._updateViaZip(check, fetchFn);
     } finally {

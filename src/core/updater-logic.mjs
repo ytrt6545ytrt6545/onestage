@@ -117,6 +117,16 @@ export function degradedResult(currentVersion, extra = {}) {
   return { ok: false, currentVersion, latestVersion: currentVersion, hasUpdate: false, ...extra };
 }
 
+/** 淨化下載安裝檔名：僅保留安全字元並確保以 .exe 結尾。 */
+export function sanitizeInstallerFilename(name, fallbackVersion = '') {
+  const safeVer = String(fallbackVersion || 'latest').replace(/[^a-zA-Z0-9._-]/g, '') || 'latest';
+  const fallback = `OneStage-Setup-${safeVer}.exe`;
+  const base = String(name || '').split(/[\\/]/).pop() || '';
+  const cleaned = base.replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!cleaned || !/\.exe$/i.test(cleaned)) return fallback;
+  return cleaned;
+}
+
 /** state.updater 初始值。 */
 export function emptyUpdaterState() {
   return {
@@ -132,6 +142,11 @@ export function emptyUpdaterState() {
     releaseUrl: '',
     installerUrl: '',
     installerName: '',
+    downloadPercent: 0,
+    downloadedBytes: 0,
+    totalBytes: 0,
+    installerPath: '',
+    launchingInstaller: false,
     lastCheckedAt: 0
   };
 }

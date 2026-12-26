@@ -97,10 +97,36 @@ export function initLibraryToolbarExtras({ sendCmd, setStatusBanner, onAdminChan
     if (res?.ok === false) setStatusBanner?.(`⚠️ 無法開啟資料夾：${res.error || ''}`);
   };
 
+  const btnSync = document.createElement('button');
+  btnSync.id = 'btn-lib-cloud-sync';
+  btnSync.className = 'btn btn-sm btn-prep-only';
+  btnSync.type = 'button';
+  btnSync.textContent = '☁️ 同步';
+  btnSync.title = '重新同步雲端素材清單（含已刪除可重新下載的雲端素材）';
+  btnSync.onclick = async () => {
+    const oldText = btnSync.textContent;
+    btnSync.disabled = true;
+    btnSync.textContent = '⏳ 同步中…';
+    setStatusBanner?.('⏳ 正在重新同步雲端素材清單…');
+    try {
+      const res = await sendCmd({ cmd: 'LIBRARY_CLOUD_SYNC' });
+      if (!res?.ok) {
+        setStatusBanner?.(`⚠️ 同步雲端素材失敗：${res?.error || '請檢查網路連線'}`);
+      } else if (res.result?.offline) {
+        setStatusBanner?.(`⚠️ 目前離線，已載入本機快取清單（共 ${res.result.count || 0} 筆）`);
+      } else {
+        setStatusBanner?.(`✅ 已同步雲端素材清單（共 ${res.result?.count || 0} 筆，未下載素材已顯示於清單下方）`);
+      }
+    } finally {
+      btnSync.disabled = false;
+      btnSync.textContent = oldText;
+    }
+  };
+
   const btnImport = document.getElementById('btn-lib-import');
   if (btnImport) toolbar.insertBefore(btnWeb, btnImport);
   else toolbar.appendChild(btnWeb);
-  toolbar.appendChild(btnFolder);
+  toolbar.append(btnSync, btnFolder);
   initCloudAdmin({ toolbar, sendCmd, setStatusBanner, onStatusChanged: onAdminChanged });
 }
 
@@ -152,9 +178,20 @@ export function appendLibraryExtraOps({ item, ops, sendCmd, setStatusBanner }) {
     bRedl.textContent = '☁️↺';
     bRedl.title = '重新從雲端下載乾淨原版並覆蓋目前檔案';
     bRedl.onclick = async () => {
-      setStatusBanner?.(`⏳ 正在重新下載「${item.title}」雲端原版…`);
-      const res = await sendCmd({ cmd: 'LIBRARY_CLOUD_DOWNLOAD', cloudId: item.meta.cloudId, force: true });
-      if (res?.ok) setStatusBanner?.(`✅ 已重下「${item.title}」雲端原版`);
+      const cardEl = bRedl.closest('.lib-card');
+      bRedl.disabled = true;
+      bRedl.textContent = '⏳';
+      cardEl?.classList.add('is-downloading');
+      setStatusBanner?.(`⏳ 正在從雲端重新下載「${item.title}」原版…`);
+      try {
+        const res = await sendCmd({ cmd: 'LIBRARY_CLOUD_DOWNLOAD', cloudId: item.meta.cloudId, force: true });
+        if (res?.ok) setStatusBanner?.(`✅ 已重下「${item.title}」雲端原版`);
+        else setStatusBanner?.(`⚠️ 重下「${item.title}」失敗：${res?.error || '請檢查網路連線'}`);
+      } finally {
+        bRedl.disabled = false;
+        bRedl.textContent = '☁️↺';
+        cardEl?.classList.remove('is-downloading');
+      }
     };
     ops.appendChild(bRedl);
   }
@@ -215,19 +252,32 @@ export function renderCloudLibraryCards({ state, libGrid, activeFilter, searchQu
     const ops = document.createElement('div');
     ops.className = 'lib-ops';
 
+    const dlStatus = document.createElement('div');
+    dlStatus.className = 'lib-dl-status';
+    dlStatus.hidden = true;
+
     async function downloadAndLoad(btn, loadSlot) {
       const oldText = btn.textContent;
-      btn.disabled = true;
+      const allBtns = [...card.querySelectorAll('button')];
+      card.classList.add('is-downloading');
+      dlStatus.hidden = false;
+      dlStatus.textContent = '⏳ 正在從雲端下載，請稍候…';
+      for (const b of allBtns) b.disabled = true;
       btn.textContent = '⏳ 下載中…';
-      setStatusBanner?.(`⏳ 正在下載雲端素材「${item.title}」…`);
+      setStatusBanner?.(`⏳ 正在從雲端下載「${item.title}」…`);
       try {
         const res = await sendCmd({ cmd: 'LIBRARY_CLOUD_DOWNLOAD', cloudId: item.id });
-        if (!res?.ok) return;
+        if (!res?.ok) {
+          dlStatus.textContent = `⚠️ 下載失敗：${res?.error || '請檢查網路連線'}`;
+          setStatusBanner?.(`⚠️ 下載「${item.title}」失敗：${res?.error || '請檢查網路連線'}`);
+          return;
+        }
         const localId = res.result?.item?.id || item.id;
-        setStatusBanner?.(`✅ 已下載「${item.title}」`);
+        setStatusBanner?.(`✅ 已下載「${item.title}」並加入永久素材庫`);
         if (loadSlot) await sendCmd({ cmd: 'LIBRARY_LOAD', libraryId: localId, slot: loadSlot });
       } finally {
-        btn.disabled = false;
+        card.classList.remove('is-downloading');
+        for (const b of allBtns) b.disabled = false;
         btn.textContent = oldText;
       }
     }
@@ -255,7 +305,7 @@ export function renderCloudLibraryCards({ state, libGrid, activeFilter, searchQu
       ops.appendChild(bPvw);
     }
 
-    metaCol.append(info, ops);
+    metaCol.append(info, dlStatus, ops);
     row.append(thumb, metaCol);
     card.appendChild(row);
     libGrid.appendChild(card);

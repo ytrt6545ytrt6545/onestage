@@ -29,7 +29,7 @@ import { createAiControlServer } from '../ai/ai-control-server.mjs';
 import { createVoiceMacroStore } from '../core/voice-macro-store.mjs';
 import { createVoiceSttService } from '../ai/voice-stt-service.mjs';
 import { createVoiceModelDownloader } from '../ai/voice-model-downloader.mjs';
-import { resolveRuntimePaths, schedulePackagedUpdateCheck } from './runtime-paths.mjs';
+import { resolveRuntimePaths, schedulePackagedUpdateCheck, wireUpdaterOptions } from './runtime-paths.mjs';
 import { createWindowCoordinator } from './window-coordinator.mjs';
 import { createWebDeckDriver } from './web-deck-driver.mjs';
 import { createWebDeckMediaBridge } from './web-deck-media-bridge.mjs';
@@ -86,7 +86,7 @@ const displayManager = createVirtualDisplayManager({
     projectRoot: PROJECT_ROOT
   })
 });
-const updater = createUpdater({ projectRoot: PROJECT_ROOT, isPackaged: IS_PACKAGED, openExternalFn: (url) => shell.openExternal(url) }); // 端點與模式可由 ONESTAGE_UPDATE_* 覆寫
+const updater = createUpdater(wireUpdaterOptions({ projectRoot: PROJECT_ROOT, isPackaged: IS_PACKAGED, openExternalFn: (url) => shell.openExternal(url), getStore: () => store, onShutdown: gracefulShutdown })); // 端點與模式可由 ONESTAGE_UPDATE_* 覆寫
 const wordDriver = createWordDriver({ cacheDir: path.join(DATA_DIR, 'doc-cache') });
 const amrtfRegistry = new AmrtfLessonRegistry({
   storePath: path.join(DATA_DIR, 'series-latest.json'),

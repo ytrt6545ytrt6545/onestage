@@ -15,6 +15,7 @@ onestage_skip_uninit_prompt:
     IfSilent onestage_skip_cleanup
     RMDir /r "$APPDATA\OneStage"
     RMDir /r "$LOCALAPPDATA\onestage-updater"
+    RMDir /r "$TEMP\onestage-update"
   onestage_skip_cleanup:
   ${endIf}
 !macroend

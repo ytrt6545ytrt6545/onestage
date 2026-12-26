@@ -12,7 +12,7 @@ export const UPDATER_COMMAND_SPECS = Object.freeze({
     }
   },
   UPDATER_APPLY: {
-    description: '下載並套用新版（Git 倉庫走 pull，隨身版走 ZIP 熱覆蓋；絕對保護 data/、.env、logs/）。PGM 非 idle（演出中）一律拒絕回 UPDATER_BUSY_ON_AIR；成功後 state.updater.needsRestart=true，不會自動重啟。',
+    description: '下載並套用新版（打包安裝版自動在 App 內直下 Setup.exe、回報下載進度並自動關閉啟動安裝；Git 倉庫走 pull，隨身版走 ZIP 熱覆蓋；絕對保護 data/、.env、logs/）。PGM 非 idle（演出中）一律拒絕回 UPDATER_BUSY_ON_AIR；Git/ZIP 成功後 state.updater.needsRestart=true，安裝版則 state.updater.launchingInstaller=true。',
     params: {}
   }
 });

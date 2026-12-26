@@ -135,7 +135,7 @@ body[data-work-mode="live"] #btn-clear-rundown,
 body[data-work-mode="live"] #btn-lib-import,
 body[data-work-mode="live"] .cue-drag,
 body[data-work-mode="live"] .pad-ops,
-body[data-work-mode="live"] .status-banner:not(.is-loading) {
+body[data-work-mode="live"] .status-banner:not(.is-loading):not(.is-error) {
   display: none !important;
 }
 body[data-work-mode="live"] .cue-item {
@@ -212,3 +212,78 @@ body.is-compact-win .work-mode-btn { padding: 2px 6px; font-size: 10.5px; }
 .dock-tab-btn[hidden] { display: none !important; }
 .dock-tabs-bar { justify-content: flex-start; }
 .dock-tabs-bar .status-banner { margin-left: auto; }
+
+/* 高可視浮動狀態通知條（#console-toast）與狀態列色階 */
+.console-toast {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  max-width: min(640px, 90vw);
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  border: 2px solid transparent;
+  letter-spacing: 0.01em;
+}
+.console-toast[hidden] { display: none !important; }
+.console-toast[data-tone="loading"] {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #f59e0b;
+  animation: osPulseBorder 1.1s ease-in-out infinite;
+}
+.console-toast[data-tone="error"] {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #991b1b;
+}
+.console-toast[data-tone="success"] {
+  background: #059669;
+  color: #ffffff;
+  border-color: #047857;
+}
+.console-toast[data-tone="info"] {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #475569;
+}
+.status-banner.is-error {
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 800;
+  border: 1px solid #ef4444;
+  padding: 1px 7px;
+  border-radius: 5px;
+}
+.status-banner.is-success {
+  color: #047857;
+  font-weight: 700;
+}
+
+/* 雲端素材下載中高亮狀態 */
+.lib-card.is-downloading {
+  border-color: #f59e0b !important;
+  background: #fffbeb !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+  animation: osPulseBorder 1.1s ease-in-out infinite;
+}
+.lib-dl-status {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+.lib-dl-status[hidden] { display: none !important; }
+@keyframes osPulseBorder {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45), 0 10px 24px rgba(0, 0, 0, 0.22); }
+  50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.18), 0 10px 24px rgba(0, 0, 0, 0.22); }
+}

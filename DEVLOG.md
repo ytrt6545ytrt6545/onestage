@@ -1,5 +1,25 @@
 # OneStage (壹舞台) — 開發與踩坑日誌 (DEVLOG)
 
+## [v1.2.0] - 2026-12-26 (打包版方案 A 更新 ＋ 5 項實測體驗與 Bug 一次修復)
+
+### 一、 5 項實測問題修復
+1. **PGM 播完回主視覺同步顯示（`public/console.js`、`public/console-video-bar.js`）**：修正 `renderMonitor()` 在 `pgm.type === 'idle'` 且已設定 `keyVisualSource` 時誤顯「PGM 舞台待命」的問題，改為同步預覽主視覺圖片；切換「播完：主視覺」若尚未選圖會跳出醒目警告。
+2. **雲端素材下載視覺回饋強化（`public/console-library-tools.js`）**：下載／重下期間整張卡片套用 `.is-downloading` 亮黃脈衝、鎖定所有按鈕防連點並顯示卡片內下載狀態條與失敗提示。
+3. **高可視系統狀態浮動通知條（`public/console-status-toast.js`、`public/workspace-ui.css`、`public/console.js`、`public/console-updater-ui.js`）**：新增 `#console-toast` 頂部浮動高對比通知（載入亮黃脈衝常駐、錯誤紅底白字且演出模式強制可見、成功翠綠自動淡出），並與 `#status-banner` 及更新器共用 `window.__onestageNotify`。
+4. **刪除雲端素材即刻復位＋手動同步（`src/core/library-command-handlers.mjs`、`public/console-library-tools.js`）**：`LIBRARY_REMOVE` 刪除時同步將 `state.cloudLibrary` 對應項復位為 `downloaded: false`、`localLibraryId: null`，免重開即刻重現為未下載卡片；工具列新增 `☁️ 同步` 按鈕（`#btn-lib-cloud-sync`）。
+5. **反安裝乾淨清除更新暫存（`build/installer.nsh`）**：`customUnInstall` 非升級分支追加 `RMDir /r "$TEMP\onestage-update"`。
+
+### 二、 方案 A 更新器核心改動
+- **`src/core/updater-logic.mjs`**：新增 `sanitizeInstallerFilename()`（0-DOM），`emptyUpdaterState()` 增列 `downloadPercent`、`downloadedBytes`、`totalBytes`、`installerPath`、`launchingInstaller`。
+- **`src/core/stage-store.mjs`**：新增 `updateUpdaterState(partial)`，以 `UPDATER_STATE_SYNC` 推播即時下載進度。
+- **`src/cartridges/updater/installer-downloader.mjs` & `updater.mjs`**：打包版（`isPackaged`）有 `installerUrl` 時委派 `downloadAndLaunchInstaller()` 串流下載至 `%TEMP%\onestage-update\`（`.part` 暫存原子落地），驗證非空、`content-length` 完整與 Windows PE `MZ` 標頭，二次檢查 `canInstallNowFn()`（防下載期間進入演出），隨後以 `detached` `spawn` 啟動安裝檔並觸發 `onBeforeQuitForUpdate`（無 `.exe` 資產則保留降級 `openExternalFn(releaseUrl)`），兩檔皆維持 `<= 320` 行。
+- **`src/core/updater-handlers.mjs` & `src/core/schema-updater-specs.mjs`**：同步 `launchingInstaller`／`installerPath` 狀態與 AI 指令合約說明。
+- **`src/electron/runtime-paths.mjs` & `src/electron/main.mjs`**：以 `wireUpdaterOptions()` 注入 `onProgress`、`canInstallNowFn` 與 `onBeforeQuitForUpdate`（延遲 350ms 執行 `gracefulShutdown()`），維持 `main.mjs < 250` 行中樞硬鎖。
+- **`public/console-updater-ui.js`**：於 `#btn-updater`、`#btn-updater-pill` 與 `#status-banner` 即時顯示下載百分比／MB 進度、安裝啟動狀態與失敗訊息。
+- **`test/updater.test.mjs`**：新增 6 項方案 A 測試（檔名淨化、PE 串流進度與自動啟動／關閉、非 MZ／HTTP 500／截斷清理 `.part`、演出中攔截、無 `.exe` 降級、`updateUpdaterState` 狀態投影），維持零外部腳本與 `< 400` 行護欄。
+
+---
+
 ## [v1.0.0] - 2026-12-24 (Windows NSIS 一鍵極速安裝版、官方 LOGO、方案 2 更新與語音模型按需下載正式發佈)
 
 ### 一、 核心成果與發佈資產
