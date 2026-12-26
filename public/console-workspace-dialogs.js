@@ -3,6 +3,7 @@
  */
 
 import { WORKSPACE_MODULE_META } from '/core/workspace-profile-logic.mjs';
+import { svgIcon, setIconText, PROFILE_ICON_NAME, MODULE_ICON_NAME } from './console-icons.js';
 
 export function createWorkspaceDialogs({ getState, sendCmd, setStatusBanner, onDismissLauncher }) {
   const launcherOverlay = document.getElementById('workspace-launcher-overlay');
@@ -52,7 +53,7 @@ export function createWorkspaceDialogs({ getState, sendCmd, setStatusBanner, onD
     const btnCustAll = document.createElement('button');
     btnCustAll.type = 'button';
     btnCustAll.className = 'btn btn-xs';
-    btnCustAll.textContent = '🧩 管理與自訂 4 張情境卡';
+    setIconText(btnCustAll, 'sliders', '管理與自訂 4 張情境卡');
     btnCustAll.onclick = () => openCustomDialog(getState()?.workspace?.activeProfileId || 'presentation');
     foot.append(remLabel, btnCustAll);
 
@@ -64,7 +65,7 @@ export function createWorkspaceDialogs({ getState, sendCmd, setStatusBanner, onD
     const head = document.createElement('div');
     head.className = 'study-head';
     const h3 = document.createElement('h3');
-    h3.textContent = '🧩 自訂情境工作台與 8 顆功能積木';
+    setIconText(h3, 'sliders', ' 自訂情境工作台與 8 顆功能積木');
     const btnClose = document.createElement('button');
     btnClose.id = 'btn-ws-custom-close';
     btnClose.type = 'button';
@@ -106,10 +107,10 @@ export function createWorkspaceDialogs({ getState, sendCmd, setStatusBanner, onD
     customTheme.className = 'input-ctl';
     const optL = document.createElement('option');
     optL.value = 'light';
-    optL.textContent = '☀️ 柔和淺色（適合明亮環境／一般使用）';
+    optL.textContent = '柔和淺色（適合明亮環境／一般使用）';
     const optD = document.createElement('option');
     optD.value = 'dark';
-    optD.textContent = '🌙 深色暗房（適合昏暗禮堂／專業導播）';
+    optD.textContent = '深色暗房（適合昏暗禮堂／專業導播）';
     customTheme.append(optL, optD);
     fTheme.append(sTheme, customTheme);
 
@@ -171,7 +172,7 @@ export function createWorkspaceDialogs({ getState, sendCmd, setStatusBanner, onD
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `btn btn-xs ${p.id === cur.id ? 'btn-dark' : ''}`;
-      b.textContent = `${p.icon} ${p.name}`;
+      setIconText(b, PROFILE_ICON_NAME[p.id] || 'layers', p.name);
       b.onclick = () => {
         editingProfileId = p.id;
         renderCustomDialog(getState()?.workspace || ws);
@@ -196,7 +197,7 @@ export function createWorkspaceDialogs({ getState, sendCmd, setStatusBanner, onD
       };
       const wrap = document.createElement('span');
       const strong = document.createElement('strong');
-      strong.textContent = `${meta.icon} ${meta.label}`;
+      setIconText(strong, MODULE_ICON_NAME[meta.key] || 'layers', ` ${meta.label}`);
       const small = document.createElement('small');
       small.textContent = meta.desc;
       wrap.append(strong, small);
@@ -227,7 +228,7 @@ export function createWorkspaceDialogs({ getState, sendCmd, setStatusBanner, onD
       top.className = 'ws-card-top';
       const icon = document.createElement('span');
       icon.className = 'ws-card-icon';
-      icon.textContent = p.icon;
+      icon.appendChild(svgIcon(PROFILE_ICON_NAME[p.id] || 'layers'));
       const title = document.createElement('span');
       title.className = 'ws-card-title';
       title.textContent = p.name;
@@ -254,7 +255,7 @@ export function createWorkspaceDialogs({ getState, sendCmd, setStatusBanner, onD
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'btn btn-xs ws-card-edit';
-      editBtn.textContent = '⚙️ 自訂';
+      setIconText(editBtn, 'settings', '自訂');
       editBtn.onclick = (ev) => {
         ev.stopPropagation();
         openCustomDialog(p.id);

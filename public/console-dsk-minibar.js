@@ -4,6 +4,7 @@
  */
 
 import { resolveWorkspaceVisibility } from '/core/workspace-profile-logic.mjs';
+import { setIconText } from './console-icons.js';
 
 function formatRemain(cd, nowMs) {
   if (!cd) return '00:00';
@@ -62,7 +63,7 @@ export function createConsoleDskMinibar({ getState, sendCmd }) {
   const btnPause = document.createElement('button');
   btnPause.type = 'button';
   btnPause.className = 'btn btn-xs';
-  btnPause.textContent = '⏯';
+  setIconText(btnPause, 'pause', '', { ariaLabel: '暫停或繼續倒數' });
   btnPause.title = '暫停／繼續倒數';
   timerOps.append(btnMinus, btnPlus, btnPause);
 
@@ -72,12 +73,12 @@ export function createConsoleDskMinibar({ getState, sendCmd }) {
   const btnAllOff = document.createElement('button');
   btnAllOff.type = 'button';
   btnAllOff.className = 'btn btn-xs btn-active-red';
-  btnAllOff.textContent = '⬛ DSK 全滅';
+  setIconText(btnAllOff, 'square', 'DSK 全滅');
 
   const btnEdit = document.createElement('button');
   btnEdit.type = 'button';
   btnEdit.className = 'btn btn-xs';
-  btnEdit.textContent = '🎨 編輯';
+  setIconText(btnEdit, 'sliders', '編輯');
   btnEdit.title = '展開完整 DSK 編輯工作台';
 
   bar.append(lbl, cardTrack.btn, badgeTrack.btn, clockTrack.btn, timerTrack.btn, timerOps, spacer, btnAllOff, btnEdit);
@@ -128,7 +129,9 @@ export function createConsoleDskMinibar({ getState, sendCmd }) {
     badgeTrack.btn.classList.toggle('is-on-air', Boolean(dsk.badge?.visible));
     clockTrack.btn.classList.toggle('is-on-air', Boolean(dsk.clock?.visible));
     timerTrack.btn.classList.toggle('is-on-air', Boolean(dsk.countdown?.visible));
-    btnPause.textContent = dsk.countdown?.paused ? '▶' : '⏸';
+    setIconText(btnPause, dsk.countdown?.paused ? 'play' : 'pause', '', {
+      ariaLabel: dsk.countdown?.paused ? '繼續倒數' : '暫停倒數'
+    });
     btnPause.disabled = !dsk.countdown?.visible;
     btnMinus.disabled = !dsk.countdown?.visible;
     btnPlus.disabled = !dsk.countdown?.visible;

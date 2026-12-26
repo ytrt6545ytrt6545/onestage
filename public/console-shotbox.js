@@ -11,11 +11,8 @@ import {
   getLibraryTypeBadge,
   computeShotboxPadStatus
 } from '/core/shotbox-logic.mjs';
-import {
-  initLibraryToolbarExtras,
-  appendLibraryExtraOps,
-  renderCloudLibraryCards
-} from './console-library-tools.js';
+import { initLibraryToolbarExtras, appendLibraryExtraOps, renderCloudLibraryCards } from './console-library-tools.js';
+import { svgIcon, setIconText, stripLeadingEmoji, MEDIA_ICON_NAME } from './console-icons.js';
 
 const MIME_PANEL = 'application/x-onestage-panel';
 const MIME_CUE = 'application/x-onestage-cue';
@@ -48,7 +45,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
   if (shotboxPanel && !pgmWarnEl) {
     pgmWarnEl = document.createElement('div');
     pgmWarnEl.className = 'shotbox-pgm-warn';
-    pgmWarnEl.textContent = '⚠️ 直上模式：點擊立即輸出到舞台';
+    setIconText(pgmWarnEl, 'alert-triangle', ' 直上模式：點擊立即輸出到舞台');
     pgmWarnEl.hidden = true;
     padGrid.parentElement.insertBefore(pgmWarnEl, padGrid);
   }
@@ -73,7 +70,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `btn btn-sm pill-btn ${activeCat === cat.id ? 'btn-dark' : ''}`;
-      btn.textContent = cat.label;
+      setIconText(btn, MEDIA_ICON_NAME[cat.id] || 'layout-grid', stripLeadingEmoji(cat.label));
       btn.onclick = () => {
         activeCat = cat.id;
         renderFilterPills();
@@ -95,7 +92,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
     if (bgAudioBar) {
       const playing = Boolean(state.bgAudio?.playing);
       bgAudioBar.hidden = !playing;
-      if (bgAudioTitle) bgAudioTitle.textContent = `🎵 背景音: ${state.bgAudio?.title || ''}`;
+      if (bgAudioTitle) setIconText(bgAudioTitle, 'music', `背景音: ${state.bgAudio?.title || ''}`);
     }
 
     padGrid.innerHTML = '';
@@ -122,7 +119,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
         const ren = document.createElement('button');
         ren.type = 'button';
         ren.className = 'pad-rename';
-        ren.textContent = '✎';
+        setIconText(ren, 'pencil', '', { ariaLabel: `修改常用格 ${padId} 名稱` });
         ren.title = '修改此格常用短名（留空恢復原名，不動原檔名）';
         ren.onclick = async (ev) => {
           ev.stopPropagation();
@@ -136,29 +133,32 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
           if (nextLabel === null) return;
           const res = await sendCmd({ cmd: 'SHOTBOX_RENAME', padId, customLabel: nextLabel });
           if (res?.ok) {
-            setStatusBanner?.(nextLabel ? `✏️ 常用格 ${padId} 已改名為「${nextLabel}」` : `✏️ 常用格 ${padId} 已恢復原名`);
+            setStatusBanner?.(nextLabel ? `常用格 ${padId} 已改名為「${nextLabel}」` : `常用格 ${padId} 已恢復原名`);
           }
         };
 
         const clr = document.createElement('button');
         clr.type = 'button';
         clr.className = 'pad-clear';
-        clr.textContent = '×';
+        setIconText(clr, 'x', '', { ariaLabel: `移除常用格 ${padId}` });
         clr.title = '移除此格常用';
         clr.onclick = (ev) => {
           ev.stopPropagation();
           sendCmd({ cmd: 'SHOTBOX_ASSIGN', padId, libraryId: '' });
-          setStatusBanner?.(`🗑️ 已移除常用格 ${padId}`);
+          setStatusBanner?.(`已移除常用格 ${padId}`);
         };
         padOps.append(ren, clr);
         topRow.appendChild(padOps);
       }
 
       const body = document.createElement('div');
-      body.className = 'pad-label';
-      body.textContent = item
-        ? `${badge?.icon || ''} ${slot.customLabel || item.title}`
-        : '拖入此格';
+      if (item) {
+        body.className = 'pad-label';
+        setIconText(body, MEDIA_ICON_NAME[item.type] || 'layers', slot.customLabel || item.title);
+      } else {
+        body.className = 'pad-empty-wrap';
+        body.append(svgIcon('plus'), Object.assign(document.createElement('span'), { className: 'pad-empty-idx', textContent: String(padId) }));
+      }
 
       if (item) {
         btn.append(topRow, body);
@@ -237,7 +237,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
     if (filtered.length === 0 && !hasCloudPending) {
       const empty = document.createElement('div');
       empty.className = 'lib-empty';
-      empty.textContent = '尚無符合條件的永久素材，可點擊右側「＋ 匯入」或「🌐 ＋ 網址」加入常用素材。';
+      empty.textContent = '尚無符合條件的永久素材，可點擊右側「＋ 匯入」或「＋ 網址」加入常用素材。';
       libGrid.appendChild(empty);
       return;
     }
@@ -269,10 +269,10 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
         img.loading = 'lazy';
         img.alt = '';
         img.src = mediaUrlFor(item.source);
-        img.onerror = () => { thumb.textContent = badge.icon || '🖼️'; };
+        img.onerror = () => { thumb.replaceChildren(svgIcon(MEDIA_ICON_NAME[item.type] || 'image')); };
         thumb.appendChild(img);
       } else {
-        thumb.textContent = badge.icon || '📄';
+        thumb.appendChild(svgIcon(MEDIA_ICON_NAME[item.type] || 'file-text'));
       }
 
       const metaCol = document.createElement('div');
@@ -298,7 +298,7 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
         const bPlay = document.createElement('button');
         bPlay.type = 'button';
         bPlay.className = `btn btn-sm ${status === 'bg-audio-on' ? 'btn-active-green' : 'btn-dark'}`;
-        bPlay.textContent = status === 'bg-audio-on' ? '■ 停止背景音' : '🎵 純播背景音';
+        setIconText(bPlay, status === 'bg-audio-on' ? 'square' : 'music', status === 'bg-audio-on' ? '停止背景音' : '純播背景音');
         bPlay.onclick = () => sendCmd({ cmd: 'LIBRARY_LOAD', libraryId: item.id, slot: 'pgm' });
         ops.appendChild(bPlay);
       } else {
@@ -319,19 +319,19 @@ export function createConsoleShotbox({ getState, sendCmd, setStatusBanner, promp
       const bRen = document.createElement('button');
       bRen.type = 'button';
       bRen.className = 'btn btn-sm btn-prep-only';
-      bRen.textContent = '✏️';
+      setIconText(bRen, 'pencil', '', { ariaLabel: '修改素材顯示名稱' });
       bRen.title = '修改顯示名稱（不動電腦原始檔名）';
       bRen.onclick = async () => {
         const nextTitle = await promptRename?.({ heading: '修改素材顯示名稱', value: item.title });
         if (nextTitle === null || nextTitle === item.title) return;
         const res = await sendCmd({ cmd: 'LIBRARY_RENAME', libraryId: item.id, title: nextTitle });
-        if (res?.ok) setStatusBanner?.(`✏️ 素材已改名為「${nextTitle}」（原檔名不變）`);
+        if (res?.ok) setStatusBanner?.(`素材已改名為「${nextTitle}」（原檔名不變）`);
       };
 
       const bDel = document.createElement('button');
       bDel.type = 'button';
       bDel.className = 'btn btn-sm btn-prep-only';
-      bDel.textContent = '🗑️';
+      setIconText(bDel, 'trash', '', { ariaLabel: '從永久素材庫移除' });
       bDel.title = '從永久素材庫移除';
       bDel.onclick = () => sendCmd({ cmd: 'LIBRARY_REMOVE', libraryId: item.id });
 

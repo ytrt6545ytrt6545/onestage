@@ -4,6 +4,7 @@
 
 import { resolveWorkspaceVisibility, hasActiveDskOutput } from '/core/workspace-profile-logic.mjs';
 import { createWorkspaceDialogs } from './console-workspace-dialogs.js';
+import { svgIcon, setIconText, PROFILE_ICON_NAME } from './console-icons.js';
 
 const IS_POPOUT = Boolean(new URLSearchParams(window.location.search).get('panel'));
 
@@ -43,7 +44,7 @@ export function createConsoleWorkspaceUi({ getState, sendCmd, setStatusBanner, o
       b.type = 'button';
       b.className = `ws-menu-item ${vis.activeProfileId === p.id ? 'is-active' : ''}`;
       const ic = document.createElement('span');
-      ic.textContent = p.icon;
+      ic.appendChild(svgIcon(PROFILE_ICON_NAME[p.id] || 'layers'));
       const col = document.createElement('span');
       col.textContent = p.name;
       const sub = document.createElement('span');
@@ -64,7 +65,7 @@ export function createConsoleWorkspaceUi({ getState, sendCmd, setStatusBanner, o
     const bCust = document.createElement('button');
     bCust.type = 'button';
     bCust.className = 'ws-menu-item';
-    bCust.textContent = '🧩 自訂目前情境與 8 顆積木…';
+    setIconText(bCust, 'sliders', '自訂目前情境與 8 顆積木…');
     bCust.onclick = () => {
       closeProfileMenu();
       dialogs.openCustomDialog(vis.activeProfileId || 'presentation');
@@ -72,7 +73,7 @@ export function createConsoleWorkspaceUi({ getState, sendCmd, setStatusBanner, o
     const bHome = document.createElement('button');
     bHome.type = 'button';
     bHome.className = 'ws-menu-item';
-    bHome.textContent = '🏠 開啟啟動 4 張情境卡';
+    setIconText(bHome, 'home', '開啟啟動 4 張情境卡');
     bHome.onclick = () => {
       closeProfileMenu();
       forceShowLauncher = true;
@@ -89,9 +90,11 @@ export function createConsoleWorkspaceUi({ getState, sendCmd, setStatusBanner, o
     document.body.dataset.deckMode = vis.dualDeck ? 'dual' : 'single';
 
     if (btnProfile) {
-      btnProfile.textContent = vis.activeProfile
-        ? `${vis.activeProfile.icon} ${vis.activeProfile.name} ▾`
-        : '🧩 選擇情境 ▾';
+      if (vis.activeProfile) {
+        setIconText(btnProfile, PROFILE_ICON_NAME[vis.activeProfile.id] || 'layers', vis.activeProfile.name, { suffixIcon: 'chevron-down' });
+      } else {
+        setIconText(btnProfile, 'layers', '選擇情境', { suffixIcon: 'chevron-down' });
+      }
     }
     if (pgmTally) {
       pgmTally.textContent = vis.dualDeck ? 'PGM 現場播出' : '舞台輸出';
@@ -206,7 +209,7 @@ export function createConsoleWorkspaceUi({ getState, sendCmd, setStatusBanner, o
       ev.preventDefault();
       const cur = getState()?.workspace?.workMode === 'live' ? 'prep' : 'live';
       sendCmd({ cmd: 'UI_WORK_MODE_SET', mode: cur });
-      setStatusBanner?.(cur === 'live' ? '🎬 已切換至演出模式（編輯與刪除已鎖定）' : '✏️ 已切換至備課模式（可自由編輯與排序）');
+      setStatusBanner?.(cur === 'live' ? '已切換至演出模式（編輯與刪除已鎖定）' : '已切換至備課模式（可自由編輯與排序）');
     }
   });
 

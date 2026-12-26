@@ -6,6 +6,7 @@
  */
 
 import { initCloudAdmin, appendCloudAdminCardCheckbox } from './console-cloud-admin.js';
+import { svgIcon, setIconText, MEDIA_ICON_NAME } from './console-icons.js';
 
 const FILE_TYPES = new Set(['ppt', 'pdf', 'word', 'video', 'image', 'audio']);
 const TYPE_BADGE = {
@@ -78,7 +79,7 @@ export function initLibraryToolbarExtras({ sendCmd, setStatusBanner, onAdminChan
   btnWeb.id = 'btn-lib-add-web';
   btnWeb.className = 'btn btn-sm btn-prep-only';
   btnWeb.type = 'button';
-  btnWeb.textContent = '🌐 ＋ 網址';
+  setIconText(btnWeb, 'globe', '網址');
   btnWeb.title = '新增網頁素材到永久素材庫（支援需登入的網站）';
   btnWeb.onclick = () => {
     const dlg = ensureWebAddDialog({ sendCmd, setStatusBanner });
@@ -90,36 +91,35 @@ export function initLibraryToolbarExtras({ sendCmd, setStatusBanner, onAdminChan
   btnFolder.id = 'btn-lib-open-folder';
   btnFolder.className = 'btn btn-sm btn-prep-only';
   btnFolder.type = 'button';
-  btnFolder.textContent = '📂 資料夾';
+  setIconText(btnFolder, 'folder', '資料夾');
   btnFolder.title = '開啟永久素材庫檔案資料夾';
   btnFolder.onclick = async () => {
     const res = await window.onestage?.openLibraryFolder?.();
-    if (res?.ok === false) setStatusBanner?.(`⚠️ 無法開啟資料夾：${res.error || ''}`);
+    if (res?.ok === false) setStatusBanner?.(`無法開啟資料夾：${res.error || ''}`);
   };
 
   const btnSync = document.createElement('button');
   btnSync.id = 'btn-lib-cloud-sync';
   btnSync.className = 'btn btn-sm btn-prep-only';
   btnSync.type = 'button';
-  btnSync.textContent = '☁️ 同步';
+  setIconText(btnSync, 'cloud', '同步');
   btnSync.title = '重新同步雲端素材清單（含已刪除可重新下載的雲端素材）';
   btnSync.onclick = async () => {
-    const oldText = btnSync.textContent;
     btnSync.disabled = true;
-    btnSync.textContent = '⏳ 同步中…';
-    setStatusBanner?.('⏳ 正在重新同步雲端素材清單…');
+    setIconText(btnSync, 'refresh', '同步中…');
+    setStatusBanner?.('正在重新同步雲端素材清單…');
     try {
       const res = await sendCmd({ cmd: 'LIBRARY_CLOUD_SYNC' });
       if (!res?.ok) {
-        setStatusBanner?.(`⚠️ 同步雲端素材失敗：${res?.error || '請檢查網路連線'}`);
+        setStatusBanner?.(`同步雲端素材失敗：${res?.error || '請檢查網路連線'}`);
       } else if (res.result?.offline) {
-        setStatusBanner?.(`⚠️ 目前離線，已載入本機快取清單（共 ${res.result.count || 0} 筆）`);
+        setStatusBanner?.(`目前離線，已載入本機快取清單（共 ${res.result.count || 0} 筆）`);
       } else {
-        setStatusBanner?.(`✅ 已同步雲端素材清單（共 ${res.result?.count || 0} 筆，未下載素材已顯示於清單下方）`);
+        setStatusBanner?.(`已同步雲端素材清單（共 ${res.result?.count || 0} 筆，未下載素材已顯示於清單下方）`);
       }
     } finally {
       btnSync.disabled = false;
-      btnSync.textContent = oldText;
+      setIconText(btnSync, 'cloud', '同步');
     }
   };
 
@@ -135,12 +135,12 @@ export function appendLibraryExtraOps({ item, ops, sendCmd, setStatusBanner }) {
     const bLogin = document.createElement('button');
     bLogin.type = 'button';
     bLogin.className = 'btn btn-sm btn-prep-only';
-    bLogin.textContent = '🔐 登入';
+    setIconText(bLogin, 'lock', '登入');
     bLogin.title = '在獨立視窗登入此網站帳號（登入狀態會自動保留給舞台使用）';
     bLogin.onclick = async () => {
       const res = await window.onestage?.openWebLogin?.(item.source);
-      if (res?.ok === false) setStatusBanner?.(`⚠️ 無法開啟登入視窗：${res.error || ''}`);
-      else setStatusBanner?.('🔐 已開啟獨立登入視窗，登入完成後關閉視窗即可上台');
+      if (res?.ok === false) setStatusBanner?.(`無法開啟登入視窗：${res.error || ''}`);
+      else setStatusBanner?.('已開啟獨立登入視窗，登入完成後關閉視窗即可上台');
     };
     ops.appendChild(bLogin);
   }
@@ -149,24 +149,24 @@ export function appendLibraryExtraOps({ item, ops, sendCmd, setStatusBanner }) {
     const bEdit = document.createElement('button');
     bEdit.type = 'button';
     bEdit.className = 'btn btn-sm btn-prep-only';
-    bEdit.textContent = '📝';
+    setIconText(bEdit, 'file-text', '', { ariaLabel: '編輯原檔' });
     bEdit.title = '用本機預設程式開啟編輯此素材原檔（存檔後自動生效，不掉連結）';
     bEdit.onclick = async () => {
       const res = await window.onestage?.openLibraryFile?.(item.id);
-      if (res?.ok === false) setStatusBanner?.(`⚠️ 無法開啟原檔：${res.error || ''}`);
-      else setStatusBanner?.(`📝 已開啟「${item.title}」原檔，存檔後自動套用`);
+      if (res?.ok === false) setStatusBanner?.(`無法開啟原檔：${res.error || ''}`);
+      else setStatusBanner?.(`已開啟「${item.title}」原檔，存檔後自動套用`);
     };
 
     const bRep = document.createElement('button');
     bRep.type = 'button';
     bRep.className = 'btn btn-sm btn-prep-only';
-    bRep.textContent = '🔄';
+    setIconText(bRep, 'refresh', '', { ariaLabel: '替換檔案' });
     bRep.title = '選取新檔原地替換（保留名稱、流程與常用 6 格綁定）';
     bRep.onclick = async () => {
       const fp = await window.onestage?.pickFile?.(item.type === 'ppt' ? 'ppt' : 'library', 'library');
       if (!fp) return;
       const res = await sendCmd({ cmd: 'LIBRARY_REPLACE_FILE', libraryId: item.id, source: fp });
-      if (res?.ok) setStatusBanner?.(`🔄 已替換「${item.title}」檔案（所有連結已保留）`);
+      if (res?.ok) setStatusBanner?.(`已替換「${item.title}」檔案（所有連結已保留）`);
     };
     ops.append(bEdit, bRep);
   }
@@ -175,21 +175,21 @@ export function appendLibraryExtraOps({ item, ops, sendCmd, setStatusBanner }) {
     const bRedl = document.createElement('button');
     bRedl.type = 'button';
     bRedl.className = 'btn btn-sm btn-prep-only';
-    bRedl.textContent = '☁️↺';
+    setIconText(bRedl, 'cloud-download', '', { ariaLabel: '重下雲端原版' });
     bRedl.title = '重新從雲端下載乾淨原版並覆蓋目前檔案';
     bRedl.onclick = async () => {
       const cardEl = bRedl.closest('.lib-card');
       bRedl.disabled = true;
-      bRedl.textContent = '⏳';
+      setIconText(bRedl, 'refresh', '', { ariaLabel: '下載中' });
       cardEl?.classList.add('is-downloading');
-      setStatusBanner?.(`⏳ 正在從雲端重新下載「${item.title}」原版…`);
+      setStatusBanner?.(`正在從雲端重新下載「${item.title}」原版…`);
       try {
         const res = await sendCmd({ cmd: 'LIBRARY_CLOUD_DOWNLOAD', cloudId: item.meta.cloudId, force: true });
-        if (res?.ok) setStatusBanner?.(`✅ 已重下「${item.title}」雲端原版`);
-        else setStatusBanner?.(`⚠️ 重下「${item.title}」失敗：${res?.error || '請檢查網路連線'}`);
+        if (res?.ok) setStatusBanner?.(`已重下「${item.title}」雲端原版`);
+        else setStatusBanner?.(`重下「${item.title}」失敗：${res?.error || '請檢查網路連線'}`);
       } finally {
         bRedl.disabled = false;
-        bRedl.textContent = '☁️↺';
+        setIconText(bRedl, 'cloud-download', '', { ariaLabel: '重下雲端原版' });
         cardEl?.classList.remove('is-downloading');
       }
     };
@@ -200,11 +200,11 @@ export function appendLibraryExtraOps({ item, ops, sendCmd, setStatusBanner }) {
     const bKv = document.createElement('button');
     bKv.type = 'button';
     bKv.className = 'btn btn-sm btn-prep-only';
-    bKv.textContent = '🖼️';
+    setIconText(bKv, 'image', '', { ariaLabel: '設為舞台主視覺' });
     bKv.title = '設為舞台待機主視覺圖片';
     bKv.onclick = async () => {
       const res = await sendCmd({ cmd: 'STAGE_MEDIA_SET', keyVisualSource: item.source, keyVisualTitle: item.title });
-      if (res?.ok) setStatusBanner?.(`🖼️ 已設「${item.title}」為舞台主視覺`);
+      if (res?.ok) setStatusBanner?.(`已設「${item.title}」為舞台主視覺`);
     };
     ops.appendChild(bKv);
   }
@@ -232,7 +232,7 @@ export function renderCloudLibraryCards({ state, libGrid, activeFilter, searchQu
 
     const thumb = document.createElement('div');
     thumb.className = 'lib-thumb';
-    thumb.textContent = badge.icon;
+    thumb.appendChild(svgIcon(MEDIA_ICON_NAME[item.type] || 'cloud'));
 
     const metaCol = document.createElement('div');
     metaCol.className = 'lib-meta-col';
@@ -242,7 +242,7 @@ export function renderCloudLibraryCards({ state, libGrid, activeFilter, searchQu
     const tag = document.createElement('span');
     tag.className = 'cue-type';
     tag.dataset.type = item.type;
-    tag.textContent = `☁️ ${badge.short}`;
+    setIconText(tag, 'cloud', badge.short);
     const name = document.createElement('span');
     name.className = 'lib-title';
     name.textContent = item.title;
@@ -256,52 +256,51 @@ export function renderCloudLibraryCards({ state, libGrid, activeFilter, searchQu
     dlStatus.className = 'lib-dl-status';
     dlStatus.hidden = true;
 
-    async function downloadAndLoad(btn, loadSlot) {
-      const oldText = btn.textContent;
+    async function downloadAndLoad(btn, loadSlot, label, iconName) {
       const allBtns = [...card.querySelectorAll('button')];
       card.classList.add('is-downloading');
       dlStatus.hidden = false;
-      dlStatus.textContent = '⏳ 正在從雲端下載，請稍候…';
+      dlStatus.textContent = '正在從雲端下載，請稍候…';
       for (const b of allBtns) b.disabled = true;
-      btn.textContent = '⏳ 下載中…';
-      setStatusBanner?.(`⏳ 正在從雲端下載「${item.title}」…`);
+      setIconText(btn, 'refresh', '下載中…');
+      setStatusBanner?.(`正在從雲端下載「${item.title}」…`);
       try {
         const res = await sendCmd({ cmd: 'LIBRARY_CLOUD_DOWNLOAD', cloudId: item.id });
         if (!res?.ok) {
-          dlStatus.textContent = `⚠️ 下載失敗：${res?.error || '請檢查網路連線'}`;
-          setStatusBanner?.(`⚠️ 下載「${item.title}」失敗：${res?.error || '請檢查網路連線'}`);
+          dlStatus.textContent = `下載失敗：${res?.error || '請檢查網路連線'}`;
+          setStatusBanner?.(`下載「${item.title}」失敗：${res?.error || '請檢查網路連線'}`);
           return;
         }
         const localId = res.result?.item?.id || item.id;
-        setStatusBanner?.(`✅ 已下載「${item.title}」並加入永久素材庫`);
+        setStatusBanner?.(`已下載「${item.title}」並加入永久素材庫`);
         if (loadSlot) await sendCmd({ cmd: 'LIBRARY_LOAD', libraryId: localId, slot: loadSlot });
       } finally {
         card.classList.remove('is-downloading');
         for (const b of allBtns) b.disabled = false;
-        btn.textContent = oldText;
+        setIconText(btn, iconName, label);
       }
     }
 
     const bDl = document.createElement('button');
     bDl.type = 'button';
     bDl.className = 'btn btn-sm';
-    bDl.textContent = '☁️ 下載';
-    bDl.onclick = () => downloadAndLoad(bDl, null);
+    setIconText(bDl, 'cloud-download', '下載');
+    bDl.onclick = () => downloadAndLoad(bDl, null, '下載', 'cloud-download');
 
     ops.appendChild(bDl);
     if (item.type === 'audio') {
       const bPlay = document.createElement('button');
       bPlay.type = 'button';
       bPlay.className = 'btn btn-sm btn-dark';
-      bPlay.textContent = '🎵 下載並播放';
-      bPlay.onclick = () => downloadAndLoad(bPlay, 'pgm');
+      setIconText(bPlay, 'music', '下載並播放');
+      bPlay.onclick = () => downloadAndLoad(bPlay, 'pgm', '下載並播放', 'music');
       ops.appendChild(bPlay);
     } else {
       const bPvw = document.createElement('button');
       bPvw.type = 'button';
       bPvw.className = 'btn btn-sm btn-lib-pvw';
       bPvw.textContent = '預監';
-      bPvw.onclick = () => downloadAndLoad(bPvw, 'pvw');
+      bPvw.onclick = () => downloadAndLoad(bPvw, 'pvw', '預監', '');
       ops.appendChild(bPvw);
     }
 

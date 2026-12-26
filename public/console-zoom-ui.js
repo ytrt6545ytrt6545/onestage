@@ -3,6 +3,8 @@
  * 純狀態投影：顯示文字與燈號全來自 state.zoom，所有按鈕一律走 CommandBus。
  */
 
+import { setIconText } from './console-icons.js';
+
 function initZoomUi() {
   const trigger = document.getElementById('btn-topbar-zoom-menu');
   const pill = document.getElementById('zoom-pill');
@@ -33,8 +35,8 @@ function initZoomUi() {
     const text = z.pillText || 'Zoom 模式';
 
     if (trigger) {
-      const dot = tone === 'sharing' ? '🔴 ' : tone === 'meeting' ? '🟢 ' : '';
-      trigger.textContent = `${dot}${text.replace(/^[🔴⚪🎥]\s*/, '')} ▾`;
+      const cleaned = text.replace(/^[🔴⚪🎥]\s*/, '');
+      setIconText(trigger, tone === 'sharing' ? 'circle-dot' : 'video', cleaned, { suffixIcon: 'chevron-down' });
     }
     trigger.dataset.zoomTone = tone;
     trigger.classList.toggle('zoom-btn-sharing', tone === 'sharing');
@@ -62,7 +64,7 @@ function initZoomUi() {
     }
     trigger.dataset.hint = z.altSHint ? '1' : '0';
 
-    btnMode.textContent = busy ? '⏳ 處理中…' : (z.enabled ? '⏹️ 關閉 Zoom 模式' : '🎥 開啟 Zoom 模式');
+    setIconText(btnMode, busy ? 'refresh' : (z.enabled ? 'square' : 'video'), busy ? '處理中…' : (z.enabled ? '關閉 Zoom 模式' : '開啟 Zoom 模式'));
     btnMode.disabled = busy;
     btnMode.classList.toggle('btn-active-green', Boolean(z.enabled));
     if (checklist) checklist.hidden = !(z.enabled && !isChecklistDismissed());
@@ -117,12 +119,14 @@ function initStageAudioSafetyUi() {
     audioState = sa;
     const pct = Math.round((Number(sa.duckLevel ?? 0.15)) * 100);
     if (btnDuck) {
-      btnDuck.textContent = sa.ducked ? `🗣️ 降音${pct}%` : '🗣️ 插話';
+      setIconText(btnDuck, 'mic', sa.ducked ? `降音${pct}%` : '插話');
       btnDuck.classList.toggle('audio-btn-ducked', Boolean(sa.ducked));
       btnDuck.setAttribute('aria-pressed', String(Boolean(sa.ducked)));
     }
     if (btnMute) {
-      btnMute.textContent = sa.muted ? '🔇 靜音' : '🔊';
+      setIconText(btnMute, sa.muted ? 'volume-x' : 'volume-2', sa.muted ? '靜音' : '', {
+        ariaLabel: sa.muted ? '解除舞台靜音' : '切換舞台總靜音'
+      });
       btnMute.classList.toggle('audio-btn-muted', Boolean(sa.muted));
       btnMute.setAttribute('aria-pressed', String(Boolean(sa.muted)));
     }

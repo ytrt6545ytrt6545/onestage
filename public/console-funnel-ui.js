@@ -2,6 +2,8 @@
  * OneStage (壹舞台) — Tailscale Funnel 對外通道 UI 控制器（自 console.js 抽離瘦身）
  */
 
+import { setIconText } from './console-icons.js';
+
 function initFunnelUi() {
   const btnAiFunnel = document.getElementById('btn-ai-funnel');
   const statusBanner = document.getElementById('status-banner');
@@ -18,7 +20,7 @@ function initFunnelUi() {
   function renderFunnelBtn(state) {
     funnelEnabled = Boolean(state?.enabled);
     btnAiFunnel.classList.toggle('btn-active-green', funnelEnabled);
-    btnAiFunnel.textContent = funnelEnabled ? '🌐 通道: 開啟' : '🌐 通道: 關閉';
+    setIconText(btnAiFunnel, 'globe', funnelEnabled ? '通道: 開啟' : '通道: 關閉');
     btnAiFunnel.title = funnelEnabled && state?.url
       ? `對外通道已開啟：${state.url}（點擊關閉）`
       : '點擊開啟 Tailscale Funnel 對外 HTTPS 通道';
@@ -36,7 +38,7 @@ function initFunnelUi() {
     if (funnelBusy) return;
     funnelBusy = true;
     const target = !funnelEnabled;
-    btnAiFunnel.textContent = target ? '⏳ 開啟中...' : '⏳ 關閉中...';
+    setIconText(btnAiFunnel, 'refresh', target ? '開啟中...' : '關閉中...');
     try {
       const res = await fetch(`http://127.0.0.1:${aiPort}/api/ai/funnel`, {
         method: 'POST',
