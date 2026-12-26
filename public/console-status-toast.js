@@ -9,9 +9,9 @@
 function classifyStatus(text) {
   const s = String(text || '').trim();
   if (!s) return 'info';
-  if (/^(?:⏳|⬇|🚀|🔄\s*正在)/.test(s)) return 'loading';
-  if (/^(?:⚠️|❌)/.test(s)) return 'error';
-  if (/^(?:✅|✓)/.test(s)) return 'success';
+  if (/^(?:⏳|⬇|🚀|🔄\s*正在|正在)/.test(s)) return 'loading';
+  if (/^(?:⚠️|❌)|失敗|無法|錯誤/.test(s)) return 'error';
+  if (/^(?:✅|✓)|已切換|已改名|已完成|已下載|已同步|已設|已加入|已複製|已替換/.test(s)) return 'success';
   return 'info';
 }
 
@@ -69,11 +69,12 @@ export function createStatusNotifier({ statusBanner } = {}) {
     toastEl.classList.add('is-visible');
 
     if (tone !== 'loading') {
-      const ttl = tone === 'error' ? 5200 : 3200;
+      const ttl = tone === 'error' ? 4500 : 2200;
       hideTimer = setTimeout(hideToast, ttl);
     }
   }
 
   window.__onestageNotify = notify;
+  window.__onestageHideToast = hideToast;
   return notify;
 }
