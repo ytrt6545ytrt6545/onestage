@@ -3,6 +3,8 @@
  * 純狀態投影：清單來自 state.dsk.assets；所有動作都送 DSK_ASSET_* 指令（與 AI 同源）。
  */
 
+import { setIconText } from './console-icons.js';
+
 export function createDskAssetsUi({ getState, sendCmd, selects }) {
   const btnImage = document.getElementById('btn-asset-image');
   const btnFont = document.getElementById('btn-asset-font');
@@ -40,7 +42,7 @@ export function createDskAssetsUi({ getState, sendCmd, selects }) {
         const g = document.createElement('optgroup');
         g.label = '自訂背景圖';
         g.dataset.user = '1';
-        for (const b of assets.backdrops) g.appendChild(new Option(`🖼 ${b.label}`, b.id));
+        for (const b of assets.backdrops) g.appendChild(new Option(b.label, b.id));
         bd.appendChild(g);
       }
     }
@@ -88,7 +90,13 @@ export function createDskAssetsUi({ getState, sendCmd, selects }) {
       mk('時鐘', '套用到時鐘', () => sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: r.id, target: 'clock', visible: true }));
       mk('倒數', '套用到倒數', () => sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: r.id, target: 'countdown', visible: true }));
       if (r.kind === 'font') mk('字卡', '套用到字卡', () => sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: r.id, target: 'card' }));
-      mk('⭐', '套用到倒數並存入倒數最愛格 4', () => sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: r.id, target: 'countdown', favoriteSlot: 3 }));
+      const favBtn = document.createElement('button');
+      favBtn.type = 'button';
+      favBtn.className = 'btn btn-xs';
+      setIconText(favBtn, 'star', '', { ariaLabel: '套用到倒數並存入倒數最愛格 4' });
+      favBtn.title = '套用到倒數並存入倒數最愛格 4';
+      favBtn.onclick = () => sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: r.id, target: 'countdown', favoriteSlot: 3 });
+      row.appendChild(favBtn);
       mk('✕', '刪除素材', () => sendCmd({ cmd: 'DSK_ASSET_REMOVE', assetId: r.id }));
       listEl.appendChild(row);
     }

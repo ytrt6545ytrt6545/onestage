@@ -12,15 +12,15 @@ export const DSK_STUDIO_HTML = `
       <button id="btn-dsk-ch-clk" class="dsk-ch-tab" type="button" data-ch="clk">CLK · 時間</button>
       <button id="btn-dsk-ch-tmr" class="dsk-ch-tab is-active" type="button" data-ch="tmr">TMR · 倒數</button>
       <div id="dsk-fav-row" class="dsk-fav-row" style="margin-left:auto"></div>
-      <button id="btn-dsk-save-fav" class="btn btn-xs" type="button" title="將目前樣式存入最愛格 1">💾</button>
+      <button id="btn-dsk-save-fav" class="btn btn-xs" type="button" aria-label="將目前樣式存入最愛格 1" title="將目前樣式存入最愛格 1" data-icon="save"></button>
     </div>
 
     <div id="dsk-pane-card" class="dsk-subpane" hidden>
       <div class="dsk-field-row" style="margin-bottom:4px">
         <div class="dsk-pill-group">
-          <button class="dsk-pill-btn is-active" type="button" data-card-src="text">✏️ 打字</button>
-          <button class="dsk-pill-btn" type="button" data-card-src="image">🖼️ 圖片</button>
-          <button class="dsk-pill-btn" type="button" data-card-src="ppt">📑 PPT</button>
+          <button class="dsk-pill-btn is-active" type="button" data-card-src="text" data-icon="pencil">打字</button>
+          <button class="dsk-pill-btn" type="button" data-card-src="image" data-icon="image">圖片</button>
+          <button class="dsk-pill-btn" type="button" data-card-src="ppt" data-icon="presentation">PPT</button>
         </div>
         <select id="sel-card-key" class="input-ctl dsk-mini-sel" style="max-width:96px" title="去背模式" hidden>
           <option value="alpha">透明原圖</option>
@@ -28,7 +28,7 @@ export const DSK_STUDIO_HTML = `
           <option value="luma-white">去白底</option>
           <option value="chroma-green">綠幕去背</option>
         </select>
-        <button id="btn-card-pick-src" class="btn btn-xs" type="button" hidden>📂 選檔</button>
+        <button id="btn-card-pick-src" class="btn btn-xs" type="button" hidden data-icon="folder">選檔</button>
         <span id="lbl-card-src" class="unit-txt" hidden></span>
       </div>
       <div id="dsk-card-text-row" class="dsk-field-row">
@@ -85,9 +85,9 @@ export const DSK_STUDIO_HTML = `
     </div>
 
     <div class="dsk-field-row">
-      <button id="btn-dsk-webfont" class="btn btn-xs" type="button" title="從開源字型目錄下載並套用">🌐 找網路上開源的字型</button>
-      <button id="btn-asset-font" class="btn btn-xs" type="button" title="匯入本機 TTF/OTF 字型">🔤 匯入字型</button>
-      <button id="btn-asset-image" class="btn btn-xs" type="button" title="匯入 PNG/JPG/WEBP 背景圖">🖼 匯入背景圖</button>
+      <button id="btn-dsk-webfont" class="btn btn-xs" type="button" title="從開源字型目錄下載並套用" data-icon="globe">找網路上開源的字型</button>
+      <button id="btn-asset-font" class="btn btn-xs" type="button" title="匯入本機 TTF/OTF 字型" data-icon="type">匯入字型</button>
+      <button id="btn-asset-image" class="btn btn-xs" type="button" title="匯入 PNG/JPG/WEBP 背景圖" data-icon="image">匯入背景圖</button>
       <span id="dsk-asset-msg" class="unit-txt"></span>
     </div>
 
@@ -117,7 +117,7 @@ export const DSK_STUDIO_HTML = `
       <span id="dsk-coord-pill" class="dsk-coord-pill">TMR · X 50% · Y 10%</span>
       <div class="mode-switch">
         <button id="btn-dsk-add-rundown" class="btn btn-xs" type="button" title="將目前 DSK 疊加加入課程流程">＋ 流程</button>
-        <button id="btn-dsk-save-lib" class="btn btn-xs" type="button" title="存入永久素材庫（可綁定常用 6 宮格一鍵 Toggle）">⭐ 存入素材池</button>
+        <button id="btn-dsk-save-lib" class="btn btn-xs" type="button" title="存入永久素材庫（可綁定常用 6 宮格一鍵 Toggle）" data-icon="star">存入素材池</button>
         <button id="btn-dsk-apply-cur" class="btn btn-xs btn-dark" type="button">套用至當前軌</button>
       </div>
     </div>
@@ -125,7 +125,7 @@ export const DSK_STUDIO_HTML = `
 
   <div class="dsk-atem-pane">
     <div class="dsk-atem-head">
-      <span class="dsk-atem-title">🎛️ ATEM DSK 通道控台</span>
+      <span class="dsk-atem-title" data-icon="sliders">ATEM DSK 通道控台</span>
       <button id="btn-dsk-all-off" class="btn btn-xs" type="button" title="一鍵關閉全部 4 軌 DSK 疊加">全滅</button>
     </div>
     <div class="dsk-atem-list" id="dsk-atem-list">
@@ -176,8 +176,8 @@ export const DSK_STUDIO_HTML = `
           <div class="dsk-tmr-adj">
             <button id="btn-tmr-sub1m" class="btn btn-xs" type="button">-1m</button>
             <button id="btn-tmr-add1m" class="btn btn-xs" type="button">+1m</button>
-            <button id="btn-tmr-pause" class="btn btn-xs" type="button">⏸ 暫停</button>
-            <button id="btn-tmr-reset" class="btn btn-xs" type="button">↺ 重置</button>
+            <button id="btn-tmr-pause" class="btn btn-xs" type="button" data-icon="pause">暫停</button>
+            <button id="btn-tmr-reset" class="btn btn-xs" type="button" data-icon="rotate-ccw">重置</button>
           </div>
           <span id="atem-coord-tmr" class="unit-txt">X 50% · Y 10%</span>
         </div>
@@ -185,7 +185,7 @@ export const DSK_STUDIO_HTML = `
     </div>
 
     <div class="dsk-assets-compact" id="dsk-assets-box">
-      <div class="dsk-atem-title" style="font-size:11px">📁 自訂背景圖／字型資產</div>
+      <div class="dsk-atem-title" style="font-size:11px" data-icon="folder">自訂背景圖／字型資產</div>
       <div id="dsk-assets-list" class="dsk-assets-list"></div>
     </div>
   </div>
