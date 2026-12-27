@@ -3,6 +3,8 @@
  * 純 UI 狀態投影與展開／收合管理：不承載業務邏輯，所有既有按鈕 ID 與事件保持 100% 原生掛勾。
  */
 
+import { setIconText } from './console-icons.js';
+
 function initTopbarPopovers() {
   const triggers = Array.from(document.querySelectorAll('[data-popover-trigger]'));
   const panels = new Map();
@@ -59,9 +61,9 @@ function syncDisplayCapsule() {
     const rawPill = (pill.textContent || '').replace(/^🖥️\s*/, '').trim();
     const cleaned = rawPill.replace(/\s*\([^)]*\)/g, '').replace(/模式$/, '').replace(/啟用中$/, '').trim();
     const shortMode = cleaned || '螢幕';
-    const rawTarget = (target.textContent || '').replace(/^🎯\s*輸出:\s*/, '').trim();
+    const rawTarget = (target.textContent || '').replace(/^🎯\s*/, '').replace(/^輸出:\s*/, '').trim();
     const shortTarget = rawTarget.replace(/^主螢幕/, '') || '自動';
-    trigger.textContent = `🖥️ ${shortMode} · ${shortTarget} ▾`;
+    setIconText(trigger, 'monitor', `${shortMode} · ${shortTarget}`, { suffixIcon: 'chevron-down' });
     if (pill.dataset.tone) trigger.dataset.tone = pill.dataset.tone;
   };
 
@@ -83,10 +85,11 @@ function syncVoiceCapsule() {
     trigger.classList.toggle('voice-red', isRed);
     trigger.classList.toggle('voice-green', isGreen);
     if (isRed || isGreen) {
-      trigger.textContent = `${(recBtn.textContent || '').trim()} ▾`;
+      setIconText(trigger, 'circle-dot', (recBtn.textContent || '').trim(), { suffixIcon: 'chevron-down' });
     } else {
-      const m = (listBtn.textContent || '').match(/\(\d+\)/);
-      trigger.textContent = `🎙️ 錄動作 ${m ? m[0] : '(0)'} ▾`;
+      const m = (listBtn.textContent || '').match(/\d+/);
+      const cnt = m && m[0] !== '0' ? ` ${m[0]}` : '';
+      setIconText(trigger, 'circle-dot', `錄動作${cnt}`, { suffixIcon: 'chevron-down' });
     }
   };
 

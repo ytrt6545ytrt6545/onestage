@@ -4,6 +4,7 @@
  */
 
 import { getAmrtfSeries } from '/core/amrtf-series-catalog.mjs';
+import { setIconText } from './console-icons.js';
 import {
   lessonLabel,
   inputToLessonNumber,
@@ -35,7 +36,7 @@ export function createAmrtfCatalogDialog({ getSeriesId, getSeriesInfo, onRefresh
     const sid = getSeriesId();
     const series = getAmrtfSeries(sid);
     const info = getSeriesInfo(sid) || {};
-    if (heading) heading.textContent = `📖 ${series.fullLabel} — 官網清單 (${info.total || 0} 筆)`;
+    if (heading) setIconText(heading, 'book-open', ` ${series.fullLabel} — 官網清單 (${info.total || 0} 筆)`);
     if (recentRow) recentRow.innerHTML = '';
     listEl.innerHTML = '';
 
@@ -56,7 +57,7 @@ export function createAmrtfCatalogDialog({ getSeriesId, getSeriesInfo, onRefresh
     if (!lessons.length) {
       const msg = document.createElement('div');
       msg.className = 'lib-empty';
-      msg.textContent = '尚未載入完整目錄，請點擊「↻ 更新」向大慈恩官網取得最新講次清單。';
+      msg.textContent = '尚未載入完整目錄，請點擊「更新」向大慈恩官網取得最新講次清單。';
       listEl.appendChild(msg);
       return;
     }
@@ -86,7 +87,7 @@ export function createAmrtfCatalogDialog({ getSeriesId, getSeriesInfo, onRefresh
       const hits = searchLessons(series, lessons, kw, 60);
       const hdr = document.createElement('div');
       hdr.className = 'cat-vol-title';
-      hdr.textContent = `🔍 搜尋「${kw}」共 ${hits.length} 筆（上限 60 筆）`;
+      setIconText(hdr, 'search', ` 搜尋「${kw}」共 ${hits.length} 筆（上限 60 筆）`);
       listEl.appendChild(hdr);
       for (const item of hits) {
         const lbl = lessonLabel(series, item.n);

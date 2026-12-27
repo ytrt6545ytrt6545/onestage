@@ -6,6 +6,7 @@
  */
 
 import { formatMediaTime, computeContainedCoords } from '/core/interact-logic.mjs';
+import { setIconText } from './console-icons.js';
 
 export function createConsoleMonitorInteract({ getState, sendCmd, setStatusBanner }) {
   const interactEnabled = { pvw: true, pgm: false };
@@ -31,7 +32,7 @@ export function createConsoleMonitorInteract({ getState, sendCmd, setStatusBanne
     const screen = document.getElementById(`${slot}-screen`);
     const on = Boolean(interactEnabled[slot]);
     if (btn) {
-      btn.textContent = on ? '👆 直控: 開' : '👆 直控: 關';
+      setIconText(btn, 'mouse-pointer', on ? '直控: 開' : '直控: 關');
       btn.classList.toggle('btn-active-green', on);
     }
     screen?.classList.toggle('is-direct-interact', on);
@@ -41,7 +42,7 @@ export function createConsoleMonitorInteract({ getState, sendCmd, setStatusBanne
     laserEnabled = Boolean(laserState?.enabled);
     if (btnLaser) {
       btnLaser.classList.toggle('btn-active-red', laserEnabled);
-      btnLaser.textContent = laserEnabled ? '🔴 雷射: 開' : '🔴 雷射筆';
+      setIconText(btnLaser, 'crosshair', laserEnabled ? '雷射: 開' : '雷射筆');
     }
     if (!laserEnabled && pgmLaserDot) {
       pgmLaserDot.hidden = true;

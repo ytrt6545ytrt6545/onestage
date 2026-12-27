@@ -17,6 +17,7 @@ import { createConsoleMonitorInteract } from './console-monitor-interact.js';
 import { createConsolePptHelper } from './console-ppt-helper.js';
 import { createConsoleLayoutDock } from './console-layout-dock.js';
 import { createConsoleWorkspaceUi } from './console-workspace-ui.js';
+import { setIconText } from './console-icons.js';
 import { createConsoleDskMinibar } from './console-dsk-minibar.js';
 import { createConsoleContextBar } from './console-context-bar.js';
 import { createConsoleDragDrop } from './console-drag-drop.js';
@@ -288,7 +289,7 @@ async function renderAll(state) {
   hudAiPort.textContent = `:${aiPort}`;
 
   btnBlackout.classList.toggle('is-on', Boolean(state.blackout));
-  btnBlackout.textContent = state.blackout ? '🟥 解除黑屏' : '⬛ 黑屏救場';
+  setIconText(btnBlackout, 'square', state.blackout ? '解除黑屏' : '黑屏救場');
   pgmBlackoutTag.hidden = !state.blackout;
   dskUi.render(state);
   dskCanvas.render(state);

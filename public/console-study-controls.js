@@ -6,6 +6,7 @@
  */
 
 import { isAmrtfUrl, normalizeAmrtfPrefs } from '/core/study-prefs-logic.mjs';
+import { setIconText } from './console-icons.js';
 
 function fmtTime(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -151,7 +152,7 @@ export function createConsoleStudyControls({ getState, sendCmd, setStatusBanner 
 
   btnSaveDef?.addEventListener('click', async () => {
     const res = await sendCmd({ cmd: 'AMRTF_SAVE_DEFAULT', slot: activeSlot });
-    if (res?.ok) setStatusBanner?.('📌 已將目前大慈恩閱讀設定存為新講次預設值');
+    if (res?.ok) setStatusBanner?.('已將目前大慈恩閱讀設定存為新講次預設值');
   });
 
   btnIntvRun?.addEventListener('click', () => {
@@ -164,7 +165,7 @@ export function createConsoleStudyControls({ getState, sendCmd, setStatusBanner 
     const startSec = Number(selIntvA?.value) || 0;
     const endSec = Number(selIntvB?.value) || 0;
     if (endSec <= startSec) {
-      setStatusBanner?.('⚠️ 訖點 B 必須晚於起點 A');
+      setStatusBanner?.('訖點 B 必須晚於起點 A');
       return;
     }
     sendCmd({ cmd: 'AMRTF_INTERVAL', slot: activeSlot, action: 'start', startSec, endSec, loop: Boolean(chkIntvLoop?.checked) });
@@ -207,7 +208,7 @@ export function createConsoleStudyControls({ getState, sendCmd, setStatusBanner 
     if (lblTarget) lblTarget.textContent = isWeb ? slotObj.title : '（目前槽位非網頁）';
 
     const dk = slotObj?.webDeckKey ? state.webDecks?.[slotObj.webDeckKey] : null;
-    if (btnPlay) btnPlay.textContent = dk?.isPlaying ? '⏸ 暫停' : '▶ 播放';
+    if (btnPlay) setIconText(btnPlay, dk?.isPlaying ? 'pause' : 'play', dk?.isPlaying ? '暫停' : '播放');
     if (lblTime) lblTime.textContent = `${fmtTime(dk?.currentTime)} / ${fmtTime(dk?.duration)}`;
     if (rngSeek && !isSeeking) {
       rngSeek.max = String(Math.max(1, Math.floor(dk?.duration || 0)));
@@ -226,7 +227,7 @@ export function createConsoleStudyControls({ getState, sendCmd, setStatusBanner 
     if (selScroll && document.activeElement !== selScroll) selScroll.value = String(prefs.scrollMode);
     if (chkSpeech) chkSpeech.checked = Boolean(prefs.speechMode);
     if (btnVideoMode) {
-      btnVideoMode.textContent = prefs.showVideoFrame ? '🎬 全影像' : '📖 全文字';
+      setIconText(btnVideoMode, prefs.showVideoFrame ? 'film' : 'book-open', prefs.showVideoFrame ? '全影像' : '全文字');
       btnVideoMode.classList.toggle('btn-dark', Boolean(prefs.showVideoFrame));
     }
     const markers = Array.isArray(dk?.markers) ? dk.markers : [];
@@ -250,7 +251,7 @@ export function createConsoleStudyControls({ getState, sendCmd, setStatusBanner 
       }
       if (btnIntvRun) {
         const on = Boolean(dk?.interval?.active);
-        btnIntvRun.textContent = on ? '■ 停區間' : '▶ 區間';
+        setIconText(btnIntvRun, on ? 'square' : 'play', on ? '停區間' : '區間');
         btnIntvRun.classList.toggle('btn-active-red', on);
       }
     }

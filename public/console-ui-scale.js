@@ -1,4 +1,5 @@
 import { COMMAND_SPECS } from '/core/command-schema.mjs';
+import { setIconText } from './console-icons.js';
 
 const SCALE_KEY = 'onestage.consoleUiScaleV4';
 const MIN_SCALE = 0.65;
@@ -93,7 +94,7 @@ let stageWindowVisible = false;
 function renderStageWindowBtn(sw) {
   if (!btnStageWindow || !sw) return;
   stageWindowVisible = Boolean(sw.visible);
-  btnStageWindow.textContent = stageWindowVisible ? '📺 舞台: 開' : '📺 舞台: 關';
+  setIconText(btnStageWindow, 'tv', stageWindowVisible ? '舞台: 開' : '舞台: 關');
   btnStageWindow.classList.toggle('btn-active-green', stageWindowVisible);
 }
 

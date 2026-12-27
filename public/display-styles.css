@@ -1,53 +1,48 @@
 /* T-06 顯示拓撲狀態燈號（純狀態投影：data-tone 來自 buildVirtualDisplayUiModel） */
-.display-hint { font-size: 12px; line-height: 1.5; padding: 6px 8px; margin-bottom: 6px; border-radius: 6px; background: rgba(250, 204, 21, 0.12); color: #fde68a; }
-.display-hint[data-tone='info'] { background: rgba(37, 99, 235, 0.16); color: #1d4ed8; border: 1px solid rgba(37, 99, 235, 0.35); }
-.display-hint[data-tone='error'] { background: rgba(220, 38, 38, 0.14); color: #b91c1c; border: 1px solid rgba(220, 38, 38, 0.4); }
-body[data-theme='dark'] .display-hint[data-tone='info'] { color: #93c5fd; }
-body[data-theme='dark'] .display-hint[data-tone='error'] { color: #fca5a5; }
-.topbar-menu-btn[data-hint='1']::after { content: ' 💡'; }
+.display-hint { font-size: 12px; line-height: 1.5; padding: 6px 8px; margin-bottom: 6px; border-radius: 6px; background: var(--warn-tint); color: var(--warn-fg); border: 1px solid var(--warn-amber); }
+.display-hint[data-tone='info'] { background: var(--info-tint); color: var(--info-fg); border: 1px solid var(--info-border); }
+.display-hint[data-tone='error'] { background: var(--danger-tint); color: var(--danger-fg); border: 1px solid var(--pgm-red); }
+.topbar-menu-btn[data-hint='1']::after { content: ' •'; color: var(--warn-amber); font-weight: 900; }
 .display-pill {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
-  font-size: 11.5px; font-weight: 600; border: 1px solid var(--border, #d4d4cc); background: #fff; white-space: nowrap; cursor: default;
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; border: 1px solid var(--input-border); background: var(--surface-subtle); color: var(--ink-900); white-space: nowrap; cursor: default;
 }
-.display-pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
-.display-pill[data-tone='ready']::before { background: #16a34a; }
-.display-pill[data-tone='virtual']::before { background: #2563eb; }
-.display-pill[data-tone='standby']::before { background: #d97706; }
-.display-pill[data-tone='single']::before { background: #9ca3af; }
+.display-pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-600); }
+.display-pill[data-tone='ready']::before { background: var(--pvw-green); }
+.display-pill[data-tone='virtual']::before { background: var(--focus-ring); }
+.display-pill[data-tone='standby']::before { background: var(--warn-amber); }
+.display-pill[data-tone='single']::before { background: var(--ink-600); }
 
 /* T-07 低調版本檢查／更新入口 */
-.btn-updater { opacity: 0.75; font-size: 12px; }
-.btn-updater[data-tone="available"] { opacity: 1; border-color: #f5a524; color: #f5a524; }
-.btn-updater[data-tone="done"] { opacity: 1; border-color: #3ddc84; color: #3ddc84; }
-.btn-updater[data-tone="error"] { border-color: #888; }
+.btn-updater { opacity: 0.85; font-size: 12px; }
+.btn-updater[data-tone="available"] { opacity: 1; border-color: var(--warn-amber); color: var(--warn-fg); }
+.btn-updater[data-tone="done"] { opacity: 1; border-color: var(--pvw-green); color: var(--success-fg); }
+.btn-updater[data-tone="error"] { border-color: var(--ink-600); }
 .btn-updater[data-tone="busy"] { opacity: 1; }
 
 /* Zoom 會議模式狀態燈與淨空結界 */
-.display-pill[data-tone='zoom-sharing']::before { background: #dc2626; box-shadow: 0 0 6px rgba(220, 38, 38, 0.7); }
-.display-pill[data-tone='zoom-meeting']::before { background: #16a34a; }
-.zoom-meta-note { font-size: 11.5px; color: #6b7280; margin: 4px 0 6px; line-height: 1.4; }
-.topbar-menu-btn.zoom-btn-sharing { border-color: #dc2626; color: #dc2626; font-weight: 700; }
-.topbar-menu-btn.zoom-btn-meeting { border-color: #16a34a; color: #15803d; }
-.zoom-checklist { font-size: 11.5px; line-height: 1.5; padding: 6px 8px; margin: 6px 0; border-radius: 6px; background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.25); }
+.display-pill[data-tone='zoom-sharing']::before { background: var(--pgm-red); box-shadow: 0 0 6px rgba(244, 63, 94, 0.7); }
+.display-pill[data-tone='zoom-meeting']::before { background: var(--pvw-green); }
+.zoom-meta-note { font-size: 11.5px; color: var(--ink-600); margin: 4px 0 6px; line-height: 1.4; }
+.topbar-menu-btn.zoom-btn-sharing { border-color: var(--pgm-red); color: var(--danger-fg); font-weight: 700; }
+.topbar-menu-btn.zoom-btn-meeting { border-color: var(--pvw-green); color: var(--success-fg); }
+.zoom-checklist { font-size: 11.5px; line-height: 1.5; padding: 6px 8px; margin: 6px 0; border-radius: 6px; background: var(--info-tint); border: 1px solid var(--info-border); color: var(--ink-900); }
 .zoom-checklist button { margin-top: 4px; }
-.topbar .audio-btn-ducked { border-color: #d97706; background: rgba(217, 119, 6, 0.16); color: #b45309; font-weight: 700; }
-.topbar .audio-btn-muted { border-color: #dc2626; background: rgba(220, 38, 38, 0.16); color: #b91c1c; font-weight: 700; }
+.topbar .audio-btn-ducked { border-color: var(--warn-amber); background: var(--warn-tint); color: var(--warn-fg); font-weight: 700; }
+.topbar .audio-btn-muted { border-color: var(--pgm-red); background: var(--danger-tint); color: var(--danger-fg); font-weight: 700; }
 
 /* 影片播完行為／主視覺外部控制列與雲端素材卡片樣式 */
 .video-end-bar {
-  display: flex; align-items: center; gap: 6px; padding: 3px 6px; flex-shrink: 0;
-  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-  border-radius: 7px; background: var(--bg-stone); border: 1px solid var(--line-200);
+  display: flex; align-items: center; gap: 5px; padding: 3px 6px; flex-shrink: 0;
+  flex-wrap: wrap; row-gap: 3px;
+  border-radius: 7px; background: var(--surface-subtle); border: 1px solid var(--line-200);
 }
 .video-end-bar[hidden] { display: none !important; }
-.video-end-label { font-size: 10.5px; font-weight: 800; color: var(--ink-600); white-space: nowrap; }
-.video-end-opts, .video-kv-wrap { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.video-end-label { font-size: 11px; font-weight: 800; color: var(--ink-600); white-space: nowrap; }
+.video-end-opts, .video-kv-wrap { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; flex-wrap: wrap; }
 .video-kv-wrap { margin-left: auto; }
-.lib-card-cloud { border-style: dashed; background: #f8fafc; }
-body[data-theme='dark'] .lib-card-cloud { background: rgba(30, 41, 59, 0.65); }
-.cloud-pick-chk { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 2px 6px; border: 1px dashed #60a5fa; border-radius: 6px; cursor: pointer; user-select: none; color: #2563eb; }
-.cloud-pick-chk.is-checked { background: #dbeafe; border-style: solid; font-weight: 600; }
+.lib-card-cloud { border-style: dashed; background: var(--surface-subtle); }
+.cloud-pick-chk { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 2px 6px; border: 1px dashed var(--info-border); border-radius: 6px; cursor: pointer; user-select: none; color: var(--info-fg); }
+.cloud-pick-chk.is-checked { background: var(--info-tint); border-style: solid; font-weight: 600; }
 .cloud-pick-chk input { margin: 0; width: 12px; height: 12px; cursor: pointer; }
-.btn-cloud-publish { border-color: #2563eb; color: #1d4ed8; font-weight: 600; }
-body[data-theme='dark'] .cloud-pick-chk.is-checked { background: rgba(37, 99, 235, 0.35); color: #bfdbfe; }
-body[data-theme='dark'] .btn-cloud-publish { color: #93c5fd; border-color: #3b82f6; }
+.btn-cloud-publish { border-color: var(--info-border); color: var(--info-fg); font-weight: 600; }

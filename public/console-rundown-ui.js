@@ -6,6 +6,7 @@
 import { getLibraryTypeBadge } from '/core/shotbox-logic.mjs';
 import { inferCueTypeFromPath } from '/core/rundown-logic.mjs';
 import { resolveWorkspaceVisibility } from '/core/workspace-profile-logic.mjs';
+import { setIconText } from './console-icons.js';
 
 export function promptRename({ heading = '修改顯示名稱', value = '', hint = '僅修改顯示名稱，不會更改電腦原始檔名', allowEmpty = false } = {}) {
   const modal = document.getElementById('rename-modal');
@@ -126,7 +127,7 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
         const bAudio = document.createElement('button');
         bAudio.className = `btn btn-xs ${isBgPlaying ? 'btn-active-green' : ''}`;
         bAudio.type = 'button';
-        bAudio.textContent = isBgPlaying ? '⏸ 停' : '🔊 放音';
+        setIconText(bAudio, isBgPlaying ? 'pause' : 'volume-2', isBgPlaying ? '停' : '放音');
         bAudio.title = isBgPlaying ? '停止背景放音' : '直接背景播放音訊（不影響舞台畫面）';
         bAudio.onclick = () => {
           sendCmd(isBgPlaying ? { cmd: 'BG_AUDIO_STOP' } : { cmd: 'BG_AUDIO_PLAY', cueId: cue.id });
@@ -151,7 +152,7 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
       const bSave = document.createElement('button');
       bSave.className = 'btn btn-xs btn-prep-only';
       bSave.type = 'button';
-      bSave.textContent = '⭐';
+      setIconText(bSave, 'star', '', { ariaLabel: '複製存入永久素材庫' });
       bSave.title = '複製存入「永久素材庫」長期保存';
       bSave.onclick = async () => {
         const res = await sendCmd({
@@ -162,26 +163,26 @@ export function createConsoleRundownUi({ sendCmd, setStatusBanner, promptRename 
           meta: cue.meta || {}
         });
         if (res?.ok && setStatusBanner) {
-          setStatusBanner(`⭐ 已複製「${cue.title}」至永久素材庫`);
+          setStatusBanner(`已複製「${cue.title}」至永久素材庫`);
         }
       };
 
       const bRename = document.createElement('button');
       bRename.className = 'btn btn-xs btn-prep-only';
       bRename.type = 'button';
-      bRename.textContent = '✏️';
+      setIconText(bRename, 'pencil', '', { ariaLabel: '修改顯示名稱' });
       bRename.title = '修改顯示名稱（不動電腦原始檔名）';
       bRename.onclick = async () => {
         const nextTitle = await promptRename?.({ heading: '修改流程顯示名稱', value: cue.title });
         if (nextTitle === null || nextTitle === cue.title) return;
         const res = await sendCmd({ cmd: 'RUNDOWN_RENAME', cueId: cue.id, title: nextTitle });
-        if (res?.ok) setStatusBanner?.(`✏️ 已改名為「${nextTitle}」（原檔名不變）`);
+        if (res?.ok) setStatusBanner?.(`已改名為「${nextTitle}」（原檔名不變）`);
       };
 
       const bDel = document.createElement('button');
       bDel.className = 'btn btn-xs btn-prep-only';
       bDel.type = 'button';
-      bDel.textContent = '🗑️';
+      setIconText(bDel, 'trash', '', { ariaLabel: '從課程流程移除' });
       bDel.title = '從課程流程移除（不會刪除原始檔案）';
       bDel.onclick = () => sendCmd({ cmd: 'RUNDOWN_REMOVE', cueId: cue.id });
 

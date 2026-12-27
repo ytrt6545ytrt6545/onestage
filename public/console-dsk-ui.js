@@ -15,6 +15,7 @@ import {
 import { createDskAssetsUi } from './console-dsk-assets-ui.js';
 import { createDskPicker } from './console-dsk-picker.js';
 import { DSK_STUDIO_HTML } from './console-dsk-studio-html.js';
+import { hydrateStaticIcons, setIconText } from './console-icons.js';
 
 const TPL_PREVIEW = {
   capsule: { kind: 'capsule', text: '12:34' },
@@ -39,7 +40,7 @@ function fmtRemain(ms) {
 
 export function createConsoleDskUi({ getState, sendCmd }) {
   const tabRoot = document.getElementById('tab-dsk');
-  if (tabRoot) tabRoot.innerHTML = DSK_STUDIO_HTML;
+  if (tabRoot) { tabRoot.innerHTML = DSK_STUDIO_HTML; hydrateStaticIcons(tabRoot); }
   const $ = (id) => document.getElementById(id);
 
   const els = {
@@ -218,7 +219,7 @@ export function createConsoleDskUi({ getState, sendCmd }) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'btn btn-xs fav-slot-btn';
-        b.textContent = tpl ? `⭐${i + 1} ${tpl.label}` : `⭐${i + 1}`;
+        setIconText(b, 'star', tpl ? `${i + 1} ${tpl.label}` : `${i + 1}`);
         b.onclick = () => {
           if (tpl && !isCard) sendCmd({ cmd: 'DSK_APPLY_TEMPLATE', target: activeCh === 'clk' ? 'clock' : 'countdown', templateId: tpl.id, visible: true });
         };
@@ -260,7 +261,7 @@ export function createConsoleDskUi({ getState, sendCmd }) {
     const cd = dsk.countdown || {};
     const rem = cd.paused ? (cd.pausedRemainMs || 0) : Math.max(0, (cd.endAtMs || 0) - nowMs);
     bindRow('tmr', cd, cd.visible || cd.paused ? fmtRemain(rem) : fmtRemain((cd.durationSec || 300) * 1000), false);
-    if (els.btnTmrPause) els.btnTmrPause.textContent = cd.paused ? '▶ 繼續' : '⏸ 暫停';
+    if (els.btnTmrPause) setIconText(els.btnTmrPause, cd.paused ? 'play' : 'pause', cd.paused ? '繼續' : '暫停');
     if (els.atemCoordTmr) els.atemCoordTmr.textContent = `X ${Math.round(cd.posX ?? 50)}% · Y ${Math.round(cd.posY ?? 10)}%`;
   }
 

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./ppt-helper.css" />
   <link rel="stylesheet" href="./layout-dock.css" />
   <link rel="stylesheet" href="./console.css" />
+  <link rel="stylesheet" href="./voice-ui.css" />
   <link rel="stylesheet" href="./topbar-popovers.css" />
   <link rel="stylesheet" href="./theme-tokens.css" />
   <link rel="stylesheet" href="./workspace-ui.css" />
@@ -26,68 +27,68 @@
         <span class="brand-mark">ONESTAGE</span>
         <span class="brand-name">壹舞台</span>
         <div class="ws-profile-wrap">
-          <button id="btn-workspace-profile" class="btn btn-outline ws-profile-btn" type="button" aria-expanded="false" title="切換情境工作台或自訂 8 顆功能積木">🧩 選擇情境 ▾</button>
+          <button id="btn-workspace-profile" class="btn btn-outline ws-profile-btn" type="button" aria-expanded="false" title="切換情境工作台或自訂 8 顆功能積木" data-icon="layers" data-icon-after="chevron-down">選擇情境</button>
           <div id="ws-profile-menu" class="ws-profile-menu" hidden></div>
         </div>
       </div>
       <div class="topbar-mode-center">
         <div id="work-mode-switch" class="work-mode-switch" title="一鍵切換備課／演出模式（Ctrl+Shift+M）">
-          <button id="btn-mode-prep" class="work-mode-btn" type="button">✏️ 備課</button>
-          <button id="btn-mode-live" class="work-mode-btn" type="button">🎬 演出</button>
+          <button id="btn-mode-prep" class="work-mode-btn" type="button" data-icon="pencil">備課</button>
+          <button id="btn-mode-live" class="work-mode-btn" type="button" data-icon="clapperboard">演出</button>
         </div>
       </div>
       <div class="top-actions">
-        <button id="btn-dsk-hidden-alert" class="btn btn-dsk-hidden-alert" type="button" hidden title="DSK 字幕／時間／倒數仍在舞台輸出中">⏱️ DSK 輸出中</button>
-        <button id="btn-stage-window" class="btn btn-outline" type="button" title="開關舞台輸出視窗（單螢幕預設隱藏；Zoom 分享時請開啟）">📺 舞台: 關</button>
-        <button id="btn-stage-duck" class="btn btn-outline" type="button" title="點擊鎖定／長按插話，舞台音量平滑降至 15%（Ctrl+Alt+D）">🗣️ 插話</button>
-        <button id="btn-stage-mute" class="btn btn-outline" type="button" title="切換舞台總靜音（影片／背景音／PGM 網頁）">🔊</button>
-        <button id="btn-voice-listen" class="btn btn-outline" type="button">🗣️ 語音控場</button>
-        <button id="btn-voice-learn" class="btn btn-outline voice-learn-btn" type="button" hidden>➕ 綁定</button>
-        <button id="btn-ai-funnel" class="btn btn-outline" type="button" title="切換 Tailscale Funnel 對外 HTTPS 通道">🌐 通道: 關閉</button>
+        <button id="btn-dsk-hidden-alert" class="btn btn-dsk-hidden-alert" type="button" hidden title="DSK 字幕／時間／倒數仍在舞台輸出中" data-icon="clock">DSK 輸出中</button>
+        <button id="btn-stage-window" class="btn btn-outline" type="button" title="開關舞台輸出視窗（單螢幕預設隱藏；Zoom 分享時請開啟）" data-icon="tv">舞台: 關</button>
+        <button id="btn-stage-duck" class="btn btn-outline" type="button" title="點擊鎖定／長按插話，舞台音量平滑降至 15%（Ctrl+Alt+D）" data-icon="mic">插話</button>
+        <button id="btn-stage-mute" class="btn btn-outline" type="button" aria-label="切換舞台總靜音" title="切換舞台總靜音（影片／背景音／PGM 網頁）" data-icon="volume-2"></button>
+        <button id="btn-voice-listen" class="btn btn-outline" type="button" data-icon="mic">語音控場</button>
+        <button id="btn-voice-learn" class="btn btn-outline voice-learn-btn" type="button" hidden data-icon="plus">綁定</button>
+        <button id="btn-ai-funnel" class="btn btn-outline" type="button" title="切換 Tailscale Funnel 對外 HTTPS 通道" data-icon="globe">通道: 關閉</button>
         <div class="topbar-popover-wrap">
-          <button id="btn-topbar-display-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="display" aria-expanded="false" title="螢幕模式、虛擬副螢幕與舞台輸出目標">🖥️ 單螢幕 · 自動 ▾</button>
+          <button id="btn-topbar-display-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="display" aria-expanded="false" title="螢幕模式、虛擬副螢幕與舞台輸出目標" data-icon="monitor" data-icon-after="chevron-down">單螢幕 · 自動</button>
           <div id="popover-display" class="topbar-popover" data-popover-panel="display" hidden>
             <div class="popover-title">螢幕與輸出設定</div>
-            <span id="display-pill" class="display-pill" data-tone="single">🖥️ 偵測中…</span>
+            <span id="display-pill" class="display-pill" data-tone="single">偵測中…</span>
             <div id="display-hint" class="display-hint" hidden></div>
-            <button id="btn-display-extend" class="btn btn-outline popover-full-btn" type="button" hidden>🖥️ 延伸螢幕</button>
-            <button id="btn-display-retract" class="btn btn-outline popover-full-btn" type="button" hidden>↩️ 收回延伸（Ctrl+Alt+F12）</button>
-            <button id="btn-display-virtual" class="btn btn-outline popover-full-btn" type="button" hidden>🖥️ 虛擬副螢幕</button>
-            <button id="btn-display-target" class="btn btn-outline popover-full-btn" type="button" title="切換舞台輸出目標：自動／主螢幕 PiP">🎯 輸出: 自動</button>
+            <button id="btn-display-extend" class="btn btn-outline popover-full-btn" type="button" hidden data-icon="monitor">延伸螢幕</button>
+            <button id="btn-display-retract" class="btn btn-outline popover-full-btn" type="button" hidden data-icon="rotate-ccw">收回延伸</button>
+            <button id="btn-display-virtual" class="btn btn-outline popover-full-btn" type="button" hidden data-icon="monitor">虛擬副螢幕</button>
+            <button id="btn-display-target" class="btn btn-outline popover-full-btn" type="button" title="切換舞台輸出目標：自動／主螢幕 PiP" data-icon="crosshair">輸出: 自動</button>
           </div>
         </div>
         <div class="topbar-popover-wrap">
-          <button id="btn-topbar-zoom-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="zoom" aria-expanded="false" title="Zoom 會議模式、分享狀態燈與虛擬螢幕淨空結界">🎥 Zoom ▾</button>
+          <button id="btn-topbar-zoom-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="zoom" aria-expanded="false" title="Zoom 會議模式、分享狀態燈與虛擬螢幕淨空結界" data-icon="video" data-icon-after="chevron-down">Zoom</button>
           <div id="popover-zoom" class="topbar-popover" data-popover-panel="zoom" hidden>
             <div class="popover-title">Zoom 會議模式</div>
             <span id="zoom-pill" class="display-pill" data-tone="idle">Zoom 模式</span>
             <div id="zoom-meta" class="zoom-meta-note">虛擬螢幕淨空結界待命</div>
             <div id="zoom-alts-hint" class="display-hint" hidden></div>
             <div id="zoom-checklist" class="zoom-checklist" hidden>
-              <div>✅ 開會 10 秒防呆：</div>
+              <div>開會 10 秒防呆：</div>
               <div>1. 分享選「螢幕 2（虛擬螢幕）」</div>
               <div>2. 勾選「共享電腦音訊」</div>
               <div>3. 開啟 Windows 勿擾模式</div>
               <div>4. Zoom 設定➔快速鍵：Alt+S 勾「全域」</div>
               <button id="btn-zoom-checklist-dismiss" class="btn btn-xs" type="button">知道了</button>
             </div>
-            <button id="btn-zoom-mode" class="btn btn-outline popover-full-btn" type="button">🎥 開啟 Zoom 模式</button>
-            <button id="btn-zoom-switch" class="btn btn-outline popover-full-btn" type="button">⇄ 秒切 Zoom/壹舞台（Ctrl+Alt+Space）</button>
-            <button id="btn-zoom-share-trigger" class="btn btn-outline popover-full-btn" type="button">📺 分享簡報（選螢幕 2）</button>
-            <button id="btn-zoom-share-stop" class="btn btn-outline popover-full-btn" type="button">👤 切回人臉（Ctrl+Alt+S）</button>
-            <button id="btn-zoom-evict" class="btn btn-outline popover-full-btn" type="button">🧹 淨空虛擬螢幕</button>
-            <button id="btn-zoom-probe" class="btn btn-outline popover-full-btn" type="button">🔍 重新偵測</button>
+            <button id="btn-zoom-mode" class="btn btn-outline popover-full-btn" type="button" data-icon="video">開啟 Zoom 模式</button>
+            <button id="btn-zoom-switch" class="btn btn-outline popover-full-btn" type="button" data-icon="arrow-left-right">秒切 Zoom/壹舞台</button>
+            <button id="btn-zoom-share-trigger" class="btn btn-outline popover-full-btn" type="button" data-icon="tv">分享簡報</button>
+            <button id="btn-zoom-share-stop" class="btn btn-outline popover-full-btn" type="button" data-icon="user">切回人臉</button>
+            <button id="btn-zoom-evict" class="btn btn-outline popover-full-btn" type="button" data-icon="eraser">淨空虛擬螢幕</button>
+            <button id="btn-zoom-probe" class="btn btn-outline popover-full-btn" type="button" data-icon="search">重新偵測</button>
           </div>
         </div>
         <div class="topbar-popover-wrap">
-          <button id="btn-topbar-voice-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="voice" aria-expanded="false" title="錄製語音動作、安全錄開關與已錄清單">🎙️ 錄動作 (0) ▾</button>
+          <button id="btn-topbar-voice-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="voice" aria-expanded="false" title="錄製語音動作、安全錄開關與已錄清單" data-icon="circle-dot" data-icon-after="chevron-down">錄動作</button>
           <div id="popover-voice" class="topbar-popover" data-popover-panel="voice" hidden>
             <div class="popover-title">動作錄製與清單</div>
             <div class="popover-row">
               <label class="voice-safe-chk" title="勾選時錄製動作不實際切換現場畫面；取消則邊按邊執行"><input id="chk-voice-safe" type="checkbox" checked /> 安全錄</label>
-              <button id="btn-voice-list" class="btn btn-outline" type="button" title="檢視或試聽已錄語音動作">📋 (0)</button>
+              <button id="btn-voice-list" class="btn btn-outline" type="button" title="檢視或試聽已錄語音動作" data-icon="list">0</button>
             </div>
-            <button id="btn-voice-record" class="btn btn-outline popover-full-btn" type="button">🎙️ 錄動作</button>
+            <button id="btn-voice-record" class="btn btn-outline popover-full-btn" type="button" data-icon="mic">錄動作</button>
           </div>
         </div>
         <button id="btn-updater-pill" class="btn btn-outline btn-updater-pill" type="button" hidden title="發現新版 OneStage，點擊開啟下載"></button>
@@ -97,18 +98,18 @@
           <button id="btn-ui-scale-up" class="btn btn-xs" type="button">字+</button>
         </div>
         <div class="topbar-popover-wrap">
-          <button id="btn-topbar-system-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="system" aria-expanded="false" title="排版重設、系統遙測、抓問題與版本更新">⚙️<span id="topbar-sys-dot" class="topbar-dot" hidden></span></button>
+          <button id="btn-topbar-system-menu" class="btn btn-outline topbar-menu-btn" type="button" data-popover-trigger="system" aria-expanded="false" aria-label="系統設定與診斷" title="排版重設、系統遙測、抓問題與版本更新" data-icon="settings"><span id="topbar-sys-dot" class="topbar-dot" hidden></span></button>
           <div id="popover-system" class="topbar-popover" data-popover-panel="system" hidden>
             <div class="popover-title">外觀主題</div>
             <div class="popover-row">
-              <button class="btn btn-xs" type="button" data-theme-pick="light">☀️ 淺色</button>
-              <button class="btn btn-xs" type="button" data-theme-pick="dark">🌙 深色</button>
+              <button class="btn btn-xs" type="button" data-theme-pick="light" data-icon="sun">淺色</button>
+              <button class="btn btn-xs" type="button" data-theme-pick="dark" data-icon="moon">深色</button>
               <button class="btn btn-xs" type="button" data-theme-pick="auto">自動</button>
             </div>
             <div class="popover-divider"></div>
             <div class="popover-title">介面與排版</div>
             <div class="popover-row">
-              <button id="btn-layout-reset" class="btn btn-xs" type="button" title="一鍵還原 4 大區預設位置與大小">↺ 排版</button>
+              <button id="btn-layout-reset" class="btn btn-xs" type="button" title="一鍵還原 4 大區預設位置與大小" data-icon="rotate-ccw">排版</button>
             </div>
             <div class="popover-divider"></div>
             <div class="popover-title">系統遙測與診斷</div>
@@ -118,13 +119,13 @@
               <div class="metric-chip"><span class="metric-label">AI 埠</span><strong id="hud-ai-port">:8892</strong></div>
             </div>
             <div class="popover-row">
-              <button id="btn-blackbox" class="btn btn-outline" type="button" title="打包最近 60 秒問題診斷錄影與日誌">🩺 抓問題</button>
-              <button id="btn-updater" class="btn btn-outline btn-updater" type="button" data-tone="idle" title="點擊檢查是否有新版本">🔄 版本</button>
+              <button id="btn-blackbox" class="btn btn-outline" type="button" title="打包最近 60 秒問題診斷錄影與日誌" data-icon="activity">抓問題</button>
+              <button id="btn-updater" class="btn btn-outline btn-updater" type="button" data-tone="idle" title="點擊檢查是否有新版本" data-icon="refresh">版本</button>
             </div>
           </div>
         </div>
         <span class="topbar-rescue-sep" aria-hidden="true"></span>
-        <button id="btn-blackout" class="btn btn-blackout" type="button" title="立即開啟／關閉舞台黑屏遮罩">⬛ 黑屏救場</button>
+        <button id="btn-blackout" class="btn btn-blackout" type="button" title="立即開啟／關閉舞台黑屏遮罩" data-icon="square">黑屏救場</button>
       </div>
     </header>
 
@@ -156,8 +157,8 @@
             </div>
           </div>
           <div id="shotbox-bg-audio" class="bg-audio-bar" hidden>
-            <span id="shotbox-bg-title" class="bg-audio-title">🎵 背景音播放中</span>
-            <button id="btn-bg-audio-stop" class="btn btn-xs btn-active-red" type="button">■ 停音</button>
+            <span id="shotbox-bg-title" class="bg-audio-title" data-icon="music">背景音播放中</span>
+            <button id="btn-bg-audio-stop" class="btn btn-xs btn-active-red" type="button" data-icon="square">停音</button>
           </div>
           <div id="shotbox-grid" class="shotbox-grid"></div>
         </section>
@@ -171,7 +172,7 @@
               <span class="tally-pill tally-pvw">PVW 預監</span>
               <span id="pvw-title" class="monitor-title">空槽待命</span>
               <span id="pvw-progress" class="monitor-meta"></span>
-              <button id="btn-pvw-interact" class="btn btn-xs btn-active-green" type="button" title="開啟後可直接點擊 PVW 畫面上的 PPT 按鈕或影片">👆 直控: 開</button>
+              <button id="btn-pvw-interact" class="btn btn-xs btn-active-green" type="button" title="開啟後可直接點擊 PVW 畫面上的 PPT 按鈕或影片" data-icon="mouse-pointer">直控: 開</button>
             </div>
             <div id="pvw-screen" class="monitor-viewport">
               <div id="pvw-placeholder" class="mon-placeholder">PVW 待命</div>
@@ -190,18 +191,18 @@
               <span id="pvw-seek-time" class="mon-seek-time">00:00 / 00:00</span>
             </div>
             <div class="transport-bar">
-              <button id="btn-pvw-prev" class="btn btn-sm" type="button">◀ 上一動</button>
-              <button id="btn-pvw-next" class="btn btn-sm" type="button">下一動 ▶</button>
-              <button id="btn-pvw-play" class="btn btn-sm" type="button">⏯ 播放/暫停</button>
+              <button id="btn-pvw-prev" class="btn btn-sm" type="button" data-icon="skip-back">上一動</button>
+              <button id="btn-pvw-next" class="btn btn-sm" type="button" data-icon-after="skip-forward">下一動</button>
+              <button id="btn-pvw-play" class="btn btn-sm" type="button" data-icon="play">播放/暫停</button>
               <button id="btn-pvw-zoom-out" class="btn btn-sm" type="button">A−</button>
               <button id="btn-pvw-zoom-in" class="btn btn-sm" type="button">A＋</button>
             </div>
             <div id="pvw-doc-bar" class="doc-ctl-bar" hidden>
-              <button class="btn btn-xs" type="button" data-mode="fit-page">📄 整頁</button>
-              <button class="btn btn-xs" type="button" data-mode="fit-width">📖 滿寬</button>
-              <button class="btn btn-xs" type="button" data-mode="fit-full">🖥️ 滿版</button>
+              <button class="btn btn-xs" type="button" data-mode="fit-page" data-icon="file-text">整頁</button>
+              <button class="btn btn-xs" type="button" data-mode="fit-width" data-icon="book-open">滿寬</button>
+              <button class="btn btn-xs" type="button" data-mode="fit-full" data-icon="maximize">滿版</button>
               <span id="pvw-doc-seg" class="doc-seg-badge">整頁模式</span>
-              <button id="pvw-doc-zoom-reset" class="btn btn-xs" type="button">🔍 100% ↺</button>
+              <button id="pvw-doc-zoom-reset" class="btn btn-xs" type="button" data-icon="rotate-ccw">100%</button>
             </div>
           </div>
 
@@ -219,8 +220,8 @@
               <span id="pgm-title" class="monitor-title">空槽待命</span>
               <span id="pgm-progress" class="monitor-meta"></span>
               <div id="pgm-dsk-quick-pills" class="dsk-quick-pills" hidden></div>
-              <button id="btn-pgm-interact" class="btn btn-xs" type="button" title="開啟後可直接點擊 PGM 畫面上的 PPT 按鈕或影片">👆 直控: 關</button>
-              <button id="btn-pgm-laser" class="btn btn-xs" type="button" title="開啟後滑鼠移入 PGM 畫面，大舞台對應位置將顯示紅點雷射筆">🔴 雷射筆</button>
+              <button id="btn-pgm-interact" class="btn btn-xs" type="button" title="開啟後可直接點擊 PGM 畫面上的 PPT 按鈕或影片" data-icon="mouse-pointer">直控: 關</button>
+              <button id="btn-pgm-laser" class="btn btn-xs" type="button" title="開啟後滑鼠移入 PGM 畫面，大舞台對應位置將顯示紅點雷射筆" data-icon="crosshair">雷射筆</button>
             </div>
             <div id="pgm-screen" class="monitor-viewport">
               <div id="pgm-placeholder" class="mon-placeholder">PGM 舞台待命</div>
@@ -233,7 +234,7 @@
               </div>
               <div id="pgm-dsk-preview" class="dsk-layer mon-dsk-scale"></div>
               <div id="pgm-laser-preview" class="mon-laser-dot" hidden></div>
-              <div id="pgm-blackout-tag" class="mon-blackout-tag" hidden>⬛ 黑屏遮罩啟用中</div>
+              <div id="pgm-blackout-tag" class="mon-blackout-tag" hidden>黑屏遮罩啟用中</div>
               <div id="pgm-loading" class="mon-loading" hidden><span class="mon-spinner"></span><span id="pgm-loading-text">正在開啟中...</span></div>
             </div>
             <div id="pgm-video-seekbar" class="mon-seekbar" hidden>
@@ -242,22 +243,22 @@
             </div>
             <div id="pgm-video-end-bar" class="video-end-bar" hidden></div>
             <div class="transport-bar">
-              <button id="btn-pgm-prev" class="btn btn-sm btn-dark" type="button">◀ 上一動</button>
-              <button id="btn-pgm-next" class="btn btn-sm btn-dark" type="button">下一動 ▶</button>
-              <button id="btn-pgm-play" class="btn btn-sm" type="button">⏯ 播放/暫停</button>
+              <button id="btn-pgm-prev" class="btn btn-sm btn-dark" type="button" data-icon="skip-back">上一動</button>
+              <button id="btn-pgm-next" class="btn btn-sm btn-dark" type="button" data-icon-after="skip-forward">下一動</button>
+              <button id="btn-pgm-play" class="btn btn-sm" type="button" data-icon="play">播放/暫停</button>
               <button id="btn-pgm-zoom-out" class="btn btn-sm" type="button">A−</button>
               <button id="btn-pgm-zoom-in" class="btn btn-sm" type="button">A＋</button>
             </div>
             <div id="pgm-doc-bar" class="doc-ctl-bar" hidden>
-              <button class="btn btn-xs" type="button" data-mode="fit-page">📄 整頁</button>
-              <button class="btn btn-xs" type="button" data-mode="fit-width">📖 滿寬</button>
-              <button class="btn btn-xs" type="button" data-mode="fit-full">🖥️ 滿版</button>
+              <button class="btn btn-xs" type="button" data-mode="fit-page" data-icon="file-text">整頁</button>
+              <button class="btn btn-xs" type="button" data-mode="fit-width" data-icon="book-open">滿寬</button>
+              <button class="btn btn-xs" type="button" data-mode="fit-full" data-icon="maximize">滿版</button>
               <span id="pgm-doc-seg" class="doc-seg-badge">整頁模式</span>
-              <button id="pgm-doc-zoom-reset" class="btn btn-xs" type="button">🔍 100% ↺</button>
+              <button id="pgm-doc-zoom-reset" class="btn btn-xs" type="button" data-icon="rotate-ccw">100%</button>
             </div>
             <div id="single-deck-next-bar" class="single-next-bar" hidden>
               <button id="btn-rundown-next" class="btn-rundown-next" type="button">
-                <span>▶ 下一個 (Next)</span>
+                <span data-icon="play">下一個</span>
                 <span id="next-preview-txt" class="next-preview-txt"></span>
               </button>
             </div>
@@ -268,12 +269,12 @@
         <div class="card bottom-dock" data-layout-panel="dock">
           <div class="dock-tabs-bar">
             <div class="dock-tabs">
-              <button class="btn btn-sm dock-tab-btn btn-dark" type="button" data-tab="library">📚 素材庫</button>
-              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="ppt">📑 PPT助手</button>
-              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="study">📖 手抄/廣論</button>
-              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="text">🔤 字卡</button>
-              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="dsk">🎨 DSK</button>
-              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="ai">🤖 AI/功能表</button>
+              <button class="btn btn-sm dock-tab-btn btn-dark" type="button" data-tab="library" data-icon="folder">素材庫</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="ppt" data-icon="presentation">PPT助手</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="study" data-icon="book-open">手抄/廣論</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="text" data-icon="type">字卡</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="dsk" data-icon="sparkles">DSK</button>
+              <button class="btn btn-sm dock-tab-btn" type="button" data-tab="ai" data-icon="bot">AI/功能表</button>
             </div>
             <div id="status-banner" class="status-banner">準備就緒</div>
           </div>
@@ -374,6 +375,7 @@
   <div id="workspace-launcher-overlay" class="ws-launcher-overlay" hidden></div>
   <dialog id="workspace-customize-dialog" class="quick-modal ws-custom-dialog"></dialog>
 
+  <script type="module" src="./console-icons.js"></script>
   <script type="module" src="./console.js"></script>
   <script type="module" src="./console-funnel-ui.js"></script>
   <script type="module" src="./console-ui-scale.js"></script>

@@ -4,6 +4,8 @@
  * - 命中 DSK 元素時攔截指標與滾輪事件，避免誤觸底層 PPT / PDF / 網頁翻頁。
  */
 
+import { setIconText } from './console-icons.js';
+
 const SNAP_PCTS = [4, 50, 96];
 const SNAP_TOL = 1.6;
 
@@ -175,12 +177,12 @@ export function createDskCanvasController({ getState, sendCmd }) {
     if (!pillBox || !state?.dsk) return;
     const dsk = state.dsk;
     const active = [];
-    if (dsk.card?.visible) active.push({ label: 'DSK1', off: () => sendCmd({ cmd: 'DSK_SET_CARD', channel: 'dsk1', visible: false }) });
-    if (dsk.badge?.visible) active.push({ label: 'DSK2', off: () => sendCmd({ cmd: 'DSK_SET_CARD', channel: 'dsk2', visible: false }) });
-    if (dsk.clock?.visible) active.push({ label: '🕒', off: () => sendCmd({ cmd: 'DSK_SET_CLOCK', visible: false }) });
+    if (dsk.card?.visible) active.push({ label: 'DSK1', icon: '', off: () => sendCmd({ cmd: 'DSK_SET_CARD', channel: 'dsk1', visible: false }) });
+    if (dsk.badge?.visible) active.push({ label: 'DSK2', icon: '', off: () => sendCmd({ cmd: 'DSK_SET_CARD', channel: 'dsk2', visible: false }) });
+    if (dsk.clock?.visible) active.push({ label: '時間', icon: 'clock', off: () => sendCmd({ cmd: 'DSK_SET_CLOCK', visible: false }) });
     if (dsk.countdown?.visible) {
       const rem = dsk.countdown.paused ? (dsk.countdown.pausedRemainMs || 0) : Math.max(0, (dsk.countdown.endAtMs || 0) - Date.now());
-      active.push({ label: `⏳${fmtShortRemain(rem)}`, off: () => sendCmd({ cmd: 'DSK_SET_COUNTDOWN', visible: false }) });
+      active.push({ label: fmtShortRemain(rem), icon: 'clock', off: () => sendCmd({ cmd: 'DSK_SET_COUNTDOWN', visible: false }) });
     }
     pillBox.replaceChildren();
     pillBox.hidden = active.length === 0;
@@ -188,7 +190,7 @@ export function createDskCanvasController({ getState, sendCmd }) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'dsk-quick-pill';
-      b.textContent = `${item.label} ✕`;
+      setIconText(b, item.icon, item.label, { suffixIcon: 'x', ariaLabel: `立即撤下 ${item.label}` });
       b.title = `立即撤下 ${item.label}`;
       b.onclick = item.off;
       pillBox.appendChild(b);

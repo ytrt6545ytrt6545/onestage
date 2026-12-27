@@ -4,7 +4,9 @@
  * 所有動作都送 DISPLAY_* 指令，與 AI 同源。
  */
 
-const TARGET_LABEL = { auto: '🎯 輸出: 自動', secondary: '🎯 輸出: 副螢幕', primary: '🎯 輸出: 主螢幕PiP' };
+import { setIconText } from './console-icons.js';
+
+const TARGET_LABEL = { auto: '輸出: 自動', secondary: '輸出: 副螢幕', primary: '輸出: 主螢幕PiP' };
 
 function initDisplayUi() {
   const pill = document.getElementById('display-pill');
@@ -24,25 +26,25 @@ function initDisplayUi() {
     topo = t;
     const isInstalling = busy && busyMode === 'install';
     const errMsg = localError || t.lastError?.error || '';
-    pill.textContent = `🖥️ ${t.pillText}`;
+    pill.textContent = t.pillText;
     pill.dataset.tone = t.pillTone;
     pill.dataset.mode = t.mode;
-    pill.title = errMsg ? `${t.tooltip}\n⚠ ${errMsg}` : t.tooltip;
+    pill.title = errMsg ? `${t.tooltip}\n${errMsg}` : t.tooltip;
     btnVirtual.hidden = !t.buttonVisible;
-    btnVirtual.textContent = isInstalling ? '⏳ 下載安裝中…' : (busy ? '⏳ 處理中…' : t.buttonLabel);
+    setIconText(btnVirtual, isInstalling || busy ? 'refresh' : 'monitor', isInstalling ? '下載安裝中…' : (busy ? '處理中…' : t.buttonLabel));
     btnVirtual.disabled = busy || t.buttonDisabled;
     btnVirtual.classList.toggle('btn-active-green', Boolean(t.buttonActive));
     btnVirtual.title = t.tooltip;
-    btnTarget.textContent = TARGET_LABEL[t.targetMode] || TARGET_LABEL.auto;
+    setIconText(btnTarget, 'crosshair', TARGET_LABEL[t.targetMode] || TARGET_LABEL.auto);
     if (btnExtend) {
       btnExtend.hidden = !t.canExtend;
       btnExtend.disabled = busy;
-      btnExtend.textContent = busy ? '⏳ 處理中…' : '🖥️ 延伸螢幕';
+      setIconText(btnExtend, busy ? 'refresh' : 'monitor', busy ? '處理中…' : '延伸螢幕');
     }
     if (btnRetract) {
       btnRetract.hidden = !(t.isVirtualActive && !t.hasPhysicalSecondary);
       btnRetract.disabled = busy;
-      btnRetract.textContent = busy ? '⏳ 處理中…' : '↩️ 收回延伸（Ctrl+Alt+F12）';
+      setIconText(btnRetract, busy ? 'refresh' : 'rotate-ccw', busy ? '處理中…' : '收回延伸');
     }
     if (hintBox) {
       if (isInstalling) {

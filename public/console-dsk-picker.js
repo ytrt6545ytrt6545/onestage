@@ -38,7 +38,7 @@ export function createDskPicker({ getState, sendCmd }) {
 
   const tabsForKind = (kind) => (kind === 'template'
     ? [['builtin', '內建版型'], ['custom', '我的版型'], ['backdrop', '自訂背景圖']]
-    : [['builtin', '內建字型'], ['webfont', '🌐 網路開源字型'], ['user', '已匯入字型'], ['local', '本機字型']]);
+    : [['builtin', '內建字型'], ['webfont', '網路開源字型'], ['user', '已匯入字型'], ['local', '本機字型']]);
 
   function open({ kind, channel, slotIndex = 0, tab }) {
     ctx = { kind, channel, slotIndex, tab: tab || (kind === 'template' ? 'builtin' : 'builtin') };
@@ -82,7 +82,7 @@ export function createDskPicker({ getState, sendCmd }) {
     if (ctx.kind === 'template') {
       if (ctx.tab === 'builtin' || ctx.tab === 'custom') {
         const list = ctx.tab === 'builtin' ? OVERLAY_TEMPLATES : (st.dskFavorites?.templates || []);
-        if (!list.length) { say('尚無自訂版型，可先在左欄調整後按「💾」儲存'); return; }
+        if (!list.length) { say('尚無自訂版型，可先在左欄調整後按存入鈕儲存'); return; }
         say('');
         for (const tpl of list) {
           addCard(`<div class="dsk-tpl-thumb" data-preview="${tpl.theme === 'warm-light' ? 'paper' : 'gold'}"><span>12:34</span></div><span class="dsk-card-name">${tpl.label}</span>`, async () => {
@@ -92,7 +92,7 @@ export function createDskPicker({ getState, sendCmd }) {
           });
         }
       } else {
-        if (!assets.backdrops.length) { say('尚無匯入的背景圖，請先點「🖼 匯入背景圖」'); return; }
+        if (!assets.backdrops.length) { say('尚無匯入的背景圖，請先點「匯入背景圖」'); return; }
         say('');
         for (const b of assets.backdrops) {
           addCard(`<img src="${b.url}" alt="" class="dsk-tpl-thumb" style="object-fit:cover" /><span class="dsk-card-name">${b.label}</span>`, async () => {

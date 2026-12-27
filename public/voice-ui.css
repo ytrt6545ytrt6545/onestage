@@ -1,0 +1,255 @@
+/* OneStage (壹舞台) — 語音控場與錄製彈窗樣式（自 console.css 抽離，全面採用主題 Token） */
+
+.voice-safe-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-600);
+  white-space: nowrap;
+  cursor: pointer;
+  padding: 3px 6px;
+  border: 1px solid var(--line-200);
+  border-radius: 7px;
+  background: var(--surface-subtle);
+}
+
+#btn-voice-record.voice-red {
+  background: var(--pgm-red);
+  color: #fff;
+  border-color: var(--pgm-red);
+  font-weight: 800;
+}
+
+#btn-voice-record.voice-green {
+  background: var(--pvw-green);
+  color: #fff;
+  border-color: var(--pvw-green);
+  font-weight: 800;
+}
+
+.voice-learn-btn {
+  background: var(--warn-tint);
+  border-color: var(--warn-amber);
+  color: var(--warn-fg);
+  font-weight: 700;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-learn-btn.is-armed {
+  background: var(--warn-amber);
+  border-color: var(--warn-amber);
+  color: #fff;
+}
+
+.voice-miss-section {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--warn-amber);
+  border-radius: 8px;
+  background: var(--warn-tint);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 155px;
+  overflow-y: auto;
+}
+
+.voice-miss-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--warn-fg);
+}
+
+.voice-miss-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.voice-miss-phrase {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-900);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-miss-sel {
+  max-width: 170px;
+  font-size: 11.5px;
+  padding: 2px 6px;
+}
+
+.voice-wake-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.voice-wake-bar .input-ctl {
+  flex: 1;
+  min-width: 140px;
+}
+
+.voice-wake-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.voice-wake-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--info-tint);
+  border: 1px solid var(--info-border);
+  color: var(--info-fg);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.voice-sens-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 5px 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+}
+
+.voice-sens-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-600);
+  white-space: nowrap;
+}
+
+#rng-voice-sens {
+  width: 110px;
+  cursor: pointer;
+}
+
+#lbl-voice-sens {
+  font-size: 12px;
+  width: 24px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-vu-track {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--line-200);
+  overflow: hidden;
+  min-width: 90px;
+}
+
+.voice-vu-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--ink-600);
+  transition: width 50ms linear;
+}
+
+.voice-vu-fill.is-active {
+  background: var(--pvw-green);
+}
+
+.voice-vu-gate {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--pgm-red);
+}
+
+.voice-macro-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  background: var(--surface-item);
+}
+
+.voice-macro-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.voice-alias-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--line-200);
+}
+
+.voice-alias-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--pvw-tint);
+  border: 1px solid var(--pvw-green);
+  color: var(--success-fg);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.voice-alias-del {
+  border: 0;
+  background: transparent;
+  color: var(--success-fg);
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.voice-alias-del:hover {
+  color: var(--pgm-red);
+}
+
+.voice-macro-info {
+  font-size: 12.5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-macro-ops {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.voice-empty {
+  padding: 16px;
+  text-align: center;
+  color: var(--ink-600);
+  font-size: 12.5px;
+}

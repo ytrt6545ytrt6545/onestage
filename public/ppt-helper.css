@@ -18,7 +18,7 @@
 .ppt-helper-deck-lbl {
   font-size: 12px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--ink-900);
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -58,9 +58,9 @@
   grid-column: 1 / -1;
   padding: 20px 12px;
   text-align: center;
-  color: #6b7280;
+  color: var(--ink-600);
   font-size: 12px;
-  border: 1px dashed #d1d5db;
+  border: 1px dashed var(--line-200);
   border-radius: 8px;
 }
 
@@ -70,16 +70,16 @@
   width: 100%;
   height: 0;
   padding: 0 0 56.25% 0;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--line-200);
   border-radius: 7px;
-  background: #f9fafb;
+  background: var(--surface-subtle);
   overflow: hidden;
   cursor: pointer;
   transition: border-color 0.12s ease, transform 0.12s ease;
 }
 
 .ppt-thumb-card:hover {
-  border-color: #64748b;
+  border-color: var(--ink-600);
   transform: translateY(-1px);
 }
 
@@ -119,7 +119,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border-left: 1px solid #e5e7eb;
+  border-left: 1px solid var(--line-200);
   padding-left: 10px;
   min-width: 0;
   min-height: 0;
@@ -133,7 +133,7 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #111827;
+  color: var(--ink-900);
 }
 
 .ppt-editor-select {
@@ -161,7 +161,7 @@
 
 .ppt-editor-hint {
   font-size: 11px;
-  color: #6b7280;
+  color: var(--ink-600);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

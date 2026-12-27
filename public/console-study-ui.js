@@ -11,6 +11,7 @@ import { validateLessonInput } from '/core/amrtf-lesson-logic.mjs';
 import { LAMRIM_COURSES, getLamrimCourseRule } from '/core/lamrim-courses.mjs';
 import { createAmrtfCatalogDialog } from './console-study-catalog.js';
 import { createConsoleStudyControls } from './console-study-controls.js';
+import { hydrateStaticIcons } from './console-icons.js';
 
 const STUDY_TAB_HTML = `
 <div class="study-v2-shell">
@@ -21,9 +22,9 @@ const STUDY_TAB_HTML = `
         <button id="btn-st-slot-pgm" class="btn btn-xs" type="button">PGM</button>
       </div>
       <span id="st-target-title" class="study-target-lbl">（目前槽位非網頁）</span>
-      <button id="btn-st-rew" class="btn btn-xs" type="button">⏪ -5s</button>
-      <button id="btn-st-play" class="btn btn-xs btn-dark" type="button">▶ 播放</button>
-      <button id="btn-st-fwd" class="btn btn-xs" type="button">+5s ⏩</button>
+      <button id="btn-st-rew" class="btn btn-xs" type="button" data-icon="rewind">-5s</button>
+      <button id="btn-st-play" class="btn btn-xs btn-dark" type="button" data-icon="play">播放</button>
+      <button id="btn-st-fwd" class="btn btn-xs" type="button" data-icon-after="fast-forward">+5s</button>
       <input id="rng-st-seek" class="st-seek-range" type="range" min="0" max="1" value="0" disabled />
       <span id="st-time-lbl" class="st-time-lbl">00:00 / 00:00</span>
       <select id="sel-st-rate" class="input-ctl st-mini-sel" title="播放倍速">
@@ -35,34 +36,34 @@ const STUDY_TAB_HTML = `
       <button id="btn-st-font-down" class="btn btn-xs" type="button">字−</button><button id="btn-st-font-up" class="btn btn-xs" type="button">字＋</button>
       <select id="sel-st-scroll" class="input-ctl st-mini-sel" title="自動捲動模式"><option value="2">捲動:區段</option><option value="1">捲動:持續</option><option value="0">捲動:關</option></select>
       <label class="dsk-chk"><input id="chk-st-speech" type="checkbox" checked /> 高亮</label>
-      <button id="btn-st-video-mode" class="btn btn-xs" type="button" title="切換全文字(藏影片)或全影像">📖 全文字</button>
-      <span id="st-intv-wrap" class="study-inline-tight" hidden><select id="sel-st-intv-a" class="input-ctl st-mini-sel" title="黃金段落起點 A"></select><span class="unit-txt">~</span><select id="sel-st-intv-b" class="input-ctl st-mini-sel" title="黃金段落訖點 B"></select><label class="dsk-chk"><input id="chk-st-intv-loop" type="checkbox" /> 循環</label><button id="btn-st-intv-run" class="btn btn-xs" type="button" title="播放選定區間並提早 0.25s 急煞">▶ 區間</button></span>
-      <button id="btn-st-save-def" class="btn btn-xs" type="button" title="將目前外觀存為新講次預設值">📌 設為預設</button>
+      <button id="btn-st-video-mode" class="btn btn-xs" type="button" title="切換全文字(藏影片)或全影像" data-icon="book-open">全文字</button>
+      <span id="st-intv-wrap" class="study-inline-tight" hidden><select id="sel-st-intv-a" class="input-ctl st-mini-sel" title="黃金段落起點 A"></select><span class="unit-txt">~</span><select id="sel-st-intv-b" class="input-ctl st-mini-sel" title="黃金段落訖點 B"></select><label class="dsk-chk"><input id="chk-st-intv-loop" type="checkbox" /> 循環</label><button id="btn-st-intv-run" class="btn btn-xs" type="button" title="播放選定區間並提早 0.25s 急煞" data-icon="play">區間</button></span>
+      <button id="btn-st-save-def" class="btn btn-xs" type="button" title="將目前外觀存為新講次預設值" data-icon="pin">設為預設</button>
     </div>
     <div id="st-lamrim-tools" class="study-row">
       <span class="unit-txt">字級</span><button class="btn btn-xs st-wtext-btn" type="button" data-wdelta="-1">−</button><button class="btn btn-xs st-wtext-btn" type="button" data-wsize="small">小</button><button class="btn btn-xs st-wtext-btn btn-dark" type="button" data-wsize="medium">中</button><button class="btn btn-xs st-wtext-btn" type="button" data-wsize="large">大</button><button class="btn btn-xs st-wtext-btn" type="button" data-wdelta="1">＋</button>
       <label class="dsk-chk"><input id="chk-st-autocut" type="checkbox" /> CUT自播</label>
-      <button id="btn-st-open-orig" class="btn btn-xs" type="button" title="獨立小窗開啟廣論查播原站">↗ 原站</button>
+      <button id="btn-st-open-orig" class="btn btn-xs" type="button" title="獨立小窗開啟廣論查播原站" data-icon="external-link">原站</button>
     </div>
   </div>
   <div class="study-finder-box">
     <div class="study-row">
       <div class="mode-switch">
-        <button class="btn btn-xs study-subtab-btn btn-dark" type="button" data-subtab="amrtf">📖 大慈恩 12 系列</button>
-        <button class="btn btn-xs study-subtab-btn" type="button" data-subtab="lamrim">🔍 廣論查播 / 貼網址</button>
+        <button class="btn btn-xs study-subtab-btn btn-dark" type="button" data-subtab="amrtf" data-icon="book-open">大慈恩 12 系列</button>
+        <button class="btn btn-xs study-subtab-btn" type="button" data-subtab="lamrim" data-icon="search">廣論查播 / 貼網址</button>
       </div>
     </div>
     <div id="study-sub-amrtf" class="study-sub-pane">
       <div class="study-row">
         <select id="sel-amrtf-series" class="input-ctl"></select>
         <select id="sel-amrtf-work" class="input-ctl" hidden></select>
-        <button id="btn-amrtf-browse" class="btn btn-xs" type="button">📋 清單</button>
-        <button id="btn-amrtf-refresh" class="btn btn-xs" type="button" title="向官網更新最新講次">↻</button>
+        <button id="btn-amrtf-browse" class="btn btn-xs" type="button" data-icon="list">清單</button>
+        <button id="btn-amrtf-refresh" class="btn btn-xs" type="button" aria-label="向官網更新最新講次" title="向官網更新最新講次" data-icon="refresh"></button>
         <input id="inp-amrtf-lesson" class="input-ctl study-lesson-inp" type="text" placeholder="如 0566 / 12A" />
         <button id="btn-amrtf-add" class="btn btn-xs" type="button">＋ 入列</button>
         <button id="btn-amrtf-pvw" class="btn btn-xs btn-active-green" type="button">送 PVW</button>
         <button id="btn-amrtf-pgm" class="btn btn-xs btn-dark" type="button">直上 PGM</button>
-        <button id="btn-amrtf-lib" class="btn btn-xs" type="button" title="存至永久素材庫">⭐</button>
+        <button id="btn-amrtf-lib" class="btn btn-xs" type="button" aria-label="存至永久素材庫" title="存至永久素材庫" data-icon="star"></button>
       </div>
       <div id="amrtf-hint" class="study-hint">載入系列最新記錄...</div>
     </div>
@@ -75,7 +76,7 @@ const STUDY_TAB_HTML = `
           <button class="btn btn-xs lamrim-mode-btn" type="button" data-lmode="audio">音檔</button>
           <button class="btn btn-xs lamrim-mode-btn" type="button" data-lmode="paste">貼網址</button>
         </div>
-        <button id="btn-lamrim-query-pvw" class="btn btn-xs btn-dark" type="button">🔍 查播→PVW</button>
+        <button id="btn-lamrim-query-pvw" class="btn btn-xs btn-dark" type="button" data-icon="search">查播→PVW</button>
         <button id="btn-lamrim-query-add" class="btn btn-xs" type="button">入列</button>
       </div>
       <div class="study-row">
@@ -109,7 +110,7 @@ const STUDY_TAB_HTML = `
 
 export function createConsoleStudyUi({ getState, sendCmd, setStatusBanner }) {
   const host = document.getElementById('tab-study');
-  if (host && !host.children.length) host.innerHTML = STUDY_TAB_HTML;
+  if (host && !host.children.length) { host.innerHTML = STUDY_TAB_HTML; hydrateStaticIcons(host); }
   const selSeries = document.getElementById('sel-amrtf-series');
   const selWork = document.getElementById('sel-amrtf-work');
   const inpLesson = document.getElementById('inp-amrtf-lesson');
@@ -199,7 +200,7 @@ export function createConsoleStudyUi({ getState, sendCmd, setStatusBanner }) {
         amrtfHint.textContent = `系列最新：${info.fresh ? '已同步官網' : '快取（背景更新中）'} · 共 ${info.total || info.latestN} 筆`;
         amrtfHint.dataset.level = info.fresh ? 'ok' : 'warn';
       } else {
-        amrtfHint.textContent = `請輸入講次（${series.placeholder}）或開啟「📋 清單」瀏覽`;
+        amrtfHint.textContent = `請輸入講次（${series.placeholder}）或開啟「清單」瀏覽`;
         amrtfHint.dataset.level = 'none';
       }
     }
@@ -244,7 +245,7 @@ export function createConsoleStudyUi({ getState, sendCmd, setStatusBanner }) {
     const raw = (series.mode === 'slug' ? selWork?.value : inpLesson?.value || '').trim();
     const check = updateAmrtfValidationUi();
     if (raw && !check.allowSend) {
-      setStatusBanner?.(`⚠️ ${check.message}`);
+      setStatusBanner?.(`無法送出：${check.message}`);
       return;
     }
     if (raw) {
@@ -252,8 +253,8 @@ export function createConsoleStudyUi({ getState, sendCmd, setStatusBanner }) {
         const res = await fetch(`/api/amrtf/check?seriesId=${encodeURIComponent(sid)}&lessonInput=${encodeURIComponent(raw)}`);
         const out = await res.json();
         if (out.status === 'not_found') {
-          if (amrtfHint) { amrtfHint.dataset.level = 'error'; amrtfHint.textContent = '⚠️ 官網查無此講次頁面 (404)，已攔截送出'; }
-          setStatusBanner?.('⚠️ 官網查無此講次 (404)');
+          if (amrtfHint) { amrtfHint.dataset.level = 'error'; amrtfHint.textContent = '官網查無此講次頁面 (404)，已攔截送出'; }
+          setStatusBanner?.('官網查無此講次 (404)');
           return;
         }
       } catch {}
@@ -319,7 +320,7 @@ export function createConsoleStudyUi({ getState, sendCmd, setStatusBanner }) {
     };
     if (lamrimHint) {
       lamrimHint.dataset.level = 'warn';
-      lamrimHint.textContent = '⏳ 正在查詢範圍連結...';
+      lamrimHint.textContent = '正在查詢範圍連結...';
     }
     try {
       const res = await fetch('/api/lamrim/query', {
@@ -329,13 +330,13 @@ export function createConsoleStudyUi({ getState, sendCmd, setStatusBanner }) {
       });
       const out = await res.json();
       if (!out.ok) {
-        if (lamrimHint) { lamrimHint.dataset.level = 'error'; lamrimHint.textContent = `⚠️ ${out.error}`; }
+        if (lamrimHint) { lamrimHint.dataset.level = 'error'; lamrimHint.textContent = `查詢失敗：${out.error}`; }
         return;
       }
-      if (lamrimHint) { lamrimHint.dataset.level = 'ok'; lamrimHint.textContent = `✅ 已查得：${out.title}`; }
+      if (lamrimHint) { lamrimHint.dataset.level = 'ok'; lamrimHint.textContent = `已查得：${out.title}`; }
       await sendCmd({ cmd: 'WEB_PARSE_ADD', rawText: `${out.title}\n${out.url}`, slot });
     } catch (err) {
-      if (lamrimHint) { lamrimHint.dataset.level = 'error'; lamrimHint.textContent = `⚠️ 查詢失敗：${err.message}`; }
+      if (lamrimHint) { lamrimHint.dataset.level = 'error'; lamrimHint.textContent = `查詢失敗：${err.message}`; }
     }
   }
 
@@ -354,7 +355,7 @@ export function createConsoleStudyUi({ getState, sendCmd, setStatusBanner }) {
   inpLesson?.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); submitAmrtf('pvw', false); } });
   btnRefresh?.addEventListener('click', async () => {
     const sid = selSeries?.value || 'ggl';
-    if (amrtfHint) { amrtfHint.dataset.level = 'warn'; amrtfHint.textContent = '⏳ 正在向大慈恩官網更新目錄...'; }
+    if (amrtfHint) { amrtfHint.dataset.level = 'warn'; amrtfHint.textContent = '正在向大慈恩官網更新目錄...'; }
     await fetchSeriesInfo(sid, { refresh: true, lessons: true });
     updateAmrtfValidationUi();
   });
