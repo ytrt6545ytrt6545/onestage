@@ -1,5 +1,24 @@
 # OneStage (壹舞台) — 開發與踩坑日誌 (DEVLOG)
 
+## [v1.3.0] - 2026-12-27 (DSK 2.0 實景草稿預覽 × 剪映式自訂外觀彈窗 × 無框出廠預設 × AI 副駕草稿安全閥)
+
+### 一、 核心功能升級
+- **DSK 2.0 極簡控場工作台與 16:9 PGM 實景草稿預覽**：主軌聚焦最常用之「倒數 / 時間」，「字幕 / 角標」收進更多；移除重複 ATEM 通道面板與艱澀術語。右側提供可調分隔線寬度（自動記憶）之 16:9 PGM 實景墊底草稿預覽框，所有編輯與拖曳／縮放／貼角皆**先動預覽不動大螢幕**，未上屏按「顯示到大螢幕」、播出中按「更新上屏」（未改時間時線上倒數 `endAtMs` 無縫續跑不重置）；頂部常駐迷你條同步精簡並修正舊指令欄位對應。
+- **iPhone / 剪映式「自訂外觀」彈窗（`public/console-dsk-customize.js`）**：頂部 16:9 即時預覽 ＋「樣式｜字型｜背景」3 分頁；內建與匯入之字型／背景統一視覺縮圖格＋尾端 `＋` 新增＋角標 `×` 刪除，全面移除「更換 ×」與獨立資產文字盒。
+- **形狀 `無`（`bare`）、文字色盤、5 檔陰影（含手動）與套裝改名**：
+  - 新增 `bare` 無框純字版式；修復 `小膠囊 + 純字` 誤顯黃框與全螢幕（`hero`）預覽未滿版問題。
+  - 字型分頁新增原生色盤＋6 顆快選色點與「跟隨主題」，小標題自動柔和同色系。
+  - 樣式分頁新增 5 檔陰影（無／柔和／清晰／描邊／手動：色盤＋擴散 0–100%＋距離 0–100%），並修復 CSS 特異性與暗底不可見問題。
+  - 常用套裝支援存入時自訂名稱，以及主面板套裝卡 hover `✎` 或右鍵隨時改名。
+- **全新安裝出廠預設（`src/core/overlay-design.mjs`、`src/core/stage-initial-state.mjs`）**：倒數預設「清新無框」（`fresh-bare`：`bare / sans / dark-glass / custom #000000 blur:30 offset:13`）、時間預設「簡約無框」（`minimal-bare`：`bare / round / dark-glass / custom #000000 blur:32 offset:18`），並同步設為第 1 格套裝。
+- **AI 副駕草稿安全閥（`state.dskDraft` + `src/core/dsk-draft-handlers.mjs`、`public/console-dsk-draft-sync.js`）**：新增 `DSK_DRAFT_SET`、`DSK_DRAFT_COMMIT`、`DSK_DRAFT_REVERT` 同源 CommandBus 指令；AI 可只改草稿並自動切換主控台預覽頁籤，經人類目視確認後才推送上屏。同步補齊 `schema-dsk-specs.mjs` 說明文字與 `FEATURES.md` 雙向登記。
+
+### 二、 驗證物證
+- 單元測試與護欄（54/54 PASS）與真機 Electron E2E（`e2e-dsk-v2-live`、`e2e-dsk-assets-live`、`e2e-phase1c` 全綠，含 `e2e-dsk-v2-ai-draft.png` 像素親驗）。
+- 嚴守全檔 `< 400` 行、5 中樞 `< 250` 行、0-DOM `src/core/`、0 外部腳本與 `CORE_WHITELIST` 完整登記。
+
+---
+
 ## [UI/UX 升級] - 2026-12-27 (深岩藍灰 `#0F172A` 暗房系統 × 單色 SVG 圖示庫 × Toast 防遮擋 × 無障礙焦點環)
 
 - **浮動通知防遮擋與零脈衝疲勞（`c39b8c8`）**：`#console-toast` 由 `top: 52px` 中央改移至右下角安全區（不再遮擋 PGM/PVW/DSK 標題列），縮短自動淡出時間（info/success `2.2s`、error `4.5s`），並移除 `osPulseBorder`／`os-pulse` 無限閃爍呼吸動畫。

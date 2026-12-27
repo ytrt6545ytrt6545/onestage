@@ -16,6 +16,7 @@ export const OVERLAY_FONTS = Object.freeze([
 ]);
 
 export const OVERLAY_LAYOUTS = Object.freeze({
+  bare: Object.freeze({ id: 'bare', label: '無' }),
   box: Object.freeze({ id: 'box', label: '小膠囊' }),
   plaque: Object.freeze({ id: 'plaque', label: '牌匾' }),
   ring: Object.freeze({ id: 'ring', label: '環形進度' }),
@@ -30,6 +31,14 @@ export const OVERLAY_THEMES = Object.freeze([
   Object.freeze({ id: 'broadcast-red', label: '廣播亮紅條' })
 ]);
 
+export const OVERLAY_SHADOWS = Object.freeze([
+  Object.freeze({ id: 'none', label: '無' }),
+  Object.freeze({ id: 'soft', label: '柔和' }),
+  Object.freeze({ id: 'strong', label: '清晰' }),
+  Object.freeze({ id: 'outline', label: '描邊' }),
+  Object.freeze({ id: 'custom', label: '手動' })
+]);
+
 export const OVERLAY_BACKDROPS = Object.freeze([
   Object.freeze({ id: '', layout: 'any', label: '無額外背景' }),
   Object.freeze({ id: 'night', layout: 'hero', label: '靜夜藍' }),
@@ -40,6 +49,8 @@ export const OVERLAY_BACKDROPS = Object.freeze([
 ]);
 
 export const OVERLAY_TEMPLATES = Object.freeze([
+  Object.freeze({ id: 'fresh-bare', label: '清新無框', fontId: 'sans', layout: 'bare', theme: 'dark-glass', textColor: '', shadowStyle: 'custom', shadowColor: '#000000', shadowBlur: 30, shadowOffset: 13, backdrop: '', heading: '倒數計時' }),
+  Object.freeze({ id: 'minimal-bare', label: '簡約無框', fontId: 'round', layout: 'bare', theme: 'dark-glass', textColor: '', shadowStyle: 'custom', shadowColor: '#000000', shadowBlur: 32, shadowOffset: 18, backdrop: '', heading: '現在時間' }),
   Object.freeze({ id: 'capsule', label: '簡約膠囊', fontId: 'round', layout: 'box', theme: 'dark-glass', backdrop: '', heading: '' }),
   Object.freeze({ id: 'dharma', label: '莊嚴法會', fontId: 'serif', layout: 'plaque', theme: 'gold-classic', backdrop: 'frame-gold', heading: '法會即將開始' }),
   Object.freeze({ id: 'course', label: '課堂素雅', fontId: 'kai', layout: 'plaque', theme: 'warm-light', backdrop: 'frame-paper', heading: '休息時間' }),
@@ -54,8 +65,8 @@ export const FAVORITE_SLOTS = 4;
 export const FAVORITE_KINDS = Object.freeze(['template', 'font', 'backdrop']);
 
 const DEFAULT_PICKS = {
-  clk: { template: ['capsule', 'digital', 'dharma', 'ring'], font: ['digital', 'bebas', 'sans', 'serif'], backdrop: ['frame-gold', 'lotus', 'paper', 'night'] },
-  tmr: { template: ['dharma', 'course', 'hero-lotus', 'ring'], font: ['serif', 'kai', 'bebas', 'digital'], backdrop: ['frame-gold', 'lotus', 'paper', 'night'] },
+  clk: { template: ['minimal-bare', 'capsule', 'digital', 'dharma'], font: ['digital', 'bebas', 'sans', 'serif'], backdrop: ['frame-gold', 'lotus', 'paper', 'night'] },
+  tmr: { template: ['fresh-bare', 'dharma', 'course', 'ring'], font: ['serif', 'kai', 'bebas', 'digital'], backdrop: ['frame-gold', 'lotus', 'paper', 'night'] },
   card: { template: ['capsule', 'dharma', 'course', 'digital'], font: ['sans', 'serif', 'kai', 'round'], backdrop: ['', '', '', ''] }
 };
 
@@ -98,6 +109,46 @@ export function normalizeThemeId(themeId) {
   return 'dark-glass';
 }
 
+export function normalizeTextColor(color) {
+  const s = String(color || '').trim();
+  return /^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : '';
+}
+
+export function normalizeShadowStyle(shadow, fallback = 'soft') {
+  const id = String(shadow || '').trim();
+  if (id === 'glow') return 'custom';
+  return OVERLAY_SHADOWS.some((s) => s.id === id) ? id : fallback;
+}
+
+export function normalizeShadowColor(color) {
+  const s = String(color || '').trim();
+  return /^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : '#000000';
+}
+
+export function normalizeShadowPct(val, fallback = 50) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.max(0, Math.min(100, n)));
+}
+
+export function buildCustomShadowCss({ shadowColor = '#000000', shadowBlur = 50, shadowOffset = 25 } = {}) {
+  const c = normalizeShadowColor(shadowColor);
+  const blurPct = normalizeShadowPct(shadowBlur, 50);
+  const offsetPct = normalizeShadowPct(shadowOffset, 25);
+  const dist = (offsetPct / 100) * 0.22;
+  const blur = (blurPct / 100) * 0.55;
+  let textShadow;
+  if (offsetPct === 0) {
+    textShadow = blurPct === 0
+      ? `0 0 0.06em ${c}`
+      : `0 0 ${blur.toFixed(3)}em ${c}, 0 0 ${(blur * 1.8).toFixed(3)}em ${c}`;
+  } else {
+    textShadow = `${dist.toFixed(3)}em ${dist.toFixed(3)}em ${blur.toFixed(3)}em ${c}, ${(dist * 0.6).toFixed(3)}em ${(dist * 0.6).toFixed(3)}em ${(blur * 0.4).toFixed(3)}em ${c}`;
+  }
+  const boxShadow = `${((offsetPct / 100) * 16).toFixed(1)}px ${((offsetPct / 100) * 20).toFixed(1)}px ${((blurPct / 100) * 40 + 4).toFixed(1)}px ${c}aa`;
+  return { textShadow, boxShadow };
+}
+
 export function normalizeOverlayDesign(raw, kind = 'clock') {
   const src = raw && typeof raw === 'object' ? raw : {};
   const timed = kind === 'clock' || kind === 'countdown';
@@ -107,8 +158,13 @@ export function normalizeOverlayDesign(raw, kind = 'clock') {
   return {
     fontId: normalizeFontId(src.fontId),
     theme: normalizeThemeId(src.theme),
+    textColor: normalizeTextColor(src.textColor),
+    shadowStyle: normalizeShadowStyle(src.shadowStyle, 'soft'),
+    shadowColor: normalizeShadowColor(src.shadowColor),
+    shadowBlur: normalizeShadowPct(src.shadowBlur, 50),
+    shadowOffset: normalizeShadowPct(src.shadowOffset, 25),
     layout,
-    backdrop: timed && layout !== 'box' && knownBackdrop ? backdropId : '',
+    backdrop: timed && layout !== 'box' && layout !== 'bare' && knownBackdrop ? backdropId : '',
     heading: timed ? String(src.heading || '').trim().slice(0, 60) : ''
   };
 }

@@ -4,6 +4,7 @@
  */
 
 import { FAVORITE_SLOTS, normalizeFavorites, normalizeFontId, isUserFontId, isUserBackdropId } from './overlay-design.mjs';
+import { syncDskDraftAfterLiveChange } from './dsk-draft-handlers.mjs';
 import { fail } from './stage-handler-utils.mjs';
 
 const TARGET_KEY = { clock: 'clock', countdown: 'countdown', card: 'card' };
@@ -48,7 +49,7 @@ async function applyAsset(ctx) {
   } else {
     target.backdrop = payload.assetId;
     // 小膠囊版式不畫背景，沒指定版式時自動改成牌匾，否則「套用了卻看不到」
-    target.layout = payload.layout || (target.layout === 'box' ? 'plaque' : target.layout);
+    target.layout = payload.layout || ((target.layout === 'box' || target.layout === 'bare') ? 'plaque' : target.layout);
   }
   if (typeof payload.visible === 'boolean') target.visible = payload.visible;
 
@@ -59,6 +60,7 @@ async function applyAsset(ctx) {
     state.dskFavorites = favs;
     if (onEffect) await onEffect({ type: 'DSK_FAVORITES_PERSIST', favorites: structuredClone(favs) });
   }
+  syncDskDraftAfterLiveChange(state);
   return {
     handled: true,
     result: { assetId: payload.assetId, target: payload.target, applied: structuredClone(target), favoriteSlot: payload.favoriteSlot ?? null }
@@ -81,6 +83,7 @@ export async function handleDskAssetCommand({ cmd, payload, state, onEffect }) {
       const out = await runOp(ctx, 'remove', { assetId: payload.assetId }, 'ASSET_REMOVE_FAILED');
       if (out.handled) return out;
       detachAsset(state, payload.assetId);
+      syncDskDraftAfterLiveChange(state, { detachedAssetId: payload.assetId });
       return { handled: true, result: { removed: payload.assetId, assets: structuredClone(state.dsk.assets) } };
     }
     case 'DSK_ASSET_APPLY':

@@ -72,11 +72,8 @@ export function createDskCanvasController({ getState, sendCmd }) {
 
   function canEditRoot(isPvw) {
     if (isPvw) return true;
-    const dskPane = document.getElementById('tab-dsk');
-    const isDskTab = Boolean(dskPane && !dskPane.hidden);
     const pgmBtn = document.getElementById('btn-pgm-interact');
-    const pgmUnlocked = Boolean(pgmBtn?.classList.contains('btn-active-green'));
-    return isDskTab || pgmUnlocked;
+    return Boolean(pgmBtn?.classList.contains('btn-active-green'));
   }
 
   function syncPointerMode() {

@@ -1,46 +1,107 @@
-/* OneStage (壹舞台) — 舊版雙欄 DSK 疊加素材工作台 ＋ ATEM DSK 通道控台 */
+/* OneStage (壹舞台) — DSK 2.0 控場工作台樣式（左控右看、16:9 草稿預覽、可拉分隔線、外觀抽屜） */
 
 .dsk-studio {
   display: grid;
-  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(260px, var(--dsk-left-col, 48%)) 10px minmax(260px, 1fr);
+  gap: 0;
   height: 100%;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
 }
 
-.dsk-editor-pane,
-.dsk-atem-pane {
+.dsk-control-pane,
+.dsk-preview-pane {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 7px 9px;
+  padding: 6px 9px;
   background: var(--card-bg);
   border: 1px solid var(--line-200);
   border-radius: 12px;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
-.dsk-ch-tabs {
+.dsk-preview-pane {
+  overflow: hidden;
+}
+
+/* 可拖曳垂直分隔線 */
+.dsk-splitter {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  min-height: 0;
+}
+
+.dsk-splitter-grip {
+  width: 3px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--line-200);
+  transition: background 120ms ease, height 120ms ease;
+}
+
+.dsk-splitter:hover .dsk-splitter-grip,
+.dsk-splitter.is-dragging .dsk-splitter-grip {
+  background: var(--focus-ring);
+  height: 68px;
+}
+
+/* 軌道主次分頁列 */
+.dsk-ch-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
+.dsk-primary-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dsk-more-chs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line-200);
+}
+
+.dsk-more-lbl {
+  font-size: 10.5px;
+  color: var(--ink-600);
+  white-space: nowrap;
+}
+
 .dsk-ch-tab {
-  padding: 4px 10px;
-  font-size: 11.5px;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 800;
   border-radius: 999px;
   border: 1px solid var(--line-200);
   background: var(--surface-subtle);
   color: var(--ink-600);
   cursor: pointer;
   white-space: nowrap;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.dsk-ch-tab.is-minor {
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .dsk-ch-tab.is-active {
@@ -49,7 +110,44 @@
   color: var(--btn-primary-fg);
 }
 
-.dsk-field-row {
+.dsk-ch-tab.is-live:not(.is-active) {
+  border-color: var(--pgm-red);
+  color: var(--ink-900);
+}
+
+.dsk-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.45);
+  flex-shrink: 0;
+}
+
+.dsk-live-dot.is-on {
+  background: var(--pgm-red);
+  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.25);
+}
+
+.dsk-all-off-btn {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.dsk-all-off-btn.is-active {
+  background: var(--pgm-red);
+  border-color: var(--pgm-red);
+  color: #fff;
+}
+
+/* 左欄輸入列 */
+.dsk-subpane {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dsk-section-row,
+.dsk-dlg-row {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -57,23 +155,111 @@
   flex-wrap: wrap;
 }
 
-.dsk-field-row .input-ctl {
-  min-width: 0;
-}
-
 .dsk-field-lbl {
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 800;
   color: var(--ink-600);
   width: 30px;
   flex-shrink: 0;
+}
+
+.dsk-grow { flex: 1 1 110px; min-width: 0; }
+.dsk-mini-sel { flex: 0 0 auto; max-width: 120px; }
+.dsk-num-inp { width: 52px; }
+.dsk-time-inp { width: 82px; }
+.dsk-exp-inp { width: 102px; flex: 0 1 110px; }
+.dsk-inline-group { display: inline-flex; align-items: center; gap: 4px; }
+.dsk-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
+
+.dsk-preset-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.dsk-preset-btn {
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--input-border);
+  background: var(--surface-subtle);
+  color: var(--ink-900);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dsk-preset-btn:hover { border-color: var(--focus-ring); }
+.dsk-preset-btn.is-active {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-fg);
+}
+
+/* 現場微調條（即時生效） */
+.dsk-live-adj-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-200);
+  background: var(--surface-subtle);
+  flex-wrap: wrap;
+}
+
+.dsk-live-adj-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-600);
+  white-space: nowrap;
+}
+
+.dsk-tmr-adj {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dsk-tmr-live-val {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-600);
+  white-space: nowrap;
+}
+
+.dsk-tmr-live-val.is-on { color: var(--pgm-red); }
+
+/* 常用套裝 */
+.dsk-tpl-block,
+.dsk-dlg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dsk-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dsk-block-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-600);
 }
 
 .dsk-card-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  flex: 1;
   min-width: 0;
 }
 
@@ -92,25 +278,18 @@
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.dsk-visual-card:hover {
-  border-color: var(--ink-600);
-}
-
-.dsk-visual-card.is-selected {
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 1px var(--focus-ring);
-}
+.dsk-visual-card:hover { border-color: var(--ink-600); }
+.dsk-visual-card.is-selected { border-color: var(--focus-ring); box-shadow: 0 0 0 1px var(--focus-ring); }
 
 .dsk-tpl-thumb {
   width: 100%;
-  height: 36px;
+  height: 26px;
   border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 12px;
-  letter-spacing: 0.04em;
+  font-size: 11px;
   overflow: hidden;
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
@@ -128,218 +307,81 @@
 }
 .dsk-tpl-thumb[data-preview="digital"] { background: #0f172a; color: #fde047; font-family: monospace; letter-spacing: 0.08em; }
 
-.dsk-font-sample {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink-900);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
+.dsk-font-sample { font-size: 13px; font-weight: 700; color: var(--ink-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dsk-card-name { font-size: 10.5px; color: var(--ink-600); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
-.dsk-card-name {
-  font-size: 10.5px;
-  color: var(--ink-600);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.dsk-pill-group {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  gap: 2px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--line-200);
-  border-radius: 8px;
-  flex-wrap: wrap;
-}
-
-.dsk-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  background: transparent;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink-600);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.dsk-pill-btn.is-active {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
-}
-
-.dsk-editor-foot {
+.dsk-left-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding-top: 5px;
-  border-top: 1px dashed var(--line-200);
-  margin-top: auto;
-}
-
-.dsk-coord-pill {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--line-200);
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-600);
-}
-
-/* 右側 ATEM DSK 通道控台 */
-.dsk-atem-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.dsk-atem-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: var(--ink-900);
-}
-
-.dsk-atem-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.dsk-atem-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
-  border-radius: 9px;
-  border: 1.5px solid var(--line-200);
-  background: var(--surface-item);
-  color: var(--ink-900);
-  cursor: pointer;
-}
-
-.dsk-atem-row.is-selected {
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 1px var(--focus-ring);
-}
-
-.dsk-atem-main {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.dsk-atem-tag {
-  min-width: 44px;
-  text-align: center;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--btn-primary-bg);
-  border: 1px solid var(--btn-primary-border);
-  color: var(--btn-primary-fg);
-  font-size: 10.5px;
-  font-weight: 800;
-  flex-shrink: 0;
-}
-
-.dsk-atem-val {
-  flex: 1;
-  min-width: 0;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink-900);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
-}
-
-.dsk-atem-val.is-empty {
-  color: var(--ink-600);
-  font-weight: 500;
-}
-
-.dsk-atem-btns {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-}
-
-.dsk-atem-btn {
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--input-border);
-  background: var(--input-bg);
-  color: var(--ink-900);
-  font-size: 11px;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.dsk-atem-btn:hover {
-  background: var(--surface-subtle);
-}
-
-.dsk-atem-btn.is-tie {
-  background: var(--warn-tint);
-  border-color: var(--warn-amber);
-  color: var(--warn-fg);
-}
-
-.dsk-atem-btn.is-onair {
-  background: var(--pgm-red);
-  border-color: var(--pgm-red);
-  color: #fff;
-}
-
-.dsk-atem-sub {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding-left: 0;
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
-
-.dsk-atem-sub .unit-txt {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.dsk-tmr-adj {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.dsk-hidden-selects {
-  display: none !important;
-}
-
-.dsk-assets-compact {
-  margin-top: auto;
   padding-top: 6px;
   border-top: 1px dashed var(--line-200);
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+
+.dsk-foot-secondary { display: inline-flex; align-items: center; gap: 4px; }
+
+.dsk-pill-group {
+  display: inline-flex; align-items: center; padding: 2px; gap: 2px;
+  background: var(--surface-subtle); border: 1px solid var(--line-200); border-radius: 8px; flex-wrap: wrap;
+}
+.dsk-pill-btn {
+  display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent;
+  padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; color: var(--ink-600); cursor: pointer; white-space: nowrap;
+}
+.dsk-pill-btn.is-active { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
+
+.dsk-shadow-custom-bar {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--line-200);
+  background: var(--surface-subtle);
+  flex-wrap: nowrap;
+}
+.dsk-range-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-600);
+  white-space: nowrap;
+}
+.dsk-range-item input[type="range"] {
+  flex: 1;
+  min-width: 48px;
+  accent-color: var(--focus-ring);
+}
+.dsk-range-val {
+  min-width: 30px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-900);
+}
+
+.dsk-tpl-slot { position: relative; min-width: 0; }
+.dsk-tpl-slot .dsk-visual-card { width: 100%; }
+.dsk-tpl-rename-btn {
+  position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; padding: 0;
+  border-radius: 6px; border: 1px solid var(--line-200); background: var(--card-bg);
+  color: var(--ink-900); font-size: 10.5px; line-height: 1; cursor: pointer;
+  opacity: 0; transition: opacity 120ms ease;
+}
+.dsk-tpl-slot:hover .dsk-tpl-rename-btn,
+.dsk-tpl-rename-btn:focus-visible { opacity: 1; }
+.dsk-save-name-inp { width: 118px; min-width: 90px; font-size: 11.5px; }
+
+.dsk-preview-tools, .dsk-anchor-group, .dsk-scale-group { flex-shrink: 0; }
+.dsk-hidden-selects { display: none !important; }
+
+@media (max-width: 780px) {
+  .dsk-studio { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .dsk-splitter { display: none; }
 }

@@ -64,15 +64,20 @@ test('DSK_TIMER_ADJUST：支援 +1m / -1m / 暫停繼續 / 重置', async () => 
   assert.equal(store.getState().dsk.countdown.endAtMs, fakeNow + 300_000);
 });
 
-test('舊版雙欄 DSK UI 與 ATEM 控台檔案結構契約', () => {
+test('DSK 2.0 左控右看、16:9 PGM 實景草稿預覽與自訂外觀彈窗檔案結構契約', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public', 'console-dsk-studio-html.js'), 'utf8');
-  const css = fs.readFileSync(path.join(ROOT, 'public', 'dsk-studio.css'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'dsk-studio.css'), 'utf8')
+    + '\n' + fs.readFileSync(path.join(ROOT, 'public', 'dsk-studio-extra.css'), 'utf8');
   const shared = fs.readFileSync(path.join(ROOT, 'public', 'shared-dsk.js'), 'utf8');
-  assert.ok(html.includes('DSK 1 · 字幕') && html.includes('DSK 2 · 角標'));
-  assert.ok(html.includes('CLK · 時間') && html.includes('TMR · 倒數'));
-  assert.ok(html.includes('ATEM DSK 通道控台') && html.includes('btn-dsk-all-off'));
+  assert.ok(html.includes('⏱ 倒數') && html.includes('🕐 時間'));
+  assert.ok(html.includes('字幕') && html.includes('角標'));
+  assert.ok(html.includes('dsk-studio-splitter') && html.includes('dsk-preview-stage') && html.includes('dsk-draft-layer'));
+  assert.ok(html.includes('btn-dsk-commit') && html.includes('btn-dsk-take-off') && html.includes('btn-dsk-revert') && html.includes('btn-dsk-all-off'));
+  assert.ok(html.includes('dsk-customize-dialog') && html.includes('btn-dsk-customize'));
+  assert.ok(html.includes('dsk-dlg-preview-stage') && html.includes('data-dlg-tab="style"') && html.includes('data-dlg-tab="font"') && html.includes('data-dlg-tab="backdrop"') && html.includes('dsk-backdrop-grid'));
   assert.ok(html.includes('btn-tmr-sub1m') && html.includes('btn-tmr-add1m') && html.includes('btn-tmr-pause') && html.includes('btn-tmr-reset'));
-  assert.ok(css.includes('.dsk-studio') && css.includes('.dsk-atem-btn.is-onair'));
+  assert.ok(!html.includes('ATEM DSK 通道控台'), '舊版重複 ATEM 通道控台應已移除');
+  assert.ok(css.includes('.dsk-studio') && css.includes('.dsk-preview-stage-wrap') && css.includes('.dsk-splitter'));
   assert.ok(shared.includes('dsk-badge') && shared.includes('dskState.badge'));
 });
 

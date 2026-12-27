@@ -183,28 +183,40 @@ describe('T-05 DSK 自訂背景圖／字型資產 類別 B 真機閉環', { time
     await shot('e2e-t05-dsk-font-stage.png');
   });
 
-  test('3. 主控台資產清單與列表按鈕：顯示已匯入資產、零水平溢位', async () => {
+  test('3. 主控台字型／背景視覺格顯示已匯入資產、點選套用並上屏、零水平溢位', async () => {
+    await cdpEval(isConsole, `
+      document.querySelector('.dock-tab-btn[data-tab="dsk"]').click();
+      document.getElementById('btn-dsk-customize')?.click();
+      document.querySelector('#dsk-customize-dialog [data-dlg-tab="backdrop"]')?.click();
+    `);
     const ui = await waitFor(() => cdpEval(isConsole, `(() => {
-      const list = document.getElementById('dsk-assets-list');
-      if (!list || !list.children.length) return null;
-      const box = document.getElementById('dsk-assets-box');
-      return { items: list.querySelectorAll('.dsk-asset-item').length, hasImport: Boolean(document.getElementById('btn-asset-image') && document.getElementById('btn-asset-font')),
-        overflowX: box.scrollWidth > box.clientWidth + 1, userOpts: document.querySelectorAll('select optgroup[data-user]').length };
-    })()`), { label: '主控台資產清單' });
-    assert.ok(ui.items >= 1);
+      const dlg = document.getElementById('dsk-customize-dialog');
+      const bgItems = document.querySelectorAll('#dsk-backdrop-grid .dsk-asset-item').length;
+      const fontItems = document.querySelectorAll('#dsk-font-cards .dsk-asset-item').length;
+      if (!dlg?.open || bgItems < 1) return null;
+      return {
+        bgItems,
+        fontItems,
+        hasImport: Boolean(document.getElementById('btn-asset-image') && document.getElementById('btn-asset-font')),
+        overflowX: dlg.scrollWidth > dlg.clientWidth + 1,
+        userOpts: document.querySelectorAll('select optgroup[data-user]').length
+      };
+    })()`), { label: '主控台背景縮圖格含自訂資產' });
+    assert.ok(ui.bgItems >= 1);
     assert.equal(ui.hasImport, true);
-    assert.equal(ui.overflowX, false, '資產盒不得水平溢位');
+    assert.equal(ui.overflowX, false, '自訂外觀彈窗不得水平溢位');
     assert.ok(ui.userOpts >= 1, '下拉選單含自訂資產群組');
-    // 真實點擊「倒數」套用按鈕 → 狀態變化
+
+    // 先清掉背景，再從背景分頁點擊自訂縮圖並關閉彈窗 → 確認草稿已套用背景，按更新上屏後舞台生效
     await dispatch('DSK_SET_COUNTDOWN', { visible: true, backdrop: '' });
-    await cdpEval(isConsole, `(() => { const b = [...document.querySelectorAll('#dsk-assets-list .dsk-asset-item button')].find((x) => x.textContent.trim() === '倒數'); b.click(); })()`);
-    await waitFor(async () => (await getState()).dsk.countdown.fontId?.startsWith('user:') || (await getState()).dsk.countdown.backdrop?.startsWith('img:'), { label: '按鈕套用生效' });
-    await cdpEval(isConsole, `document.querySelector('.dock-tab-btn[data-tab="dsk"]').click()`);
-    await cdpEval(isConsole, `document.getElementById('dsk-assets-box').scrollIntoView({ block: 'end' })`);
-    const geo = await cdpEval(isConsole, `(() => { const b = document.getElementById('dsk-assets-box').getBoundingClientRect(); return { w: b.width, h: b.height, docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }; })()`);
-    assert.ok(geo.w > 0 && geo.h > 0, 'DSK 資產盒幾何 > 0');
-    assert.equal(geo.docOverflow, false, '主控台零水平溢位');
+    await sleep(300);
+    await cdpEval(isConsole, `document.querySelector('#dsk-backdrop-grid .dsk-asset-item .dsk-visual-card')?.click()`);
+    await sleep(300);
     await shot('e2e-t05-dsk-console.png', 'console');
+    await cdpEval(isConsole, `document.getElementById('btn-dsk-customize-close')?.click(); document.getElementById('btn-dsk-commit')?.click();`);
+    await waitFor(async () => (await getState()).dsk.countdown.backdrop?.startsWith('img:'), { label: '背景縮圖套用並更新上屏生效' });
+    const geo = await cdpEval(isConsole, `(() => ({ docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }))()`);
+    assert.equal(geo.docOverflow, false, '主控台零水平溢位');
   });
 
   test('4. 重啟持久化 + 刪除脫鉤：重啟後資產仍在，刪除後倒數回落預設', async () => {

@@ -1,6 +1,6 @@
 /**
- * OneStage (壹舞台) — 常駐 DSK 4 軌迷你控台
- * 讓視聽人員免切進大 DSK 工作台，就能即時看倒數秒數、操作 -1m / +1m / 暫停 / ON AIR / 全滅。
+ * OneStage (壹舞台) — 常駐 DSK 迷你控台（精簡版：主打倒數＋時間，字幕／角標僅上屏時浮現）
+ * 已修正舊版指令欄位錯誤：channel / seconds / deltaSec / togglePause。
  */
 
 import { resolveWorkspaceVisibility } from '/core/workspace-profile-logic.mjs';
@@ -17,9 +17,7 @@ function formatRemain(cd, nowMs) {
     ms = Math.max(0, Number(cd.durationSec || 0) * 1000);
   }
   const totalSec = Math.ceil(ms / 1000);
-  const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
-  const ss = String(totalSec % 60).padStart(2, '0');
-  return `${mm}:${ss}`;
+  return `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
 }
 
 export function createConsoleDskMinibar({ getState, sendCmd }) {
@@ -29,12 +27,13 @@ export function createConsoleDskMinibar({ getState, sendCmd }) {
   bar.innerHTML = '';
   const lbl = document.createElement('span');
   lbl.className = 'dsk-mini-label';
-  lbl.textContent = 'DSK 軌';
+  lbl.textContent = 'DSK';
 
-  function makeTrackBtn(text) {
+  function makeTrackBtn(ch, text) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'dsk-mini-chip';
+    b.dataset.ch = ch;
     const dot = document.createElement('span');
     dot.className = 'dsk-mini-dot';
     const span = document.createElement('span');
@@ -43,26 +42,21 @@ export function createConsoleDskMinibar({ getState, sendCmd }) {
     return { btn: b, span };
   }
 
-  const cardTrack = makeTrackBtn('DSK1 字幕');
-  const badgeTrack = makeTrackBtn('DSK2 角標');
-  const clockTrack = makeTrackBtn('CLK 時間');
-  const timerTrack = makeTrackBtn('TMR 05:00');
+  const timerTrack = makeTrackBtn('tmr', '倒數 05:00');
+  const clockTrack = makeTrackBtn('clk', '時間');
+  const cardTrack = makeTrackBtn('dsk1', '字幕');
+  const badgeTrack = makeTrackBtn('dsk2', '角標');
+  cardTrack.btn.hidden = true;
+  badgeTrack.btn.hidden = true;
 
   const timerOps = document.createElement('span');
   timerOps.className = 'dsk-mini-timer-ops';
   const btnMinus = document.createElement('button');
-  btnMinus.type = 'button';
-  btnMinus.className = 'btn btn-xs';
-  btnMinus.textContent = '-1m';
-  btnMinus.title = '倒數減 1 分鐘';
+  btnMinus.type = 'button'; btnMinus.className = 'btn btn-xs'; btnMinus.textContent = '-1m'; btnMinus.title = '倒數減 1 分鐘';
   const btnPlus = document.createElement('button');
-  btnPlus.type = 'button';
-  btnPlus.className = 'btn btn-xs';
-  btnPlus.textContent = '+1m';
-  btnPlus.title = '倒數加 1 分鐘';
+  btnPlus.type = 'button'; btnPlus.className = 'btn btn-xs'; btnPlus.textContent = '+1m'; btnPlus.title = '倒數加 1 分鐘';
   const btnPause = document.createElement('button');
-  btnPause.type = 'button';
-  btnPause.className = 'btn btn-xs';
+  btnPause.type = 'button'; btnPause.className = 'btn btn-xs';
   setIconText(btnPause, 'pause', '', { ariaLabel: '暫停或繼續倒數' });
   btnPause.title = '暫停／繼續倒數';
   timerOps.append(btnMinus, btnPlus, btnPause);
@@ -72,51 +66,34 @@ export function createConsoleDskMinibar({ getState, sendCmd }) {
 
   const btnAllOff = document.createElement('button');
   btnAllOff.type = 'button';
-  btnAllOff.className = 'btn btn-xs btn-active-red';
-  setIconText(btnAllOff, 'square', 'DSK 全滅');
+  btnAllOff.className = 'btn btn-xs';
+  setIconText(btnAllOff, 'square', '全部收回');
 
   const btnEdit = document.createElement('button');
   btnEdit.type = 'button';
   btnEdit.className = 'btn btn-xs';
   setIconText(btnEdit, 'sliders', '編輯');
-  btnEdit.title = '展開完整 DSK 編輯工作台';
+  btnEdit.title = '展開 DSK 編輯與 16:9 預覽';
 
-  bar.append(lbl, cardTrack.btn, badgeTrack.btn, clockTrack.btn, timerTrack.btn, timerOps, spacer, btnAllOff, btnEdit);
+  bar.append(lbl, timerTrack.btn, timerOps, clockTrack.btn, cardTrack.btn, badgeTrack.btn, spacer, btnAllOff, btnEdit);
 
-  cardTrack.btn.onclick = () => {
-    const cur = Boolean(getState()?.dsk?.card?.visible);
-    sendCmd({ cmd: 'DSK_SET_CARD', layer: 'card', visible: !cur });
-  };
-  badgeTrack.btn.onclick = () => {
-    const cur = Boolean(getState()?.dsk?.badge?.visible);
-    sendCmd({ cmd: 'DSK_SET_CARD', layer: 'badge', visible: !cur });
-  };
-  clockTrack.btn.onclick = () => {
-    const cur = Boolean(getState()?.dsk?.clock?.visible);
-    sendCmd({ cmd: 'DSK_SET_CLOCK', visible: !cur });
-  };
   timerTrack.btn.onclick = () => {
     const cd = getState()?.dsk?.countdown;
-    const cur = Boolean(cd?.visible);
-    if (!cur) {
-      sendCmd({ cmd: 'DSK_SET_COUNTDOWN', visible: true, durationSec: cd?.durationSec || 300 });
-    } else {
-      sendCmd({ cmd: 'DSK_SET_COUNTDOWN', visible: false });
-    }
+    if (!cd?.visible) sendCmd({ cmd: 'DSK_SET_COUNTDOWN', visible: true, seconds: cd?.durationSec || 300 });
+    else sendCmd({ cmd: 'DSK_SET_COUNTDOWN', visible: false });
   };
-  btnMinus.onclick = () => sendCmd({ cmd: 'DSK_TIMER_ADJUST', action: 'delta', deltaSec: -60 });
-  btnPlus.onclick = () => sendCmd({ cmd: 'DSK_TIMER_ADJUST', action: 'delta', deltaSec: 60 });
-  btnPause.onclick = () => sendCmd({ cmd: 'DSK_TIMER_ADJUST', action: getState()?.dsk?.countdown?.paused ? 'resume' : 'pause' });
+  clockTrack.btn.onclick = () => sendCmd({ cmd: 'DSK_SET_CLOCK', visible: !getState()?.dsk?.clock?.visible });
+  cardTrack.btn.onclick = () => sendCmd({ cmd: 'DSK_SET_CARD', channel: 'dsk1', visible: !getState()?.dsk?.card?.visible });
+  badgeTrack.btn.onclick = () => sendCmd({ cmd: 'DSK_SET_CARD', channel: 'dsk2', visible: !getState()?.dsk?.badge?.visible });
+  btnMinus.onclick = () => sendCmd({ cmd: 'DSK_TIMER_ADJUST', deltaSec: -60 });
+  btnPlus.onclick = () => sendCmd({ cmd: 'DSK_TIMER_ADJUST', deltaSec: 60 });
+  btnPause.onclick = () => sendCmd({ cmd: 'DSK_TIMER_ADJUST', togglePause: true });
   btnAllOff.onclick = () => sendCmd({ cmd: 'DSK_ALL_OFF' });
-  btnEdit.onclick = () => {
-    const tabBtn = document.querySelector('.dock-tab-btn[data-tab="dsk"]');
-    tabBtn?.click();
-  };
+  btnEdit.onclick = () => document.querySelector('.dock-tab-btn[data-tab="dsk"]')?.click();
 
   function tick(state) {
     if (bar.hidden || !state?.dsk) return;
-    const cd = state.dsk.countdown;
-    timerTrack.span.textContent = `TMR ${formatRemain(cd, Date.now())}`;
+    timerTrack.span.textContent = `倒數 ${formatRemain(state.dsk.countdown, Date.now())}`;
   }
 
   function render(state) {
@@ -125,16 +102,23 @@ export function createConsoleDskMinibar({ getState, sendCmd }) {
     bar.hidden = !vis.modules.dskOverlay;
     if (bar.hidden) return;
     const dsk = state.dsk || {};
-    cardTrack.btn.classList.toggle('is-on-air', Boolean(dsk.card?.visible));
-    badgeTrack.btn.classList.toggle('is-on-air', Boolean(dsk.badge?.visible));
-    clockTrack.btn.classList.toggle('is-on-air', Boolean(dsk.clock?.visible));
-    timerTrack.btn.classList.toggle('is-on-air', Boolean(dsk.countdown?.visible));
+    const cardOn = Boolean(dsk.card?.visible);
+    const badgeOn = Boolean(dsk.badge?.visible);
+    const clkOn = Boolean(dsk.clock?.visible);
+    const tmrOn = Boolean(dsk.countdown?.visible);
+    cardTrack.btn.hidden = !cardOn;
+    badgeTrack.btn.hidden = !badgeOn;
+    cardTrack.btn.classList.toggle('is-on-air', cardOn);
+    badgeTrack.btn.classList.toggle('is-on-air', badgeOn);
+    clockTrack.btn.classList.toggle('is-on-air', clkOn);
+    timerTrack.btn.classList.toggle('is-on-air', tmrOn);
+    btnAllOff.classList.toggle('btn-active-red', cardOn || badgeOn || clkOn || tmrOn);
     setIconText(btnPause, dsk.countdown?.paused ? 'play' : 'pause', '', {
       ariaLabel: dsk.countdown?.paused ? '繼續倒數' : '暫停倒數'
     });
-    btnPause.disabled = !dsk.countdown?.visible;
-    btnMinus.disabled = !dsk.countdown?.visible;
-    btnPlus.disabled = !dsk.countdown?.visible;
+    btnPause.disabled = !tmrOn;
+    btnMinus.disabled = !tmrOn;
+    btnPlus.disabled = !tmrOn;
     tick(state);
   }
 

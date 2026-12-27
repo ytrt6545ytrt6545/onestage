@@ -110,7 +110,7 @@ const studyUi = createConsoleStudyUi({
 
 const textUi = createConsoleTextUi({ getState: () => appState, sendCmd, setStatusBanner });
 
-const dskUi = createConsoleDskUi({ getState: () => appState, sendCmd });
+const dskUi = createConsoleDskUi({ getState: () => appState, sendCmd, mediaUrlFor });
 const dskCanvas = createDskCanvasController({ getState: () => appState, sendCmd });
 
 const rundownUi = createConsoleRundownUi({
@@ -326,6 +326,7 @@ document.querySelectorAll('.dock-tab-btn').forEach((btn) => {
       if (pane) pane.hidden = name !== tab;
     });
     if (tab === 'ppt') pptHelperUi.onTabActivated();
+    if (tab === 'dsk') dskUi.onTabActivated?.();
   };
 });
 
@@ -374,7 +375,13 @@ modalForm.onsubmit = async (ev) => {
 };
 
 setInterval(() => {
-  if (appState?.dsk) { const t = Date.now(); updateDskElements(pvwDskRefs, buildPvwDskPreviewState(appState.dsk), t); updateDskElements(pgmDskRefs, appState.dsk, t); dskCanvas.tick(appState); dskMinibar.tick(appState); }
+  if (!appState?.dsk) return;
+  const t = Date.now();
+  updateDskElements(pvwDskRefs, buildPvwDskPreviewState(appState.dsk), t);
+  updateDskElements(pgmDskRefs, appState.dsk, t);
+  dskCanvas.tick(appState);
+  dskMinibar.tick(appState);
+  dskUi.tick?.(appState);
 }, 250);
 
 async function boot() {

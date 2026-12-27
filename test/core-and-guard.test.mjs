@@ -634,7 +634,7 @@ describe('📖 0-DOM 大慈恩 12 系列目錄驗證、廣論查播與網址解�
 
 describe('🎨 0-DOM DSK 8 版型、4 格最愛收藏與目標時刻測試', () => {
   test('8 款版型、純數字字型中文 fallback、目標時刻跨午夜換算與 ringFraction', () => {
-    assert.equal(OVERLAY_TEMPLATES.length, 8);
+    assert.equal(OVERLAY_TEMPLATES.length, 10);
     assert.equal(headingFontId('digital'), 'sans', '電子七段數字字型標題應自動 fallback 黑體');
     assert.equal(headingFontId('serif'), 'serif');
     assert.equal(ringFraction(150000, 300000), 0.5);

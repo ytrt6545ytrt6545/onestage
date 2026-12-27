@@ -44,6 +44,7 @@ export const CORE_WHITELIST = new Set([
   'web-cue-parser.mjs',
   'lamrim-courses.mjs',
   'overlay-design.mjs',
+  'dsk-draft-logic.mjs',
   'dsk-keying.mjs',
   'voice-macro-logic.mjs',
   'rundown-logic.mjs',

@@ -5,6 +5,7 @@
 
 import {
   OVERLAY_AUTO_HIDE_DELAY_MS,
+  buildCustomShadowCss,
   normalizeThemeId,
   resolveFontCssFamily,
   ringFraction
@@ -84,14 +85,15 @@ export function ensureUserFonts(assets) {
 
 // 內建背景走 CSS data-backdrop；自訂背景圖（img:*）統一標成 data-backdrop="image" 並以 inline background-image 帶入
 function applyBackdrop(el, layout, backdropId, assets) {
-  const img = backdropId && layout !== 'box' ? (assets?.backdrops || []).find((b) => b.id === backdropId) : null;
+  const showBd = layout !== 'box' && layout !== 'bare';
+  const img = backdropId && showBd ? (assets?.backdrops || []).find((b) => b.id === backdropId) : null;
   if (img) {
     el.dataset.backdrop = 'image';
     const css = `url("${img.url}")`;
     if (el.style.backgroundImage !== css) el.style.backgroundImage = css;
   } else {
     el.style.backgroundImage = '';
-    if (backdropId && layout !== 'box' && !backdropId.startsWith('img:')) el.dataset.backdrop = backdropId;
+    if (backdropId && showBd && !backdropId.startsWith('img:')) el.dataset.backdrop = backdropId;
     else el.removeAttribute('data-backdrop');
   }
 }
@@ -110,7 +112,16 @@ function formatClock(nowMs, fmt = 'HH:mm:ss', showDate = false) {
 
 function applyFreeTransform(el, layer, isHero = false) {
   if (!el || !layer || isHero) {
-    if (el) { el.style.scale = ''; el.style.setProperty('--dsk-s', '1'); }
+    if (el) {
+      delete el.dataset.freePos;
+      el.style.left = '';
+      el.style.top = '';
+      el.style.right = '';
+      el.style.bottom = '';
+      el.style.transform = '';
+      el.style.scale = '';
+      el.style.setProperty('--dsk-s', '1');
+    }
     return;
   }
   const scale = typeof layer.scale === 'number' && Number.isFinite(layer.scale) ? layer.scale : 1;
@@ -125,6 +136,11 @@ function applyFreeTransform(el, layer, isHero = false) {
     el.style.bottom = 'auto';
     el.style.transform = scale === 1 ? 'translate(-50%, -50%)' : `translate(-50%, -50%) scale(${scale})`;
   } else {
+    delete el.dataset.freePos;
+    el.style.left = '';
+    el.style.top = '';
+    el.style.right = '';
+    el.style.bottom = '';
     el.style.transform = scale === 1 ? '' : `scale(${scale})`;
   }
 }
@@ -174,6 +190,32 @@ export function buildPvwDskPreviewState(dsk) {
   };
 }
 
+function applyTextColor(el, textColor) {
+  if (!el) return;
+  const c = String(textColor || '').trim();
+  if (/^#[0-9a-f]{6}$/i.test(c)) {
+    el.style.setProperty('--dsk-fg', c);
+    el.style.setProperty('--dsk-sub', `${c}cc`);
+  } else {
+    el.style.removeProperty('--dsk-fg');
+    el.style.removeProperty('--dsk-sub');
+  }
+}
+
+function applyShadowStyle(el, layer) {
+  if (!el || !layer) return;
+  const st = layer.shadowStyle === 'glow' ? 'custom' : (layer.shadowStyle || 'soft');
+  el.dataset.shadow = st;
+  if (st === 'custom') {
+    const { textShadow, boxShadow } = buildCustomShadowCss(layer);
+    el.style.setProperty('--dsk-custom-ts', textShadow);
+    el.style.setProperty('--dsk-custom-bs', boxShadow);
+  } else {
+    el.style.removeProperty('--dsk-custom-ts');
+    el.style.removeProperty('--dsk-custom-bs');
+  }
+}
+
 export function updateDskElements(refs, dskState, nowMs = Date.now()) {
   if (!refs || !dskState) return;
   ensureUserFonts(dskState.assets);
@@ -185,11 +227,14 @@ export function updateDskElements(refs, dskState, nowMs = Date.now()) {
     const layout = clock.layout || 'box';
     refs.clockEl.dataset.layout = layout;
     refs.clockEl.dataset.theme = normalizeThemeId(clock.theme);
+    applyShadowStyle(refs.clockEl, clock);
+    applyTextColor(refs.clockEl, clock.textColor);
     refs.clockEl.dataset.pos = clock.position || 'top-right';
     applyBackdrop(refs.clockEl, layout, clock.backdrop, dskState.assets);
 
+    const isCompact = layout === 'box' || layout === 'bare';
     refs.clockDotEl.hidden = layout !== 'box';
-    const showHeading = layout !== 'box' && Boolean(clock.heading);
+    const showHeading = !isCompact && Boolean(clock.heading);
     refs.clockHeadingEl.hidden = !showHeading;
     if (showHeading && refs.clockHeadingEl.textContent !== clock.heading) {
       refs.clockHeadingEl.textContent = clock.heading;
@@ -214,16 +259,19 @@ export function updateDskElements(refs, dskState, nowMs = Date.now()) {
     const layout = cd.layout || 'box';
     refs.cdEl.dataset.layout = layout;
     refs.cdEl.dataset.theme = normalizeThemeId(cd.theme);
+    applyShadowStyle(refs.cdEl, cd);
+    applyTextColor(refs.cdEl, cd.textColor);
     applyBackdrop(refs.cdEl, layout, cd.backdrop, dskState.assets);
 
     refs.cdRingSvg.classList.toggle('is-hidden', layout !== 'ring');
+    const isCompact = layout === 'box' || layout === 'bare';
     const headingTxt = cd.heading || cd.label || '倒數計時';
-    const showHeading = layout !== 'box' && Boolean(headingTxt);
+    const showHeading = !isCompact && Boolean(headingTxt);
     refs.cdHeadingEl.hidden = !showHeading;
     if (showHeading && refs.cdHeadingEl.textContent !== headingTxt) {
       refs.cdHeadingEl.textContent = headingTxt;
     }
-    refs.cdLabelEl.hidden = layout !== 'box';
+    refs.cdLabelEl.hidden = !isCompact;
     const lbl = cd.label || '倒數計時';
     if (refs.cdLabelEl.textContent !== lbl) refs.cdLabelEl.textContent = lbl;
 
@@ -303,6 +351,8 @@ export function updateDskElements(refs, dskState, nowMs = Date.now()) {
     }
     const theme = normalizeThemeId(layer.theme);
     if (el.dataset.theme !== theme) el.dataset.theme = theme;
+    applyShadowStyle(el, layer);
+    applyTextColor(el, layer.textColor);
     el.style.fontFamily = resolveFontCssFamily(layer.fontId, true);
     if (layer.align) el.style.textAlign = layer.align;
     if (isBadge) {

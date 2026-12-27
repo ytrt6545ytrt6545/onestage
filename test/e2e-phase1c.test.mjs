@@ -174,20 +174,30 @@ describe('🎨 Phase 1C 真機閉環驗收：DSK 4 版式 / SVG 環形 / 全螢�
 
     const uiCheck = await cdpEval(debugPort, '導播控場艙', `(() => {
       document.querySelector('.dock-tab-btn[data-tab="dsk"]').click();
-      return {
+      document.getElementById('btn-dsk-customize')?.click();
+      const pvRect = document.getElementById('dsk-dlg-preview-stage')?.getBoundingClientRect();
+      const tabs = document.querySelectorAll('#dsk-customize-dialog [data-dlg-tab]').length;
+      const res = {
         dskVisible: !document.getElementById('tab-dsk').hidden,
-        tplButtons: document.querySelectorAll('#dsk-template-row button').length,
-        favButtons: document.querySelectorAll('#dsk-fav-row button').length,
-        firstFavText: document.querySelector('#dsk-fav-row button')?.textContent || '',
+        dlgOpen: Boolean(document.getElementById('dsk-customize-dialog')?.open),
+        pvW: pvRect?.width || 0,
+        pvH: pvRect?.height || 0,
+        tabs,
+        tplButtons: document.querySelectorAll('#dsk-template-row .dsk-visual-card').length,
+        firstTplText: document.querySelector('#dsk-template-row .dsk-visual-card')?.textContent || '',
         scrollW: document.documentElement.scrollWidth,
         clientW: document.documentElement.clientWidth
       };
+      document.getElementById('btn-dsk-customize-close')?.click();
+      return res;
     })()`);
 
     assert.equal(uiCheck.dskVisible, true);
-    assert.equal(uiCheck.tplButtons, 8, '必須完整顯示 8 款一鍵版型按鈕');
-    assert.equal(uiCheck.favButtons, 4, '必須顯示 4 格最愛收藏位');
-    assert.ok(uiCheck.firstFavText.includes('自訂環形'));
+    assert.equal(uiCheck.dlgOpen, true, '自訂外觀彈窗應可開啟');
+    assert.ok(uiCheck.pvW > 120 && uiCheck.pvH > 60, `頂部即時預覽幾何應 > 0: ${uiCheck.pvW}x${uiCheck.pvH}`);
+    assert.equal(uiCheck.tabs, 3, '應顯示 樣式/字型/背景 3 個分頁');
+    assert.equal(uiCheck.tplButtons, 4, '主面板精簡顯示 4 款常用套裝卡');
+    assert.ok(uiCheck.firstTplText.includes('自訂環形'));
     assert.ok(uiCheck.scrollW <= uiCheck.clientW, `Console 水平溢位: ${uiCheck.scrollW} > ${uiCheck.clientW}`);
 
     await sleep(300);

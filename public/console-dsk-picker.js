@@ -9,7 +9,7 @@ import {
   resolveFontCssFamily
 } from '/core/overlay-design.mjs';
 
-export function createDskPicker({ getState, sendCmd }) {
+export function createDskPicker({ getState, sendCmd, onDraftPick }) {
   let dialog = document.getElementById('dsk-picker-dialog');
   if (!dialog) {
     dialog = document.createElement('dialog');
@@ -87,7 +87,8 @@ export function createDskPicker({ getState, sendCmd }) {
         for (const tpl of list) {
           addCard(`<div class="dsk-tpl-thumb" data-preview="${tpl.theme === 'warm-light' ? 'paper' : 'gold'}"><span>12:34</span></div><span class="dsk-card-name">${tpl.label}</span>`, async () => {
             await sendCmd({ cmd: 'DSK_SAVE_FAVORITE', channel: favCh, kind: 'template', slotIndex: ctx.slotIndex, value: tpl.id });
-            await sendCmd({ cmd: 'DSK_APPLY_TEMPLATE', target: targetName, templateId: tpl.id, visible: true });
+            if (onDraftPick) onDraftPick({ kind: 'template', channel: ctx.channel, tpl });
+            else await sendCmd({ cmd: 'DSK_APPLY_TEMPLATE', target: targetName, templateId: tpl.id, visible: true });
             dialog.close();
           });
         }
@@ -96,7 +97,8 @@ export function createDskPicker({ getState, sendCmd }) {
         say('');
         for (const b of assets.backdrops) {
           addCard(`<img src="${b.url}" alt="" class="dsk-tpl-thumb" style="object-fit:cover" /><span class="dsk-card-name">${b.label}</span>`, async () => {
-            await sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: b.id, target: targetName, visible: true });
+            if (onDraftPick) onDraftPick({ kind: 'backdrop', channel: ctx.channel, asset: b });
+            else await sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: b.id, target: targetName, visible: true });
             dialog.close();
           });
         }
@@ -110,7 +112,8 @@ export function createDskPicker({ getState, sendCmd }) {
       for (const f of OVERLAY_FONTS) {
         addCard(`<span class="dsk-font-sample" style="font-family:${resolveFontCssFamily(f.id, true)}">法會 12:34</span><span class="dsk-card-name">${f.label}</span>`, async () => {
           await sendCmd({ cmd: 'DSK_SAVE_FAVORITE', channel: favCh, kind: 'font', slotIndex: ctx.slotIndex, value: f.id });
-          if (ctx.channel === 'dsk1' || ctx.channel === 'dsk2') await sendCmd({ cmd: 'DSK_SET_CARD', channel: ctx.channel, visible: Boolean(st.dsk?.[ctx.channel === 'dsk1' ? 'card' : 'badge']?.visible), fontId: f.id });
+          if (onDraftPick) onDraftPick({ kind: 'font', channel: ctx.channel, value: f.id });
+          else if (ctx.channel === 'dsk1' || ctx.channel === 'dsk2') await sendCmd({ cmd: 'DSK_SET_CARD', channel: ctx.channel, visible: Boolean(st.dsk?.[ctx.channel === 'dsk1' ? 'card' : 'badge']?.visible), fontId: f.id });
           else await sendCmd({ cmd: ctx.channel === 'clk' ? 'DSK_SET_CLOCK' : 'DSK_SET_COUNTDOWN', visible: Boolean(st.dsk?.[targetName]?.visible), fontId: f.id });
           dialog.close();
         });
@@ -121,7 +124,8 @@ export function createDskPicker({ getState, sendCmd }) {
       for (const f of assets.fonts) {
         addCard(`<span class="dsk-font-sample">法會 12:34</span><span class="dsk-card-name">${f.label}</span>`, async () => {
           const tgt = (ctx.channel === 'dsk1' || ctx.channel === 'dsk2') ? 'card' : targetName;
-          await sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: f.id, target: tgt, visible: true });
+          if (onDraftPick) onDraftPick({ kind: 'font', channel: ctx.channel, value: f.id });
+          else await sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: f.id, target: tgt, visible: true });
           dialog.close();
         });
       }
@@ -138,8 +142,11 @@ export function createDskPicker({ getState, sendCmd }) {
           const newId = dl?.result?.asset?.id;
           if (newId) {
             await sendCmd({ cmd: 'DSK_SAVE_FAVORITE', channel: favCh, kind: 'font', slotIndex: ctx.slotIndex, value: newId });
-            const tgt = (ctx.channel === 'dsk1' || ctx.channel === 'dsk2') ? 'card' : targetName;
-            await sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: newId, target: tgt, visible: true });
+            if (onDraftPick) onDraftPick({ kind: 'font', channel: ctx.channel, value: newId });
+            else {
+              const tgt = (ctx.channel === 'dsk1' || ctx.channel === 'dsk2') ? 'card' : targetName;
+              await sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: newId, target: tgt, visible: true });
+            }
           }
           dialog.close();
         });
@@ -155,8 +162,11 @@ export function createDskPicker({ getState, sendCmd }) {
           const imp = await sendCmd({ cmd: 'DSK_ASSET_IMPORT_FONT', filePath: f.path });
           const newId = imp?.result?.asset?.id;
           if (newId) {
-            const tgt = (ctx.channel === 'dsk1' || ctx.channel === 'dsk2') ? 'card' : targetName;
-            await sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: newId, target: tgt, visible: true });
+            if (onDraftPick) onDraftPick({ kind: 'font', channel: ctx.channel, value: newId });
+            else {
+              const tgt = (ctx.channel === 'dsk1' || ctx.channel === 'dsk2') ? 'card' : targetName;
+              await sendCmd({ cmd: 'DSK_ASSET_APPLY', assetId: newId, target: tgt, visible: true });
+            }
           }
           dialog.close();
         });

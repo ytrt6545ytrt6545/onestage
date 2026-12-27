@@ -35,8 +35,9 @@
   --dsk-fg: #ffffff;
   --dsk-sub: #e4e4e7;
   --dsk-accent: #fbbf24;
+  background: transparent !important;
+  border-color: transparent !important;
   box-shadow: none !important;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.95);
 }
 
 .dsk-timed[data-theme="broadcast-red"], .dsk-card[data-theme="broadcast-red"] {
@@ -61,6 +62,25 @@
 }
 .dsk-timed[hidden] { display: none !important; }
 
+/* 版式 0：無框純字 (bare) */
+.dsk-timed[data-layout="bare"] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0.3cqw 0.6cqw;
+  gap: 0.9cqw;
+  font-size: 2.8cqw;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.dsk-countdown[data-layout="bare"] .dsk-cd-label {
+  font-size: 1.5cqw;
+  color: var(--dsk-sub);
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 /* 版式 1：小膠囊 (box) */
 .dsk-clock[data-layout="box"] { padding: 0.9cqw 1.8cqw; border-radius: 999px; gap: 0.8cqw; font-size: 2.1cqw; font-weight: 800; }
 .dsk-clock-dot { width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--dsk-accent); flex-shrink: 0; }
@@ -72,8 +92,9 @@
 .dsk-countdown[data-layout="box"] {
   top: 3.5%; left: 3.2%; padding: 0.9cqw 1.8cqw; border-radius: 1.2cqw;
   gap: 1.1cqw; font-size: 2.2cqw; font-weight: 800; border-color: var(--dsk-accent);
+  white-space: nowrap;
 }
-.dsk-countdown[data-layout="box"] .dsk-cd-label { font-size: 1.4cqw; color: var(--dsk-sub); font-weight: 700; }
+.dsk-countdown[data-layout="box"] .dsk-cd-label { font-size: 1.4cqw; color: var(--dsk-sub); font-weight: 700; white-space: nowrap; flex-shrink: 0; }
 
 /* 版式 2：中央牌匾 (plaque) */
 .dsk-timed[data-layout="plaque"] {
@@ -104,7 +125,8 @@
 
 /* 版式 4：全螢幕大倒數／大時鐘 (hero) */
 .dsk-timed[data-layout="hero"] {
-  inset: 0; border-radius: 0; border: none; flex-direction: column; gap: 1.6cqw; text-align: center; z-index: 20;
+  inset: 0; width: 100%; height: 100%; border-radius: 0; border: none;
+  flex-direction: column; gap: 1.6cqw; text-align: center; z-index: 20;
 }
 .dsk-timed[data-layout="hero"] .dsk-heading { font-size: 4.2cqw; font-weight: 800; color: var(--dsk-sub); letter-spacing: 0.14em; }
 .dsk-timed[data-layout="hero"] .dsk-main-val { font-size: 14.5cqw; font-weight: 900; line-height: 1; }
@@ -155,6 +177,35 @@
   border-color: #ef4444 !important;
   background: rgba(153, 27, 27, 0.94) !important;
   color: #ffffff !important;
+}
+
+/* 5 檔陰影樣式（em 等比縮放、高權重統一覆寫，4 軌通用） */
+.dsk-timed[data-shadow="none"], .dsk-card[data-shadow="none"],
+.dsk-timed[data-shadow="none"] .dsk-main-val, .dsk-timed[data-shadow="none"] .dsk-heading {
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 !important;
+}
+.dsk-timed[data-shadow="none"], .dsk-card[data-shadow="none"] { box-shadow: none !important; }
+.dsk-timed[data-shadow="soft"], .dsk-card[data-shadow="soft"] {
+  text-shadow: 0 0.08em 0.24em rgba(0, 0, 0, 0.72);
+}
+.dsk-timed[data-shadow="strong"], .dsk-card[data-shadow="strong"] {
+  text-shadow: 0.07em 0.09em 0 rgba(0, 0, 0, 0.92), 0.1em 0.15em 0.2em rgba(0, 0, 0, 0.78);
+}
+.dsk-timed[data-shadow="strong"]:not([data-layout="bare"]):not([data-theme="text-shadow"]) {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.82);
+}
+.dsk-timed[data-shadow="outline"], .dsk-card[data-shadow="outline"] {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.12em rgba(0, 0, 0, 0.96);
+  text-shadow: 0 0.06em 0.14em rgba(0, 0, 0, 0.8);
+}
+.dsk-timed[data-shadow="custom"], .dsk-card[data-shadow="custom"] {
+  text-shadow: var(--dsk-custom-ts);
+}
+.dsk-timed[data-shadow="custom"]:not([data-layout="bare"]):not([data-theme="text-shadow"]),
+.dsk-card[data-shadow="custom"]:not([data-theme="text-shadow"]) {
+  box-shadow: var(--dsk-custom-bs);
 }
 
 /* 標題字卡沿用主題變數 */

@@ -226,7 +226,7 @@ describe('🗂️ Live Reality E2E：情境式工作台、雙模式、深淺主�
     assert.equal(bState.overflow, false);
 
     // 透過 DSK 迷你條啟動倒數計時（免切頁）
-    await cdpEval(`[...document.querySelectorAll('#dsk-minibar .dsk-mini-chip')].find((b) => b.textContent.includes('TMR')).click()`);
+    await cdpEval(`document.querySelector('#dsk-minibar .dsk-mini-chip[data-ch="tmr"]').click()`);
     await waitFor(async () => (await api('/api/ai/state')).state.dsk.countdown.visible === true, { label: 'minibar countdown on' });
 
     // 切至備課模式驗證新增按鈕恢復可見

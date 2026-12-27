@@ -14,6 +14,7 @@ import { createEmptyZoomState } from './zoom-quarantine-logic.mjs';
 import { createEmptyStageAudioState } from './stage-audio-logic.mjs';
 import { normalizeWorkspaceState } from './workspace-profile-logic.mjs';
 import { normalizeStageMedia } from './stage-media-logic.mjs';
+import { createInitialDskDraftState } from './dsk-draft-handlers.mjs';
 
 export function createEmptySlotState() {
   return {
@@ -54,6 +55,92 @@ export function createInitialState({
   initialWorkspace = null,
   initialStageMedia = null
 } = {}) {
+  const dsk = {
+    clock: {
+      visible: false,
+      tie: false,
+      position: 'top-right',
+      clockFormat: 'HH:mm',
+      showDate: false,
+      layout: 'bare',
+      theme: 'dark-glass',
+      textColor: '',
+      shadowStyle: 'custom',
+      shadowColor: '#000000',
+      shadowBlur: 32,
+      shadowOffset: 18,
+      fontId: 'round',
+      backdrop: '',
+      heading: '現在時間',
+      posX: 88,
+      posY: 8,
+      scale: 1
+    },
+    countdown: {
+      visible: false,
+      tie: false,
+      startedAtMs: 0,
+      endAtMs: 0,
+      pausedRemainMs: 0,
+      paused: false,
+      timerMode: 'duration',
+      durationSec: 300,
+      targetTime: '',
+      label: '倒數計時',
+      expiredText: '時間到',
+      autoHideOnExpire: false,
+      layout: 'bare',
+      theme: 'dark-glass',
+      textColor: '',
+      shadowStyle: 'custom',
+      shadowColor: '#000000',
+      shadowBlur: 30,
+      shadowOffset: 13,
+      fontId: 'sans',
+      backdrop: '',
+      heading: '倒數計時',
+      posX: 50,
+      posY: 10,
+      scale: 1
+    },
+    card: {
+      visible: false,
+      tie: false,
+      fadeMs: 0,
+      sourceType: 'text',
+      sourcePath: '',
+      keyMode: 'alpha',
+      title: '',
+      subtitle: '',
+      theme: 'dark-glass',
+      fontId: 'sans',
+      align: 'center',
+      posX: 50,
+      posY: 86,
+      scale: 1,
+      clearOnCut: false
+    },
+    badge: {
+      visible: false,
+      tie: false,
+      fadeMs: 0,
+      sourceType: 'text',
+      sourcePath: '',
+      keyMode: 'alpha',
+      title: '',
+      subtitle: '',
+      theme: 'dark-glass',
+      fontId: 'sans',
+      align: 'left',
+      posX: 12,
+      posY: 8,
+      scale: 1,
+      clearOnCut: false
+    },
+    // T-05：自訂背景圖／字型清單（由主進程 dsk-assets 卡匣提供，含 /dsk-assets/ 載入網址）
+    assets: initialDskAssets?.fonts && initialDskAssets?.backdrops ? structuredClone(initialDskAssets) : { fonts: [], backdrops: [] }
+  };
+
   return {
     stateRev: 1,
     updatedAt: Date.now(),
@@ -80,81 +167,8 @@ export function createInitialState({
     laser: createDefaultLaserState(),
     pvw: createEmptySlotState(),
     pgm: createEmptySlotState(),
-    dsk: {
-      clock: {
-        visible: false,
-        tie: false,
-        position: 'top-right',
-        clockFormat: 'HH:mm',
-        showDate: false,
-        layout: 'box',
-        theme: 'dark-glass',
-        fontId: 'round',
-        backdrop: '',
-        heading: '',
-        posX: 88,
-        posY: 8,
-        scale: 1
-      },
-      countdown: {
-        visible: false,
-        tie: false,
-        startedAtMs: 0,
-        endAtMs: 0,
-        pausedRemainMs: 0,
-        paused: false,
-        timerMode: 'duration',
-        durationSec: 300,
-        targetTime: '',
-        label: '倒數計時',
-        expiredText: '時間到',
-        autoHideOnExpire: false,
-        layout: 'box',
-        theme: 'dark-glass',
-        fontId: 'sans',
-        backdrop: '',
-        heading: '距離開講',
-        posX: 50,
-        posY: 10,
-        scale: 1
-      },
-      card: {
-        visible: false,
-        tie: false,
-        fadeMs: 0,
-        sourceType: 'text',
-        sourcePath: '',
-        keyMode: 'alpha',
-        title: '',
-        subtitle: '',
-        theme: 'dark-glass',
-        fontId: 'sans',
-        align: 'center',
-        posX: 50,
-        posY: 86,
-        scale: 1,
-        clearOnCut: false
-      },
-      badge: {
-        visible: false,
-        tie: false,
-        fadeMs: 0,
-        sourceType: 'text',
-        sourcePath: '',
-        keyMode: 'alpha',
-        title: '',
-        subtitle: '',
-        theme: 'dark-glass',
-        fontId: 'sans',
-        align: 'left',
-        posX: 12,
-        posY: 8,
-        scale: 1,
-        clearOnCut: false
-      },
-      // T-05：自訂背景圖／字型清單（由主進程 dsk-assets 卡匣提供，含 /dsk-assets/ 載入網址）
-      assets: initialDskAssets?.fonts && initialDskAssets?.backdrops ? structuredClone(initialDskAssets) : { fonts: [], backdrops: [] }
-    },
+    dsk,
+    dskDraft: createInitialDskDraftState(dsk),
     pptDecks: {
       deckA: { filePath: '', hwnd: 0, mediaSourceId: '', slideIndex: 1, slideCount: 0, clickIndex: 0, clickCount: 0 },
       deckB: { filePath: '', hwnd: 0, mediaSourceId: '', slideIndex: 1, slideCount: 0, clickIndex: 0, clickCount: 0 }
