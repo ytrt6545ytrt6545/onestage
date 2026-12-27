@@ -37,24 +37,28 @@
   font-weight: 700;
   border-radius: 999px;
   border: 1px solid var(--line-200);
-  background: var(--bg-stone);
+  background: var(--surface-subtle);
   color: var(--ink-600);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .dsk-ch-tab.is-active {
-  background: var(--ink-900);
-  border-color: var(--ink-900);
-  color: #fff;
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-fg);
 }
 
 .dsk-field-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   flex-wrap: wrap;
+}
+
+.dsk-field-row .input-ctl {
+  min-width: 0;
 }
 
 .dsk-field-lbl {
@@ -81,19 +85,20 @@
   padding: 5px;
   border-radius: 9px;
   border: 1.5px solid var(--line-200);
-  background: #fff;
+  background: var(--surface-item);
+  color: var(--ink-900);
   cursor: pointer;
   min-width: 0;
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .dsk-visual-card:hover {
-  border-color: #a1a1aa;
+  border-color: var(--ink-600);
 }
 
 .dsk-visual-card.is-selected {
-  border-color: var(--ink-900);
-  box-shadow: 0 0 0 1px var(--ink-900);
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 1px var(--focus-ring);
 }
 
 .dsk-tpl-thumb {
@@ -147,7 +152,7 @@
   align-items: center;
   padding: 2px;
   gap: 2px;
-  background: var(--bg-stone);
+  background: var(--surface-subtle);
   border: 1px solid var(--line-200);
   border-radius: 8px;
   flex-wrap: wrap;
@@ -166,8 +171,8 @@
 }
 
 .dsk-pill-btn.is-active {
-  background: var(--ink-900);
-  color: #fff;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
 }
 
 .dsk-editor-foot {
@@ -183,7 +188,7 @@
 .dsk-coord-pill {
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--bg-stone);
+  background: var(--surface-subtle);
   border: 1px solid var(--line-200);
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
@@ -217,12 +222,14 @@
   padding: 6px 8px;
   border-radius: 9px;
   border: 1.5px solid var(--line-200);
-  background: #fff;
+  background: var(--surface-item);
+  color: var(--ink-900);
   cursor: pointer;
 }
 
 .dsk-atem-row.is-selected {
-  border-color: var(--ink-900);
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 1px var(--focus-ring);
 }
 
 .dsk-atem-main {
@@ -237,8 +244,9 @@
   text-align: center;
   padding: 2px 6px;
   border-radius: 6px;
-  background: var(--ink-900);
-  color: #fff;
+  background: var(--btn-primary-bg);
+  border: 1px solid var(--btn-primary-border);
+  color: var(--btn-primary-fg);
   font-size: 10.5px;
   font-weight: 800;
   flex-shrink: 0;
@@ -257,7 +265,7 @@
 }
 
 .dsk-atem-val.is-empty {
-  color: #71717a;
+  color: var(--ink-600);
   font-weight: 500;
 }
 
@@ -271,19 +279,23 @@
 .dsk-atem-btn {
   padding: 2px 6px;
   border-radius: 6px;
-  border: 1px solid var(--line-200);
-  background: #fff;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
   color: var(--ink-900);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
 }
 
+.dsk-atem-btn:hover {
+  background: var(--surface-subtle);
+}
+
 .dsk-atem-btn.is-tie {
-  background: #fef3c7;
-  border-color: #f59e0b;
-  color: #92400e;
+  background: var(--warn-tint);
+  border-color: var(--warn-amber);
+  color: var(--warn-fg);
 }
 
 .dsk-atem-btn.is-onair {
@@ -297,7 +309,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding-left: 50px;
+  padding-left: 0;
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 .dsk-atem-sub .unit-txt {
