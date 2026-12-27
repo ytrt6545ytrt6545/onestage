@@ -131,7 +131,7 @@ export function stripLeadingEmoji(raw) {
 }
 
 export function hydrateStaticIcons(root = document) {
-  root.querySelectorAll('[data-icon]').forEach((el) => {
+  root.querySelectorAll('[data-icon], [data-icon-after]').forEach((el) => {
     if (el.dataset.iconHydrated === '1') return;
     el.dataset.iconHydrated = '1';
     const iconName = el.dataset.icon;
