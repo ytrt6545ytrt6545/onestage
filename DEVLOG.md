@@ -1,5 +1,16 @@
 # OneStage (壹舞台) — 開發與踩坑日誌 (DEVLOG)
 
+## [UI/UX 升級] - 2026-12-27 (深岩藍灰 `#0F172A` 暗房系統 × 單色 SVG 圖示庫 × Toast 防遮擋 × 無障礙焦點環)
+
+- **浮動通知防遮擋與零脈衝疲勞（`c39b8c8`）**：`#console-toast` 由 `top: 52px` 中央改移至右下角安全區（不再遮擋 PGM/PVW/DSK 標題列），縮短自動淡出時間（info/success `2.2s`、error `4.5s`），並移除 `osPulseBorder`／`os-pulse` 無限閃爍呼吸動畫。
+- **深岩藍灰 `#0F172A` 暗房主題與無障礙（`acea549`、`7b9eb01`）**：
+  - 採 `ui-ux-pro-max` 深岩藍灰 Operations Dashboard 色階（保留柔和淺色 `#f4f4f0`），重寫 `.btn-dark` / `.brand-mark` / 頂欄 / PGM `05:00 ×` / `DSK` / `手抄/廣論` / `PPT 助手` / `AI/功能表` / `⠿`/`↗`/`移位` 把手等硬編碼淺色補丁，根治深色模式下白底白字隱形與反白轟炸問題，並修正失效的 `body[data-theme='dark']`。
+  - 抽離 `public/voice-ui.css` 使 `console.css` 由 392 行降至 314 行（嚴守 `< 400` 行硬鎖）；強化 `CUT` 立體導角鍵帽、補齊 `:focus-visible`、`prefers-reduced-motion`、主題細捲軸、`tabular-nums` 與 `130%` 字級細節（常用格圖示間距、最愛膠囊寬度、`.dsk-atem-sub` 與 `.video-end-bar` 換行防裁切）。
+- **零 CDN 本地單色 SVG 圖示庫（`8d5ff28`、`ae4081e`、`4ddc03b`）**：新增 `public/console-icons.js`，全面替換主控台、啟動 4 卡、素材庫、常用 6 格（簡化為 `+ 1~6`）、`手抄/廣論` 與 `DSK` 工作台殘餘繪圖型 Emoji，補齊純圖示 `aria-label`；並修正 `hydrateStaticIcons` 漏抓純 `data-icon-after` 元素（如 `+5s`、`下一動`）之問題。
+- **安全回滾點**：保留 Git 標籤 `backup-before-ui-polish` 指向合併前 `7c9a166`。
+
+---
+
 ## [v1.2.0] - 2026-12-26 (打包版方案 A 更新 ＋ 5 項實測體驗與 Bug 一次修復)
 
 ### 一、 5 項實測問題修復
